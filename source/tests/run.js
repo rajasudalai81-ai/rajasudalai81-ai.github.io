@@ -1905,6 +1905,108 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   assert(crypto.createHash("sha256").update(html).digest("hex") !== crypto.createHash("sha256").update(html + " ").digest("hex"), "v10 pwa: build hash sanity");
 }
 
+
+// ---------- v13: the user manual (Read + Watch), help.html, practice-shop demo ----------
+{
+  const fsh = require("fs");
+  const pth = require("path");
+  const crypto = require("crypto");
+  const rootH = pth.join(__dirname, "..");
+  const H = require("../help-core.js");
+  const L13 = require("../logic.js");
+  const TAMIL = /[\u0B80-\u0BFF]/;
+  const LANGS13 = ["ta", "en", "hi", "mr"];
+  assertEqual(H.SECTIONS.length, 12, "v13 help: 12 sections");
+  assertEqual(H.SECTIONS.map((x) => x.id).join(","), "setup,typing,voice,undo,kadan,suppliers,stock,galla,summary,backup,install,faq", "v13 help: section order");
+  // every language string everywhere in the manual: present, non-empty; Hindi/Marathi never contain Tamil; English never does
+  const langObjs = [];
+  (function walkObj(o, where) {
+    if (o && typeof o === "object") {
+      if (typeof o.ta === "string" && typeof o.en === "string" && "hi" in o) { langObjs.push([where, o]); return; }
+      for (const k of Object.keys(o)) walkObj(o[k], where + "." + k);
+    }
+  })({ S: H.SECTIONS, UI: H.UI }, "");
+  assert(langObjs.length > 150, "v13 help: found the translatable strings", String(langObjs.length));
+  for (const [where, o] of langObjs) {
+    for (const l of LANGS13) assert(typeof o[l] === "string" && o[l].trim().length > 0, "v13 help: " + where + " has " + l);
+    assert(!TAMIL.test(o.hi || ""), "v13 help: Hindi has no Tamil", where + " → " + o.hi);
+    assert(!TAMIL.test(o.mr || ""), "v13 help: Marathi has no Tamil", where + " → " + o.mr);
+    assert(!TAMIL.test(o.en || ""), "v13 help: English has no Tamil", where + " → " + o.en);
+    assert(TAMIL.test(o.ta || "") , "v13 help: Tamil text has Tamil", where + " → " + o.ta);
+  }
+  // examples the manual tells people to type or say must really parse the way the manual says
+  for (const k of Object.keys(H.EX)) {
+    for (const l of LANGS13) {
+      const r = L13.parseCommand(H.EX[k][l], {});
+      const e = r.entries || [];
+      const ex = H.EX_EXPECT[k];
+      assertEqual(e.length, ex[0], "v13 help: example " + k + "/" + l + " entry count");
+      assertEqual(e.reduce((a, x) => a + (x.amount || 0), 0), ex[1], "v13 help: example " + k + "/" + l + " total");
+      assertEqual(e[0] && e[0].type, ex[2], "v13 help: example " + k + "/" + l + " type");
+      if (k === "name" || k === "credit") assertEqual(e[0].customerName, "Ravi", "v13 help: example " + k + "/" + l + " customer name");
+      if (k === "credit") assertEqual(e[0].payMode, "credit", "v13 help: example " + k + "/" + l + " is credit");
+    }
+  }
+  // every id the demo clicks or highlights exists in the app
+  const appSrc = fsh.readFileSync(pth.join(rootH, "index.src.html"), "utf8") + fsh.readFileSync(pth.join(rootH, "app.js"), "utf8");
+  const ids = new Set();
+  for (const sec of H.SECTIONS) {
+    for (const st of sec.steps || []) {
+      const sels = [st.sel];
+      const d = st["do"];
+      if (d) (Array.isArray(d[0]) ? d : [d]).forEach((a) => sels.push(a[1]));
+      for (const sl of sels) if (sl) (sl.match(/#[A-Za-z][\w-]*/g) || []).forEach((m) => ids.add(m.slice(1)));
+    }
+  }
+  assert(ids.size > 40, "v13 help: selectors collected", String(ids.size));
+  for (const id of ids) assert(new RegExp('id=\\\\?"' + id + '\\\\?"').test(appSrc) || appSrc.indexOf('"' + id + '"') >= 0, "v13 help: app has #" + id);
+  for (const sec of H.SECTIONS) {
+    assert(sec.title && sec.lead && sec.shot, "v13 help: " + sec.id + " has title/lead/shot");
+    assert(sec.demo === false || sec.steps.length >= 5, "v13 help: " + sec.id + " has steps to watch");
+    if (sec.shot.marks && !sec.shot.custom) for (const i of sec.shot.marks) assert(sec.steps[i] && sec.steps[i].sel, "v13 help: " + sec.id + " mark " + i + " has a selector");
+  }
+  assertEqual(H.SECTIONS.find((x) => x.id === "faq").qa.length >= 8, true, "v13 help: FAQ has questions");
+  // the practice shop data: valid, per language, never the real keys' content
+  for (const l of LANGS13) {
+    const seed = H.demoSeed(l);
+    const ent = JSON.parse(seed["kadai-tracker-v3"]);
+    const set = JSON.parse(seed["kadai-tracker-settings-v3"]);
+    assert(Array.isArray(ent) && ent.length >= 8, "v13 demo seed " + l + ": entries");
+    assertEqual(set.lang, l, "v13 demo seed " + l + ": language");
+    assert(ent.every((e) => L13.validateEntry(e).ok !== false), "v13 demo seed " + l + ": entries validate");
+  }
+  // built files carry the hooks
+  const htmlB = fsh.readFileSync(pth.join(rootH, "index.html"), "utf8");
+  const swB = fsh.readFileSync(pth.join(rootH, "sw.js"), "utf8");
+  assert(/id="btnHelp"/.test(htmlB) && /id="btnHelpSet"/.test(htmlB) && /id="help"/.test(htmlB), "v13: Help buttons + overlay are in index.html");
+  assert(/__KADAI_DEMO/.test(htmlB) && /help-core\.js/.test(htmlB), "v13: practice-shop bootstrap in index.html");
+  for (const f of ["help.html", "help-core.js", "help-img-ta.js", "help-img-en.js", "help-img-hi.js", "help-img-mr.js"]) {
+    assert(fsh.existsSync(pth.join(rootH, f)), "v13: " + f + " exists");
+    assert(swB.indexOf('"' + f + '"') >= 0, "v13: sw.js caches " + f);
+  }
+  assert(/help-core\.js/.test(fsh.readFileSync(pth.join(rootH, "help.html"), "utf8")), "v13: help.html loads help-core.js");
+  assert(!/s[p]c_[a-z0-9]/.test(fsh.readFileSync(pth.join(rootH, "help-core.js"), "utf8") + fsh.readFileSync(pth.join(rootH, "help.html"), "utf8")), "v13: no tokens in help files");
+  // the image bundles: one WebP per section per language, and a sane total size
+  let imgTotal = 0;
+  for (const l of LANGS13) {
+    const txt = fsh.readFileSync(pth.join(rootH, "help-img-" + l + ".js"), "utf8");
+    imgTotal += txt.length;
+    const sandboxH = { window: {} };
+    require("vm").runInNewContext(txt, sandboxH);
+    const bag = sandboxH.window.KadaiHelpImg[l];
+    assertEqual(Object.keys(bag).length, 12, "v13 help images " + l + ": one per section");
+    for (const sec of H.SECTIONS) assert(/^data:image\/webp;base64,UklGR/.test(bag[sec.id] || ""), "v13 help images " + l + ": " + sec.id + " is a WebP");
+  }
+  assert(imgTotal < 1800000, "v13 help images: total size stays reasonable", String(imgTotal));
+  // the build id covers the help files
+  const buildSrc = fsh.readFileSync(pth.join(rootH, "build.js"), "utf8");
+  assert(/help-core\.js/.test(buildSrc) && /help-img-/.test(buildSrc), "v13: build hash includes the help files");
+  // app code: the demo never writes to the real storage (it gets an in-memory shim) and the Back button knows the help screen
+  const appJs = fsh.readFileSync(pth.join(rootH, "app.js"), "utf8");
+  assert(/KadaiHelp\.back\(\)/.test(appJs), "v13: Back button closes the help screen");
+  assert(/DEMO/.test(appJs) && /setupPwa/.test(appJs), "v13: demo mode switches off the service worker");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
