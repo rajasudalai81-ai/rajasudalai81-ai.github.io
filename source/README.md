@@ -3,6 +3,7 @@
 Tamil / English / Hindi / Marathi sales and expense tracker for a Mumbai-area idli / dosa / tea stall.
 
 Live: https://rajasudalai81-ai.github.io/
+User manual (printable, any language): https://rajasudalai81-ai.github.io/help.html
 
 Open `index.html` on a phone (or the public link). Data stays in that phone's browser (`kadai-tracker-v3`). Older entries still load.
 
@@ -92,3 +93,9 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
     node tests/run.js
     node tests/ui-smoke.js                                   # local, also writes shot-v7-*.png and shot-v8-*.png
     node tests/ui-smoke.js https://rajasudalai81-ai.github.io/  # against the live site
+
+## User manual (v13)
+- **In the app:** the small **?** on the Today header, or **📖 Help** at the top of Settings. Pick a section and tap **Read** (steps + an annotated screenshot) or **Watch** (a practice shop that plays the steps by itself, with captions and optional spoken narration; play / pause / next / previous). The practice shop uses sample data in memory only — your real entries are never touched.
+- **Outside the app:** `help.html` (`?lang=ta|en|hi|mr`) is the same manual as a plain page — share the link on WhatsApp or use Print / Save PDF.
+- **Files:** `help-core.js` (all manual text + player), `help.html`, `help-img-<lang>.js` (generated screenshots). Regenerate pictures: `node tools/make-help-shots.js` then `node build.js`. Tests: `node tests/ui-smoke.js --only-v13`.
+- Not included: a recorded MP4/WebM (the GitHub connector cannot upload binaries); the live guided demo replaces it.
