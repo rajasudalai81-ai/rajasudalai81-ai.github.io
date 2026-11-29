@@ -104,3 +104,8 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Dark mode / colours:** tap **🌙** (☀️) on the Today header, or ⚙ Settings → **Theme**: Light · Dark · Auto (follows the phone) and a colour: Brown (default, the old look), Green, Blue, Maroon. Remembered on that phone only (key `kadai-theme-v1`, not in backups). The page never flashes the wrong theme on load.
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
+
+## People and unknown items (v15)
+- **One person, many spellings:** Ravi / ரவி / रवि / Ravii count as one person in the credit book, payments, by-person lists, staff wages and summaries (first-used name is shown). Nothing stored is rewritten. If two names did not join, ⚙ Settings → **👥 People** → pick the two → **Merge** (PIN when set); **Unmerge** undoes it.
+- **Unknown items:** typing or saying an item that is not on the menu / known expense words and has no *podu* / *kazhi* (e.g. "banana 50") asks **Varavu / Selavu** instead of guessing income, and remembers the answer (⚙ Settings → 🧠 Remembered items → Forget). In a multi-item line the known items are saved at once.
+- Tests: `node tests/ui-smoke.js --only-v15`.
