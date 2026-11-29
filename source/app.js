@@ -91,6 +91,10 @@
     tea: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="56" rx="14" ry="4" fill="#C4B49A"/><ellipse cx="32" cy="54" rx="12" ry="3" fill="#E8DCC8"/><path d="M22 18h20l-3 32c0 4-6 6-7 6s-7-2-7-6z" fill="#D7E8EE"/><path d="M24 26h16l-2.2 24c0 3-5 4.5-5.8 4.5s-5.5-1.5-5.5-4.5z" fill="#8B4A1E"/><path d="M25 26h14l-1 7H26z" fill="#C47A3A"/><path d="M24 18h16" stroke="#A89880" stroke-width="2" stroke-linecap="round"/><path d="M28 10c0-4 8-4 8 2" stroke="#C5B8A4" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
     coffee: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="56" rx="20" ry="5" fill="#C4B49A"/><path d="M14 42c0 8 8 14 18 14s18-6 18-14" fill="#C5D0D8"/><ellipse cx="32" cy="42" rx="18" ry="6" fill="#AEB8C0"/><ellipse cx="32" cy="42" rx="16" ry="5" fill="#4A2A14"/><rect x="24" y="16" width="16" height="24" rx="3" fill="#C5D0D8"/><rect x="26" y="20" width="12" height="16" rx="2" fill="#4A2A14"/><path d="M26 20h12l-1 4H27z" fill="#7A4A28"/></svg>',
     dish: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="48" rx="24" ry="10" fill="#E5D3B3"/><ellipse cx="32" cy="44" rx="20" ry="8" fill="#F7F1E4"/><ellipse cx="32" cy="30" rx="14" ry="12" fill="#E8A64A"/><ellipse cx="32" cy="28" rx="12" ry="9" fill="#F2C56D"/></svg>',
+    parotta: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="53" rx="24" ry="7" fill="#E5D3B3"/><ellipse cx="32" cy="43" rx="22" ry="10" fill="#B8742A"/><ellipse cx="32" cy="38" rx="21" ry="10" fill="#D99A43"/><ellipse cx="32" cy="33" rx="18" ry="9" fill="#EDB75C"/><path d="M17 33c7-6 23-6 30 0M20 39c7 5 17 5 24 0M24 28c5-3 11-3 16 0" stroke="#A8651B" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+    appam: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="53" rx="24" ry="7" fill="#E5D3B3"/><ellipse cx="32" cy="42" rx="25" ry="12" fill="#C98E45"/><ellipse cx="32" cy="40" rx="22" ry="10" fill="#FFF3DC"/><ellipse cx="32" cy="38" rx="11" ry="5.5" fill="#fff"/><path d="M11 40c2-6 9-9 21-9s19 3 21 9" stroke="#D9A860" stroke-width="2" fill="none" stroke-dasharray="2.5 3" stroke-linecap="round"/></svg>',
+    poori: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="55" rx="22" ry="6" fill="#E5D3B3"/><path d="M9 38c0-13 10-23 23-23s23 10 23 23c0 9-10 15-23 15S9 47 9 38z" fill="#C97A22"/><path d="M13 37c0-11 8-19 19-19s19 8 19 19c0 7-8 12-19 12S13 44 13 37z" fill="#E9A23E"/><path d="M21 29c4-5 13-6 20-2" stroke="#FFD58A" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M19 41c5 4 21 4 26 0" stroke="#B8691A" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>',
+    bag: '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M11 25h42l-5 25a4 4 0 0 1-4 3H20a4 4 0 0 1-4-3z" fill="#C9A878"/><path d="M21 25c0-9 4-15 11-15s11 6 11 15" stroke="#8A6A3E" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M19 33h26M21 41h22" stroke="#A98756" stroke-width="2.2" stroke-linecap="round"/></svg>',
     income: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0A6B3C"/><path d="M12 6v12M6 12h12" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
     expense: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#B91C1C"/><path d="M6 12h12" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>',
     mic: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="24" y="8" width="16" height="28" rx="8" fill="#fff"/><path d="M18 30a14 14 0 0 0 28 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M32 44v10M22 54h20" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>',
@@ -103,6 +107,12 @@
 
   function iconSvg(name) {
     return ICONS[name] || ICONS.dish;
+  }
+  /* v14: small food pictures. Matches the item's Tamil / English / Hindi / Marathi / Tanglish name (the picture is inline SVG: offline, no download).
+     No match → a neutral dish (sales) or basket (expenses). */
+  function foodIcon(nameA, nameB, kind, id) {
+    const k = (id && ICONS[id] && L.FOOD_KEYS.indexOf(id) >= 0) ? id : L.foodKey(nameA, nameB);
+    return k ? ICONS[k] : (kind === "expense" ? ICONS.bag : ICONS.dish);
   }
 
   function paintChromeIcons() {
@@ -503,7 +513,7 @@
       }
       const label = escapeHtml(main);
       const en = l !== "en" && m.nameEn && m.nameEn !== main ? `<span class="en">${escapeHtml(m.nameEn)}</span>` : "";
-      const icon = iconSvg(m.id);
+      const icon = foodIcon(m.nameTa, m.nameEn, "income", m.id);
       const on = state.qtyForMenuId === m.id ? " on-qty" : "";
       return `<button type="button" class="menu-btn${on}" data-menu="${escapeHtml(m.id)}">
         <span class="menu-ico" aria-hidden="true">${icon}</span>
@@ -561,7 +571,7 @@
         : "";
       return `<article class="row ${signClass}" data-id="${escapeHtml(e.id)}">
         <div class="row-main">
-          <div class="item">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</div>
+          <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
           <div class="row-top">
             <span class="kind">${kind}</span>${pay}${adj}
           </div>
@@ -1368,6 +1378,7 @@
     sheet.classList.toggle("income", type === "income");
     fillChips(type, seed && seed.item);
     document.getElementById("fldItem").value = seed ? seed.item || "" : "";
+    paintItemIco();
     document.getElementById("fldQty").value = seed && seed.qty != null ? String(seed.qty) : "";
     document.getElementById("fldUnit").value = seed && seed.unit ? seed.unit : (type === "income" ? "எண்ணிக்கை" : "கிலோ");
     renderUnitChips();
@@ -1700,7 +1711,7 @@
             <strong>${escapeHtml(stockName(s))}</strong>
             ${curLang() !== "en" && s.nameEn && s.nameEn !== stockName(s) ? '<div class="en">' + escapeHtml(s.nameEn) + "</div>" : ""}
             <div class="help">${escapeHtml(S("குறைந்தபட்சம்", "Alert at"))} ${escapeHtml(String(s.minAlert))} ${escapeHtml(unitName(s.unit))} <button type="button" class="linkish" data-minedit="${escapeHtml(s.id)}">✏️ ${escapeHtml(S("மாற்று", "Change"))}</button></div>
-            ${Number(s.qty) < 0 ? `<div class="help" style="color:#9B1C1C;font-weight:700">${escapeHtml(S("இருப்பு குறைவாகப் பதிவானது — புதிய இருப்பைச் சேர்க்கவும்", "Sales used more than the counted stock — add your real stock"))}</div>` : ""}
+            ${Number(s.qty) < 0 ? `<div class="help" style="color:var(--t-9B1C1C;font-weight:700">${escapeHtml(S("இருப்பு குறைவாகப் பதிவானது — புதிய இருப்பைச் சேர்க்கவும்", "Sales used more than the counted stock — add your real stock"))}</div>` : ""}
           </div>
           <div style="text-align:right;align-self:center;white-space:nowrap">
             ${isLow && Number(s.qty) >= 0 ? `<span class="badge low">${escapeHtml(S("குறைவு", "LOW"))}</span> ` : ""}<span class="badge ${Number(s.qty) < 0 ? "neg" : isLow ? "warn" : "ok"}">${escapeHtml(String(s.qty))} ${escapeHtml(unitName(s.unit))}</span>
@@ -1844,7 +1855,7 @@
         <div style="text-align:right">
           <label class="lab" style="margin:0;font-size:12px">${escapeHtml(S("செலவு", "Cost"))}</label>
           <input class="cost-in" data-cost="${escapeHtml(m.id)}" inputmode="decimal" value="${m.costMissing ? "" : escapeHtml(String(m.costPrice))}">
-          <div style="font-weight:700;color:var(--income);margin-top:4px">${profit}${pct}</div>
+          <div style="font-weight:700;color:var(--income-t);margin-top:4px">${profit}${pct}</div>
         </div>
       </div>`;
     }).join("");
@@ -2016,6 +2027,7 @@
     const box = document.getElementById("menuEditor");
     box.innerHTML = (state.settings.menu || []).map((m, i) => `
       <div class="menu-edit" data-idx="${i}">
+        <div class="me-ico it-ico" aria-hidden="true">${foodIcon(m.nameTa, m.nameEn, "income", m.id)}</div>
         <div class="lab mini-lab">${H("தமிழ் பெயர்", "Local name")}</div>
         <input data-k="nameTa" value="${escapeHtml(m.nameTa || "")}" placeholder="${escapeHtml(S("தமிழ் பெயர்", "Local name"))}">
         <div class="lab mini-lab">${H("ஆங்கிலப் பெயர்", "English name")}</div>
@@ -2850,7 +2862,7 @@
       </div>`).join("")}
       <div class="modal-actions">
         <button type="button" class="ghost" data-cladd="${i}">${H("+ பொருள்", "+ Item")}</button>
-        <button type="button" class="ghost" style="color:#9B1C1C;font-weight:700" data-cldel="${i}">${H("காம்போவை நீக்கு", "Remove combo")}</button>
+        <button type="button" class="ghost" style="color:var(--t-9B1C1C;font-weight:700" data-cldel="${i}">${H("காம்போவை நீக்கு", "Remove combo")}</button>
       </div></div>`).join("");
     document.getElementById("addCombo").hidden = draft.length >= L.COMBO_MAX;
   }
@@ -2891,7 +2903,7 @@
     const bal = L.supplierBalances(state.settings.suppliers, state.settings.supplierTx);
     const total = L.supplierTotalDue(state.settings.suppliers, state.settings.supplierTx);
     document.getElementById("supTotal").innerHTML = bal.length
-      ? `<div class="galla-line tot"><span>${TL("மொத்தப் பாக்கி", "Total due")}</span><span style="color:#9B1C1C">${escapeHtml(formatMoney(total))}</span></div>` : "";
+      ? `<div class="galla-line tot"><span>${TL("மொத்தப் பாக்கி", "Total due")}</span><span style="color:var(--t-9B1C1C">${escapeHtml(formatMoney(total))}</span></div>` : "";
     document.getElementById("supList").innerHTML = bal.length ? bal.map((b) => `<button type="button" class="sup-item" data-sup="${escapeHtml(b.id)}">
         <span><strong>${escapeHtml(b.name)}</strong>${b.phone ? `<span class="help" style="display:block">📞 ${escapeHtml(b.phone)}</span>` : ""}${b.last ? `<span class="help" style="display:block">${escapeHtml(S("கடைசி", "Last"))}: ${escapeHtml(b.last)}</span>` : ""}</span>
         <span class="bal${b.balance <= 0 ? " ok" : ""}">${escapeHtml(formatMoney(b.balance))}${b.balance === 0 && b.paid > 0 ? `<span class="help" style="display:block">✔ ${escapeHtml(S("முடிந்தது", "Settled"))}</span>` : ""}${b.balance < 0 ? `<span class="help" style="display:block">${escapeHtml(S("முன்பணம்", "Advance"))}</span>` : ""}</span></button>`).join("")
@@ -3325,7 +3337,7 @@
             <div class="row-meta">${g.count} ${esc(S("பதிவு", "entries"))}<br>${lines}</div>
           </div>
           <div style="text-align:right">
-            <div class="amt" style="color:var(--saffron)">${formatMoney(g.owed)}</div>
+            <div class="amt" style="color:var(--saffron-t)">${formatMoney(g.owed)}</div>
             ${partial}
             <button type="button" class="ok" data-paid="${esc(g.name)}" style="margin-top:8px;padding:8px 12px">${H("பணம் பெற்றது", "Receive payment")}</button>
           </div>
@@ -3472,7 +3484,7 @@
     box.innerHTML = `<div class="store-bar ${st.level === "ok" ? "" : st.level}"><i style="width:${Math.min(100, st.pct)}%"></i></div>
       <div><strong>${esc(String(st.pct))}%</strong> — ${esc(mb(st.bytes))} / ${esc(mb(st.limit))}</div>
       <div class="help">${state.entries.length} ${esc(S("பதிவுகள்", "entries"))} · ${(state.settings.auditLog || []).length} ${esc(S("திருத்த வரலாறு", "edit-log lines"))} · ${(state.settings.stockMoves || []).length} ${esc(S("இருப்பு நகர்வுகள்", "stock moves"))}</div>
-      ${st.level !== "ok" ? `<div class="help" style="color:#9B1C1C">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழையதைக் காப்பகப்படுத்துங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
+      ${st.level !== "ok" ? `<div class="help" style="color:var(--t-9B1C1C">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழையதைக் காப்பகப்படுத்துங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
       ${state.settings.lastArchive ? `<div class="help">${esc(S("கடைசிக் காப்பகம்", "Last archive"))}: ${esc(fmtDateTime(state.settings.lastArchive.at))} (${esc(String(state.settings.lastArchive.count))} ${esc(S("பதிவுகள்", "entries"))})</div>` : ""}`;
     const sel = document.getElementById("archMonths");
     if (sel && !sel.options.length) {
@@ -3672,6 +3684,74 @@
     h.hidden = true;
     h.innerHTML = "";
   }
+  /* ---------- v14: item pictures in the entry form / menu editor, theme ---------- */
+  function paintItemIco() {
+    const el = document.getElementById("fldItemIco");
+    const inp = document.getElementById("fldItem");
+    if (!el || !inp) return;
+    const type = state.form && state.form.type;
+    el.innerHTML = foodIcon(inp.value, "", type === "expense" ? "expense" : "income");
+  }
+  const ACCENT_NAMES = {
+    brown: ["பழுப்பு", "Brown"], green: ["பச்சை", "Green"], blue: ["நீலம்", "Blue"], maroon: ["மெரூன்", "Maroon"]
+  };
+  function syncTheme() {
+    const T = window.KadaiTheme;
+    if (!T) return;
+    const p = T.read();
+    const r = T.resolve(p.mode);
+    const bt = document.getElementById("btnTheme");
+    if (bt) {
+      bt.textContent = r === "dark" ? "☀️" : "🌙";
+      const lab = r === "dark" ? S("வெளிச்ச தீமுக்கு மாற்று", "Switch to light theme") : S("இருட்டு தீமுக்கு மாற்று", "Switch to dark theme");
+      bt.setAttribute("aria-label", lab);
+      bt.title = lab;
+    }
+    document.querySelectorAll("[data-theme-mode]").forEach((b) => {
+      const on = b.getAttribute("data-theme-mode") === p.mode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("[data-accent]").forEach((b) => {
+      const on = b.getAttribute("data-accent") === p.accent;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      const nm = ACCENT_NAMES[b.getAttribute("data-accent")];
+      if (nm) b.setAttribute("aria-label", S(nm[0], nm[1]));
+    });
+  }
+  function bindTheme() {
+    const T = window.KadaiTheme;
+    if (!T) { const b = document.getElementById("btnTheme"); if (b) b.hidden = true; return; }
+    document.getElementById("btnTheme").addEventListener("click", () => {
+      const p = T.read();
+      T.set({ mode: T.resolve(p.mode) === "dark" ? "light" : "dark", accent: p.accent });
+      syncTheme();
+    });
+    document.getElementById("themeModes").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-theme-mode]");
+      if (!b) return;
+      T.set({ mode: b.getAttribute("data-theme-mode"), accent: T.read().accent });
+      syncTheme();
+    });
+    document.getElementById("themeSwatches").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-accent]");
+      if (!b) return;
+      T.set({ mode: T.read().mode, accent: b.getAttribute("data-accent") });
+      syncTheme();
+    });
+    window.addEventListener("kadai-theme", syncTheme);
+    const fi = document.getElementById("fldItem");
+    if (fi) fi.addEventListener("input", paintItemIco);
+    document.getElementById("menuEditor").addEventListener("input", (e) => {
+      const row = e.target.closest(".menu-edit");
+      if (!row) return;
+      const g = (k) => { const i = row.querySelector('[data-k="' + k + '"]'); return i ? i.value : ""; };
+      const ic = row.querySelector(".me-ico");
+      if (ic) ic.innerHTML = foodIcon(g("nameTa"), g("nameEn"), "income");
+    });
+    syncTheme();
+  }
   function bindHelp() {
     document.getElementById("btnHelp").addEventListener("click", openHelp);
     document.getElementById("btnHelpSet").addEventListener("click", openHelp);
@@ -3679,6 +3759,7 @@
   function bindV12() {
     bindDlg();
     bindHelp();
+    bindTheme();
     bindKadanV12();
     bindStorage();
     document.getElementById("btnUndoRestore").addEventListener("click", undoRestore);
@@ -4155,6 +4236,7 @@
     if (sub) sub.textContent = l === "ta" ? "இட்லி • தோசை • டீ — Mumbai" : [itemName("இட்லி"), itemName("தோசை"), itemName("டீ")].join(" • ") + " — Mumbai";
     const mic = document.getElementById("micLabel");
     if (mic && !state.listening) syncMicLabel();
+    syncTheme();
     document.title = l === "ta" ? "கடை கணக்கு — Kadai Tracker" : P("கடை கணக்கு", "Kadai Tracker") + (l === "en" ? "" : " — Kadai Tracker");
   }
 

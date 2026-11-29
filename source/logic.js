@@ -5194,7 +5194,28 @@
     return s;
   }
 
+  /* v14: which small food picture an item name (Tamil / English / Hindi / Marathi / Tanglish) gets; "" = none */
+  const FOOD_RE = [
+    ["idli", /idli|idly|இட்லி|इडली|इडल/],
+    ["dosa", /dosa|dosai|தோசை|தோசா|दोसा|डोसा/],
+    ["vada", /\bvada|vadai|வடை|वडा|वड़ा/],
+    ["parotta", /p[ao]r[ao]tt?h?a|பரோட்டா|பரோட்டை|पराठा|परोटा|पराटा|पॅराठा/],
+    ["pongal", /pongal|பொங்கல்|पोंगल|पोंगळ/],
+    ["appam", /a?appam|ஆப்பம்|அப்பம்|अप्पम|आप्पम/],
+    ["poori", /poori|\bpuri\b|பூரி|पूरी|पुरी/],
+    ["coffee", /coffee|kaapi|காபி|कॉफी|कॉफ़ी|कॉफ्फी/],
+    ["tea", /\btea\b|\bchai\b|\bchaya\b|டீ|चाय|चहा/]
+  ];
+  function foodKey() {
+    const t = Array.prototype.slice.call(arguments).filter(Boolean).join(" ").toLowerCase();
+    for (let i = 0; i < FOOD_RE.length; i += 1) if (FOOD_RE[i][1].test(t)) return FOOD_RE[i][0];
+    return "";
+  }
+  const FOOD_KEYS = FOOD_RE.map((r) => r[0]);
+
   const api = {
+    foodKey,
+    FOOD_KEYS,
     sha256Hex, hashSecret, normalizePin, normalizeAnswer, PIN_QUESTIONS, PIN_ITER, PIN_FREE_FAILS, PIN_RESET_WAIT_MS, PIN_SESSION_MS,
     createPinRecord, pinEnabled, verifyPin, verifyAnswer, replacePin, startPinReset, pinResetStatus, pinSessionValid, lockWaitMs,
     isTodayOwnEntry, pinRequiredFor,
