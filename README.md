@@ -78,6 +78,15 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Last 7 / 30 days** summary (sales, expenses, profit, top items).
 - **Combo buttons** (Settings → up to 3) on Today: one tap logs several items and deducts recipe stock.
 
+## v12 (29 Nov 2026)
+- **Galla vs old dues:** an old kadan repaid in cash today adds to today's expected cash (not to today's sales); cash paid to a supplier subtracts (not counted twice if also logged as an expense); UPI stays out of the cash box.
+- **Partial payments** for customer kadan (amount + Cash/UPI, history, closes at ₹0; old "paid" flags are migrated) and supplier dues (+ Pay full).
+- **Android Back button:** closes dialogs, forms, Settings and sub-tabs one layer at a time; on the Today root it asks "Press Back again to exit".
+- **Storage:** usage meter (Settings → Phone storage), banner at 75 %, failed saves stay in memory with a backup prompt, "Free some space", PIN-gated "Archive months older than N" (saves a file, then removes).
+- **Business day:** Settings → "Business day ends at" (default 3 AM); entries after midnight count for the previous day; Today / Yesterday chips on the entry form, the galla and the payment dialog.
+- **Restore:** Merge (default; dedupe by id, newer edit wins) or Replace (danger: PIN + confirm); automatic safety backup and "Undo last restore". Two phones' backups can be merged.
+- Tests: `node tests/run.js` (2357) and `node tests/ui-smoke.js` (adds `tests/ui-v12.js`). Details and limits: `source/HANDOFF.md`.
+
 ## Tests
 
     node tests/run.js
