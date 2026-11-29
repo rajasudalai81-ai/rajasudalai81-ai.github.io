@@ -790,7 +790,20 @@
     return Math.round(Number(n) * 100) / 100;
   }
 
+  // v12: the shop's "business day" can end after midnight (default set by the app from Settings; 0 here = plain calendar day).
+  let DAY_CUTOFF = 0;
+  function normalizeCutoff(h) {
+    const n = Math.round(Number(h));
+    return Number.isNaN(n) || n < 0 || n > 6 ? 3 : n;
+  }
+  function setDayCutoff(h) { DAY_CUTOFF = h === 0 || h === "0" ? 0 : normalizeCutoff(h); return DAY_CUTOFF; }
+  function getDayCutoff() { return DAY_CUTOFF; }
+  /** Business day (YYYY-MM-DD, Asia/Calcutta): before the cutoff hour it is still the previous day. */
   function todayISO(now) {
+    const t = now ? new Date(now).getTime() : Date.now();
+    return calendarDay(t - DAY_CUTOFF * 3600000);
+  }
+  function calendarDay(now) {
     const d = now ? new Date(now) : new Date();
     // Asia/Calcutta
     const parts = new Intl.DateTimeFormat("en-CA", {
@@ -917,7 +930,8 @@
     return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
   }
 
-  function kadanBook(entries) {
+  function kadanBook(entries, payments) {
+    if (Array.isArray(payments)) return kadanBookV12(entries, payments);
     const groups = new Map();
     for (const e of entries || []) {
       if (!e || e.deleted) continue;
@@ -4432,7 +4446,13 @@
       return { ...base, entryId: newE && newE.id, item: (newE && newE.item) || "", date: newE && newE.date, type: newE && newE.type, changed: [], old: null, new: auditPick(newE) };
     }
     if (action === "paid") {
-      return { ...base, entryId: "", item: String((ctx.name) || ""), date: ctx.date || "", type: "income", changed: [], old: { amount: ctx.amount, count: ctx.count }, new: { creditPaid: true, via: ctx.via || "" } };
+      return { ...base, entryId: "", item: String((ctx.name) || ""), date: ctx.date || "", type: "income", changed: [], old: { amount: ctx.amount, count: ctx.count }, new: { creditPaid: true, via: ctx.via || "", remaining: ctx.remaining == null ? null : ctx.remaining } };
+    }
+    if (action === "unpaid") {
+      return { ...base, entryId: "", item: String((ctx.name) || ""), date: ctx.date || "", type: "income", changed: [], old: { amount: ctx.amount, via: ctx.via || "" }, new: null };
+    }
+    if (action === "archive" || action === "restore-merge" || action === "restore-replace") {
+      return { ...base, entryId: "", item: "", date: ctx.date || "", type: "", changed: [], old: null, new: { count: ctx.count == null ? null : ctx.count, note: ctx.note || "" } };
     }
     return null;
   }
@@ -4467,9 +4487,14 @@
         if (e.type === "income" && payModeOf(e) === "cash") cashSales += amt;
         else if (e.type === "expense" && payModeOf(e) === "cash" && !e.nonCash) cashExpenses += amt;
       }
-      if (e.type === "income" && payModeOf(e) === "credit" && e.creditPaid && amt > 0 && localDayOf(e.creditPaidAt) === d && (e.creditPaidVia || "cash") === "cash") {
-        kadanCash += amt;
+      if (!Array.isArray(opts.kadanPay) && e.type === "income" && payModeOf(e) === "credit" && e.creditPaid && amt > 0 && localDayOf(e.creditPaidAt) === d && (e.creditPaidVia || "cash") === "cash") {
+        kadanCash += amt; // older callers: one flag per sale
       }
+    }
+    // v12: old customer kadan received in CASH on this business day is cash in the box — but it is not a sale of today
+    // (the sale stays on its own date), and UPI repayments never touch the cash box.
+    for (const p of Array.isArray(opts.kadanPay) ? normalizeKadanPay(opts.kadanPay) : []) {
+      if (p.method === "cash" && p.date === d) kadanCash += p.amount;
     }
     let supplierCash = 0;
     for (const t of opts.supplierTx || []) {
@@ -4778,6 +4803,397 @@
     return s;
   }
 
+  /* =====================================================================
+   * v12: business-day cutoff, partial customer-kadan payments (cash / UPI) with history,
+   *      storage meter + compaction + archive, merge-restore.
+   * ===================================================================== */
+  // ---- Business day ----
+  /** {biz, cal, shifted}: shifted = it is after midnight but still the previous business day. */
+  function businessDayInfo(now) {
+    const t = now ? new Date(now).getTime() : Date.now();
+    const biz = todayISO(t);
+    const cal = calendarDay(t);
+    return { biz, cal, shifted: biz !== cal, cutoff: DAY_CUTOFF };
+  }
+  function addDaysTo(iso, n) {
+    return addDaysISO(iso, n);
+  }
+
+  // ---- Customer kadan: partial payments ----
+  const PAY_METHODS = ["cash", "upi"];
+  function normalizeKadanPay(list) {
+    const out = [];
+    for (const p of Array.isArray(list) ? list : []) {
+      if (!p || !String(p.name || "").trim()) continue;
+      const amount = roundMoney(Number(p.amount));
+      if (!(amount > 0)) continue;
+      const at = p.at && !Number.isNaN(Date.parse(p.at)) ? new Date(p.at).toISOString() : new Date().toISOString();
+      out.push({
+        id: String(p.id || newId()),
+        name: String(p.name).trim(),
+        amount,
+        method: p.method === "upi" ? "upi" : "cash",
+        date: p.date ? normalizeDate(p.date) : isoToLocalDay(at),
+        at,
+        note: String(p.note || "").trim(),
+        migrated: !!p.migrated
+      });
+    }
+    return out;
+  }
+  function creditEntriesOf(entries) {
+    const out = [];
+    for (const e of entries || []) {
+      if (!e || e.deleted || e.type !== "income" || payModeOf(e) !== "credit") continue;
+      const amt = Number(e.amount);
+      if (Number.isNaN(amt) || amt <= 0) continue;
+      out.push(e);
+    }
+    return out;
+  }
+  function entryOrder(a, b) {
+    return String(a.date).localeCompare(String(b.date)) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id));
+  }
+  /**
+   * Customer kadan balances. With a payments list (v12): owed = all credit sales − all payments (never below 0).
+   * Without it (older callers): the old "creditPaid flag" book.
+   */
+  function kadanBalances(entries, payments) {
+    const pays = normalizeKadanPay(payments);
+    const groups = new Map();
+    for (const e of creditEntriesOf(entries)) {
+      const display = String(e.customerName || "").trim() || "—";
+      const key = nameKey(display) || "—";
+      if (!groups.has(key)) groups.set(key, { key, name: display, credited: 0, paid: 0, owed: 0, count: 0, entries: [], payments: [] });
+      const g = groups.get(key);
+      g.credited = roundMoney(g.credited + Number(e.amount));
+      g.entries.push({ ...e });
+    }
+    for (const p of pays) {
+      const key = nameKey(p.name);
+      if (!groups.has(key)) groups.set(key, { key, name: p.name, credited: 0, paid: 0, owed: 0, count: 0, entries: [], payments: [] });
+      const g = groups.get(key);
+      g.paid = roundMoney(g.paid + p.amount);
+      g.payments.push(p);
+    }
+    const out = [];
+    for (const g of groups.values()) {
+      g.entries.sort(entryOrder);
+      g.payments.sort((a, b) => String(b.at).localeCompare(String(a.at)));
+      g.owed = Math.max(0, roundMoney(g.credited - g.paid));
+      // entries not fully covered (oldest are covered first)
+      let pool = g.paid;
+      const open = [];
+      for (const e of g.entries) {
+        const a = Number(e.amount);
+        if (pool + 0.005 >= a) pool = roundMoney(pool - a); else open.push(e);
+      }
+      g.openEntries = open;
+      g.count = open.length;
+      out.push(g);
+    }
+    return out;
+  }
+  function kadanBookV12(entries, payments) {
+    return kadanBalances(entries, payments).filter((g) => g.owed > 0.004)
+      .map((g) => ({ name: g.name, owed: g.owed, count: g.count, entries: g.openEntries, credited: g.credited, paid: g.paid, payments: g.payments, key: g.key }))
+      .sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+  }
+  /**
+   * Record a payment from a customer. Amount is capped to what they owe (errors "over" when more).
+   * input: {name, amount, method: cash|upi, date?, note?, now?}
+   */
+  function addKadanPayment(entries, payments, input) {
+    input = input || {};
+    const name = String(input.name || "").trim();
+    const amount = roundMoney(Number(input.amount));
+    if (!name) return { ok: false, errors: ["name"] };
+    if (!(amount > 0)) return { ok: false, errors: ["amount"] };
+    const g = kadanBalances(entries, payments).find((x) => x.key === nameKey(name));
+    const owed = g ? g.owed : 0;
+    if (amount > owed + 0.004) return { ok: false, errors: ["over"], owed };
+    const at = new Date(input.now || Date.now()).toISOString();
+    const rec = {
+      id: newId(), name: g ? g.name : name, amount, method: input.method === "upi" ? "upi" : "cash",
+      date: input.date ? normalizeDate(input.date) : todayISO(Date.parse(at)), at, note: String(input.note || "").trim()
+    };
+    const list = normalizeKadanPay(payments).concat([rec]);
+    return { ok: true, rec, payments: list, remaining: roundMoney(owed - amount) };
+  }
+  function removeKadanPayment(payments, id) {
+    const list = normalizeKadanPay(payments);
+    const rec = list.find((p) => p.id === id);
+    if (!rec) return { ok: false, errors: ["not-found"] };
+    return { ok: true, rec, payments: list.filter((p) => p.id !== id) };
+  }
+  /** Move a payment to another business day (the "Yesterday" tag for a late-night payment). */
+  function setKadanPaymentDate(payments, id, date) {
+    let found = false;
+    const list = normalizeKadanPay(payments).map((p) => { if (p.id === id) { found = true; return { ...p, date: normalizeDate(date) }; } return p; });
+    return found ? { ok: true, payments: list } : { ok: false, errors: ["not-found"] };
+  }
+  /**
+   * Keep each credit entry's creditPaid flag in step with the payments (oldest sale is settled first).
+   * Idempotent; only touches entries whose flag really changes.
+   */
+  function syncCreditFlags(entries, payments) {
+    const pays = normalizeKadanPay(payments);
+    const byKey = new Map();
+    for (const p of pays) {
+      const k = nameKey(p.name);
+      if (!byKey.has(k)) byKey.set(k, []);
+      byKey.get(k).push(p);
+    }
+    const want = new Map(); // entry id -> {paid, at, via}
+    const groups = new Map();
+    for (const e of creditEntriesOf(entries)) {
+      const k = nameKey(String(e.customerName || "").trim() || "—") || "—";
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(e);
+    }
+    for (const [k, list] of groups) {
+      list.sort(entryOrder);
+      const ps = (byKey.get(k) || []).slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      let pi = 0;
+      let left = ps.length ? ps[0].amount : 0;
+      let lastAt = null;
+      let lastVia = "cash";
+      for (const e of list) {
+        let need = Number(e.amount);
+        let coveredAt = null;
+        let via = "cash";
+        while (need > 0.004 && pi < ps.length) {
+          const take = Math.min(need, left);
+          need = roundMoney(need - take);
+          left = roundMoney(left - take);
+          coveredAt = ps[pi].at;
+          via = ps[pi].method;
+          if (left <= 0.004) { pi += 1; left = pi < ps.length ? ps[pi].amount : 0; }
+        }
+        if (need <= 0.004) want.set(e.id, { paid: true, at: coveredAt || lastAt, via: coveredAt ? via : lastVia });
+        else want.set(e.id, { paid: false });
+        if (coveredAt) { lastAt = coveredAt; lastVia = via; }
+      }
+    }
+    let changed = false;
+    const out = (entries || []).map((e) => {
+      const w = e && want.get(e.id);
+      if (!w) return e;
+      if (w.paid && e.creditPaid) return e;
+      if (!w.paid && !e.creditPaid) return e;
+      changed = true;
+      const now = new Date().toISOString();
+      return w.paid
+        ? { ...e, creditPaid: true, creditPaidAt: w.at || now, creditPaidVia: w.via || "cash", updatedAt: now }
+        : { ...e, creditPaid: false, creditPaidAt: null, creditPaidVia: undefined, updatedAt: now };
+    });
+    return { entries: changed ? out : entries, changed };
+  }
+  /** One-time: turn the old "paid" flags into payment records (same amounts, same cash/UPI, same moment). */
+  function migrateKadanPay(settings, entries) {
+    const s = { ...settings };
+    if (Array.isArray(s.kadanPay)) { s.kadanPay = normalizeKadanPay(s.kadanPay); return s; }
+    const groups = new Map();
+    for (const e of creditEntriesOf(entries)) {
+      if (!e.creditPaid) continue;
+      const at = e.creditPaidAt && !Number.isNaN(Date.parse(e.creditPaidAt)) ? new Date(e.creditPaidAt).toISOString() : (e.updatedAt || e.createdAt || (normalizeDate(e.date) + "T12:00:00.000Z"));
+      const via = e.creditPaidVia === "upi" ? "upi" : "cash";
+      const display = String(e.customerName || "").trim() || "—";
+      const gk = nameKey(display) + "|" + at + "|" + via;
+      if (!groups.has(gk)) groups.set(gk, { name: display, amount: 0, method: via, at, migrated: true });
+      groups.get(gk).amount = roundMoney(groups.get(gk).amount + Number(e.amount));
+    }
+    s.kadanPay = normalizeKadanPay(Array.from(groups.values()).map((g, i) => ({ ...g, id: "mig-" + i + "-" + newId().slice(-4) })));
+    return s;
+  }
+
+  // ---- Storage meter, compaction, archive ----
+  const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024; // Chrome's localStorage is about 5 MB; strings count 2 bytes per character (a safe, early estimate)
+  /** pairs: [[key, value], ...] as stored. */
+  function storageUsage(pairs, limit) {
+    const lim = limit || STORAGE_LIMIT_BYTES;
+    let bytes = 0;
+    for (const p of pairs || []) bytes += (String(p[0]).length + String(p[1] == null ? "" : p[1]).length) * 2;
+    const pct = Math.round((bytes / lim) * 1000) / 10;
+    return { bytes, limit: lim, pct, level: storageLevel(pct) };
+  }
+  function storageLevel(pct) { return pct >= 90 ? "full" : pct >= 75 ? "warn" : "ok"; }
+  function formatBytes(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + " B";
+    if (n < 1024 * 1024) return (Math.round(n / 102.4) / 10) + " KB";
+    return (Math.round(n / 104857.6) / 10) + " MB";
+  }
+  /**
+   * Safe trimming: keep the newest `auditKeep` edit-log lines and drop MANUAL stock history older than `keepDays`.
+   * Automatic stock moves (they belong to an entry) are never touched here — they keep stock in step with sales.
+   */
+  function compactSettings(settings, opts) {
+    opts = opts || {};
+    const auditKeep = opts.auditKeep == null ? 200 : opts.auditKeep;
+    const keepDays = opts.keepDays == null ? 365 : opts.keepDays;
+    const today = opts.today || todayISO();
+    const s = { ...settings };
+    const audit = Array.isArray(s.auditLog) ? s.auditLog : [];
+    const moves = Array.isArray(s.stockMoves) ? s.stockMoves : [];
+    const limit = addDaysISO(today, -keepDays);
+    const keptMoves = moves.filter((m) => m.entryId || !m.date || String(m.date) >= limit);
+    s.auditLog = audit.slice(0, auditKeep);
+    s.stockMoves = keptMoves;
+    return { settings: s, removed: { audit: Math.max(0, audit.length - s.auditLog.length), moves: moves.length - keptMoves.length } };
+  }
+  /** First day of the month that is `months` months before the current month: entries before it are "older than N months". */
+  function archiveCutoff(today, months) {
+    const t = normalizeDate(today || todayISO());
+    let y = Number(t.slice(0, 4));
+    let m = Number(t.slice(5, 7)) - Math.max(0, Math.round(Number(months) || 0));
+    while (m < 1) { m += 12; y -= 1; }
+    return y + "-" + String(m).padStart(2, "0") + "-01";
+  }
+  /**
+   * Split entries into {kept, archived} for everything dated before `cutoff`.
+   * Safe by design: a customer who still owes money keeps ALL of their credit sales and payments, and a customer
+   * with any credit sale on/after the cutoff keeps all theirs (so balances never change). Stock moves of archived
+   * entries are removed WITHOUT touching stock counts (stock is a count, not a sum of history).
+   */
+  function archiveBefore(entries, settings, cutoff) {
+    const cut = normalizeDate(cutoff);
+    const pays = normalizeKadanPay(settings && settings.kadanPay);
+    const balances = kadanBalances(entries, pays);
+    const keepCustomer = new Set();
+    for (const g of balances) {
+      const hasRecent = g.entries.some((e) => String(e.date) >= cut);
+      if (g.owed > 0.004 || hasRecent) keepCustomer.add(g.key);
+    }
+    const kept = [];
+    const archived = [];
+    for (const e of entries || []) {
+      if (!e) continue;
+      const old = String(e.date || "") < cut;
+      const isCredit = e.type === "income" && payModeOf(e) === "credit";
+      const lockedByCredit = isCredit && keepCustomer.has(nameKey(String(e.customerName || "").trim() || "—") || "—");
+      if (old && !lockedByCredit) archived.push(e); else kept.push(e);
+    }
+    const ids = new Set(archived.map((e) => e.id));
+    const s = { ...settings };
+    const moves = Array.isArray(s.stockMoves) ? s.stockMoves : [];
+    s.stockMoves = moves.filter((m) => !(m.entryId && ids.has(m.entryId)) && !(m.wasteEntryId && ids.has(m.wasteEntryId)) && !(!m.entryId && m.date && String(m.date) < cut));
+    // payments of customers whose credit sales were all archived go with them
+    const archivedCustomers = new Set();
+    for (const g of balances) if (!keepCustomer.has(g.key) && g.entries.length) archivedCustomers.add(g.key);
+    const archivedPays = pays.filter((p) => archivedCustomers.has(nameKey(p.name)));
+    s.kadanPay = pays.filter((p) => !archivedCustomers.has(nameKey(p.name)));
+    s.auditLog = (Array.isArray(s.auditLog) ? s.auditLog : []).filter((r) => !(r.date && String(r.date) < cut));
+    return { kept, archived, archivedPays, settings: s, cutoff: cut };
+  }
+
+  // ---- Restore: merge two phones' backups ----
+  function ts(x) { const t = Date.parse(x || ""); return Number.isNaN(t) ? 0 : t; }
+  function entryStamp(e) { return Math.max(ts(e && e.updatedAt), ts(e && e.createdAt)); }
+  function mergeById(a, b, pick) {
+    const map = new Map();
+    for (const x of Array.isArray(a) ? a : []) if (x && x.id != null) map.set(x.id, x);
+    for (const x of Array.isArray(b) ? b : []) {
+      if (!x || x.id == null) continue;
+      if (!map.has(x.id)) map.set(x.id, x);
+      else if (pick) map.set(x.id, pick(map.get(x.id), x));
+    }
+    return Array.from(map.values());
+  }
+  function stockDelta(m) {
+    const q = Number(m && m.qty) || 0;
+    return m && m.type === "in" ? q : m && m.type === "out" ? -q : 0;
+  }
+  /**
+   * Merge an incoming backup into the phone's data. Entries: same id → the newer edit wins (tie keeps this phone).
+   * Lists with ids are united; this phone's PIN, menu prices, recipes, device name and language always stay.
+   * Stock counts: this phone's count + the effect of the other phone's manual stock moves (automatic sale moves are
+   * recreated from the merged entries). A deleted entry on the other phone can come back (no delete markers).
+   */
+  function mergeBackups(local, incoming) {
+    const lEnt = (local && local.entries) || [];
+    const iEnt = (incoming && incoming.entries) || [];
+    // older (v11) files only have "paid" flags on the sales: turn them into payment records first so nothing re-opens
+    const lSet = migrateKadanPay((local && local.settings) || {}, lEnt);
+    const iSet = migrateKadanPay((incoming && incoming.settings) || {}, iEnt);
+    const lIds = new Map(lEnt.map((e) => [e.id, e]));
+    let added = 0, updated = 0, kept = 0;
+    for (const e of iEnt) {
+      if (!e || e.id == null) continue;
+      const mine = lIds.get(e.id);
+      if (!mine) added += 1;
+      else if (entryStamp(e) > entryStamp(mine)) updated += 1;
+      else kept += 1;
+    }
+    const entries = mergeById(lEnt, iEnt, (mine, theirs) => (entryStamp(theirs) > entryStamp(mine) ? theirs : mine));
+    const s = { ...lSet };
+    // suppliers: same name (case-insensitive) = same supplier
+    const sups = normalizeSuppliers(lSet.suppliers);
+    const remap = new Map();
+    for (const sp of normalizeSuppliers(iSet.suppliers)) {
+      const same = sups.find((x) => x.id === sp.id) || sups.find((x) => nameKey(x.name) === nameKey(sp.name));
+      if (same) remap.set(sp.id, same.id); else sups.push(sp);
+    }
+    s.suppliers = sups;
+    const inTx = normalizeSupplierTx(iSet.supplierTx).map((t) => (remap.has(t.supplierId) ? { ...t, supplierId: remap.get(t.supplierId) } : t));
+    s.supplierTx = mergeById(normalizeSupplierTx(lSet.supplierTx), inTx);
+    s.kadanPay = mergeById(normalizeKadanPay(lSet.kadanPay), normalizeKadanPay(iSet.kadanPay));
+    s.auditLog = mergeById(lSet.auditLog, iSet.auditLog).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, AUDIT_MAX);
+    // galla: fill gaps; when both have a value the later update wins
+    const gal = { ...(lSet.galla || {}) };
+    for (const k of Object.keys(iSet.galla || {})) {
+      const a = gal[k]; const b = iSet.galla[k];
+      if (!a) gal[k] = b;
+      else {
+        const win = ts(b.updatedAt) > ts(a.updatedAt) ? b : a;
+        const lose = win === a ? b : a;
+        gal[k] = { ...win, opening: win.opening != null ? win.opening : lose.opening, actual: win.actual != null ? win.actual : lose.actual };
+      }
+    }
+    s.galla = gal;
+    // stock: counts + other phone's manual moves
+    const stock = (Array.isArray(lSet.stock) ? lSet.stock : []).map((x) => ({ ...x }));
+    const lMoveIds = new Set((Array.isArray(lSet.stockMoves) ? lSet.stockMoves : []).map((m) => m.id));
+    const newMoves = (Array.isArray(iSet.stockMoves) ? iSet.stockMoves : []).filter((m) => m && !m.entryId && !lMoveIds.has(m.id));
+    for (const it of Array.isArray(iSet.stock) ? iSet.stock : []) {
+      if (!stock.some((x) => x.id === it.id)) stock.push({ ...it, qty: 0 });
+    }
+    for (const m of newMoves) {
+      const it = stock.find((x) => x.id === m.itemId);
+      if (it) it.qty = roundQty(Number(it.qty || 0) + stockDelta(m));
+    }
+    s.stock = stock;
+    s.stockMoves = (Array.isArray(lSet.stockMoves) ? lSet.stockMoves : []).concat(newMoves);
+    // menu / recipes / combos: this phone first, add what is missing
+    const menu = (Array.isArray(lSet.menu) ? lSet.menu : []).slice();
+    for (const m of Array.isArray(iSet.menu) ? iSet.menu : []) if (m && !menu.some((x) => x.id === m.id)) menu.push(m);
+    s.menu = menu;
+    const rec = { ...(lSet.recipes || {}) };
+    for (const k of Object.keys(iSet.recipes || {})) if (!rec[k]) rec[k] = iSet.recipes[k];
+    s.recipes = rec;
+    if (!(Array.isArray(lSet.combos) && lSet.combos.length)) s.combos = Array.isArray(iSet.combos) ? iSet.combos : [];
+    s.staff = mergeById(lSet.staff, iSet.staff);
+    s.wages = mergeById(lSet.wages, iSet.wages);
+    s.lastBackup = ts(iSet.lastBackup) > ts(lSet.lastBackup) ? iSet.lastBackup : lSet.lastBackup;
+    const synced = syncCreditFlags(entries, s.kadanPay);
+    return { entries: synced.entries, settings: s, stats: { added, updated, kept, incoming: iEnt.length, total: entries.length, moves: newMoves.length } };
+  }
+  /** Read a backup file's text: returns {entries, settings} or null. */
+  function parseBackupText(text) {
+    let data;
+    try { data = JSON.parse(String(text || "")); } catch (e) { return null; }
+    const entries = Array.isArray(data) ? data : data && data.entries;
+    if (!Array.isArray(entries)) return null;
+    return { entries: entries.filter((e) => e && typeof e === "object"), settings: (!Array.isArray(data) && data.settings) || null, exportedAt: (!Array.isArray(data) && data.exportedAt) || null, archive: (!Array.isArray(data) && data.archive) || null };
+  }
+  function migrateV12(settings, entries) {
+    let s = { ...settings };
+    s.dayCutoffHour = s.dayCutoffHour == null || s.dayCutoffHour === "" ? 3 : (Number(s.dayCutoffHour) === 0 ? 0 : normalizeCutoff(s.dayCutoffHour));
+    s = migrateKadanPay(s, entries);
+    s.lastArchive = s.lastArchive || null;
+    return s;
+  }
+
   const api = {
     sha256Hex, hashSecret, normalizePin, normalizeAnswer, PIN_QUESTIONS, PIN_ITER, PIN_FREE_FAILS, PIN_RESET_WAIT_MS, PIN_SESSION_MS,
     createPinRecord, pinEnabled, verifyPin, verifyAnswer, replacePin, startPinReset, pinResetStatus, pinSessionValid, lockWaitMs,
@@ -4823,6 +5239,10 @@
     createLedger,
     validateEntry,
     todayISO,
+    calendarDay, setDayCutoff, getDayCutoff, normalizeCutoff, businessDayInfo,
+    PAY_METHODS, normalizeKadanPay, kadanBalances, kadanBookV12, addKadanPayment, removeKadanPayment, setKadanPaymentDate, syncCreditFlags, migrateKadanPay,
+    STORAGE_LIMIT_BYTES, storageUsage, storageLevel, formatBytes, compactSettings, archiveCutoff, archiveBefore,
+    mergeBackups, parseBackupText, migrateV12,
     normalizeDate,
     roundMoney,
     newId,

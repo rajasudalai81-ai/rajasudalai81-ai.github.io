@@ -121,7 +121,7 @@
   const state = {
     date: L.todayISO(),
     entries: [],
-    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [] },
+    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
     pinUnlockedAt: 0,
     personFilter: "",
     pendingCalc: null,
@@ -194,13 +194,18 @@
       galla: parsed && parsed.galla,
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
-      combos: parsed && parsed.combos
+      combos: parsed && parsed.combos,
+      dayCutoffHour: parsed && parsed.dayCutoffHour,
+      kadanPay: parsed && parsed.kadanPay,
+      lastArchive: parsed && parsed.lastArchive
     };
+    if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
     if (!parsed || !parsed.galla || !parsed.suppliers) state.settingsMigrated = true;
     if (parsed && !parsed.voiceFixV9) state.settingsMigrated = true;
     // v10: fill in recipes / auto-stock start day / backup fields / PIN (never touches entries)
     if (!parsed || !parsed.autoStockSince || !parsed.recipes) state.settingsMigrated = true;
-    state.settings = L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO()));
+    state.settings = L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries);
+    L.setDayCutoff(state.settings.dayCutoffHour);
   }
 
   function normalizeVoiceLang(v, lang) {
@@ -235,8 +240,27 @@
 
   function saveStore() {
     syncStock();
-    localStorage.setItem(STORE_KEY, JSON.stringify(state.entries));
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings));
+    syncCredit();
+    let es = JSON.stringify(state.entries);
+    let ss = JSON.stringify(state.settings);
+    try {
+      persistAll(es, ss);
+      state.saveFailed = false;
+    } catch (err) {
+      // v12: storage full. Never lose the entry silently: try trimming the edit log / old manual stock history once,
+      // otherwise keep everything in memory, say so loudly and offer a backup.
+      let ok = false;
+      try {
+        state.settings = L.compactSettings(state.settings, { auditKeep: 100, keepDays: 180 }).settings;
+        ss = JSON.stringify(state.settings);
+        persistAll(es, ss);
+        ok = true;
+      } catch (err2) { ok = false; }
+      state.saveFailed = !ok;
+      if (!ok) { try { toast(S("⚠️ சேமிக்க முடியவில்லை — நினைவு நிரம்பியது! காப்பு எடுங்கள்", "⚠️ Could not save — storage full! Back up now"), { ms: 6000 }); } catch (e3) { /* ignore */ } }
+    }
+    updateStorageInfo(es, ss);
+    if (typeof renderBanners === "function") { try { renderBanners(); } catch (e) { /* ignore */ } }
   }
 
   function ledger() {
@@ -342,6 +366,13 @@
         if (!r.ok) { result = r; break; }
         result = r;
       }
+    } else if (action.kind === "unpay") {
+      const rp = L.removeKadanPayment(state.settings.kadanPay, action.id);
+      if (rp.ok) {
+        state.settings.kadanPay = rp.payments;
+        audit("unpaid", null, null, { name: rp.rec.name, amount: rp.rec.amount, via: rp.rec.method, date: rp.rec.date });
+        result = { ok: true, entries: state.entries };
+      }
     } else if (action.kind === "remove") {
       result = ledger().remove(action.id);
     } else if (action.kind === "revert") {
@@ -425,6 +456,8 @@
     document.getElementById("panelKadan").hidden = state.tab !== "Kadan";
     document.getElementById("panelSummary").hidden = state.tab !== "Summary";
     document.getElementById("panelShop").hidden = state.tab !== "Shop";
+    renderBizHint();
+    if (state.tab === "Kadan") renderKadan();
     renderStockAlert();
     updateShopDot();
     renderComboRow();
@@ -579,29 +612,6 @@
     if (list && state.personFilter && list.scrollIntoView) list.scrollIntoView({ block: "start" });
   }
 
-  function renderKadan() {
-    const book = L.kadanBook(state.entries);
-    const box = document.getElementById("kadanList");
-    if (!book.length) {
-      box.innerHTML = '<div class="empty">' + H("நிலுவைக் கடன் இல்லை.", "No outstanding credit.") + "</div>";
-      return;
-    }
-    box.innerHTML = book.map((g) => {
-      const lines = g.entries.map((e) => `${e.date} · ${escapeHtml(itemName(e.item) || "")} · ${formatMoney(e.amount)}`).join("<br>");
-      return `<div class="card">
-        <div class="kadan-row">
-          <div>
-            <div style="font-weight:700;font-size:18px">${escapeHtml(g.name)}</div>
-            <div class="row-meta">${g.count} ${escapeHtml(S("பதிவு", "entries"))}<br>${lines}</div>
-          </div>
-          <div style="text-align:right">
-            <div class="amt" style="color:var(--saffron)">${formatMoney(g.owed)}</div>
-            <button type="button" class="ok" data-paid="${escapeHtml(g.name)}" style="margin-top:8px;padding:8px 12px">${H("செலுத்தினார்", "Mark paid")}</button>
-          </div>
-        </div>
-      </div>`;
-    }).join("");
-  }
 
   function rangeCard(titleTa, titleEn, from, to) {
     const t = L.computeTotalsRange(state.entries, from, to);
@@ -1337,6 +1347,7 @@
   }
 
   /* ---------- Form ---------- */
+  function ent0(opts) { return opts && opts.id ? state.entries.find((x) => x.id === opts.id) : null; }
   function openForm(opts) {
     if (opts.mode === "edit") {
       const ent = state.entries.find((x) => x.id === opts.id);
@@ -1344,6 +1355,7 @@
     } else if (gated("add-entry", { date: state.date }, () => openForm(opts), "addPast")) return;
     stopListen(false);
     state.form = opts;
+    state.formDate = opts.mode === "edit" && ent0(opts) ? ent0(opts).date : state.date;
     state.amountManual = false;
     const sheet = document.getElementById("sheet");
     const type = opts.type;
@@ -1377,6 +1389,7 @@
     updateNoteRequirement();
     const needMore = !!(useBulk || (type === "expense" && seed && seed.vehicleNo) || (seed && seed.note) || (seed && Number(seed.amount) < 0));
     setMoreOpen(needMore);
+    renderFormDay();
     sheet.hidden = false;
     document.getElementById("backdrop").hidden = false;
     setTimeout(() => document.getElementById("fldItem").focus(), 50);
@@ -1503,7 +1516,7 @@
       ok: true,
       data: {
         type,
-        date: state.date,
+        date: state.formDate || state.date,
         item,
         qty: qtyF.empty ? "" : qtyF.value,
         unit: document.getElementById("fldUnit").value,
@@ -1592,22 +1605,6 @@
     }
   }
 
-  function askMarkPaid(name) {
-    if (gated("mark-paid", {}, () => askMarkPaid(name), "paid")) return;
-    state.pendingPaidName = name;
-    state.paidVia = "cash";
-    document.getElementById("modalBody").innerHTML =
-      `<div class="modal-q"><strong>${escapeHtml(name)}</strong> — ${H("கடன் முழுவதும் செலுத்திவிட்டாரா?", "Mark all of this credit as paid?")}</div>` +
-      `<div class="modal-warn">${H("வரவு எண் மாறாது — கடன் மட்டும் முடியும்.", "Income total stays the same; the credit book is cleared.")}</div>` +
-      `<div class="help" style="margin-top:8px">${H("எப்படி வாங்கினீர்கள்?", "How was it received?")}</div>` +
-      `<div class="seg" id="paidViaSeg"><button type="button" class="on" data-paidvia="cash">${H("ரொக்கம்", "Cash")}</button><button type="button" data-paidvia="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span></span></button></div>`;
-    const yes = document.getElementById("confirmDelete");
-    yes.classList.remove("danger");
-    yes.classList.add("ok");
-    yes.innerHTML = H("ஆம், செலுத்தினார்", "Yes, paid");
-    document.getElementById("modal").hidden = false;
-    document.getElementById("backdrop").hidden = false;
-  }
 
   function resetDeleteButtons() {
     const yes = document.getElementById("confirmDelete");
@@ -1622,6 +1619,8 @@
     document.getElementById("setShopName").value = shopTitle();
     renderMenuEditor();
     document.getElementById("setDevice").value = state.settings.deviceName || "";
+    fillCutoffSelect();
+    renderStorage();
     state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
     renderComboEditor();
     document.getElementById("auditList").hidden = true;
@@ -2051,30 +2050,6 @@
     backupNow("download");
   }
 
-  function importBackup(file) {
-    const reader = new FileReader();
-    reader.onload = function () {
-      try {
-        const data = JSON.parse(String(reader.result || ""));
-        const entries = Array.isArray(data) ? data : data.entries;
-        if (!Array.isArray(entries)) throw new Error("bad");
-        if (!confirm(curLang() === "en" ? "Restore will replace current entries. Continue?" : P("இறக்குமதி செய்தால் தற்போதைய பதிவுகளின் மேல் எழுதப்படலாம். தொடரவா?", "Restore will replace current entries. Continue?") + "\nRestore will replace current entries. Continue?")) return;
-        const keepPin = state.settings.pin; // the PIN belongs to this phone, not to the backup file
-        state.entries = entries;
-        if (data.settings) {
-          applySettingsObject(data.settings);
-        }
-        state.settings.pin = keepPin || null;
-        saveStore();
-        render();
-        closeSettings();
-        toast(S("காப்பு மீட்கப்பட்டது", "Backup restored"));
-      } catch (e) {
-        toast(S("இந்தக் கோப்பைப் படிக்க முடியவில்லை", "Could not read that file"));
-      }
-    };
-    reader.readAsText(file);
-  }
 
   function downloadCsv() {
     const csv = L.toCSV(state.entries);
@@ -2102,6 +2077,7 @@
     restore: ["காப்பை மீட்டெடுக்க", "restore a backup"],
     stock: ["இருப்பை மாற்ற", "change stock"],
     supplier: ["சப்ளையர் பதிவை நீக்க", "delete a supplier record"],
+    archive: ["பழைய பதிவுகளைக் காப்பகப்படுத்த", "archive old entries"],
     recipe: ["செய்முறையை மாற்ற", "change a recipe"],
     profit: ["லாபம், கூலி பார்க்க", "see profit and wages"],
     edit: ["பழைய பதிவைத் திருத்த", "edit a past entry"],
@@ -2580,9 +2556,10 @@
   function renderBanners() {
     const b = document.getElementById("backupBanner");
     if (!b) return;
-    const due = L.backupReminderDue(state.settings, state.entries.length);
-    // one nudge at a time: the backup reminder wins over the install offer (keeps the screen free for the shop)
-    document.getElementById("installBanner").hidden = !(state.installEvt && state.installOffer) || due;
+    const storageShown = renderStorageBanner();
+    const due = !storageShown && L.backupReminderDue(state.settings, state.entries.length);
+    // one nudge at a time (storage warning > backup reminder > install offer): the backup reminder wins over the install offer (keeps the screen free for the shop)
+    document.getElementById("installBanner").hidden = !(state.installEvt && state.installOffer) || due || storageShown;
     if (!due) { b.hidden = true; b.innerHTML = ""; return; }
     const days = L.daysSinceBackup(state.settings);
     const info = days == null
@@ -2695,7 +2672,11 @@
     box.innerHTML = log.slice(0, 100).map((r) => {
       const what = r.action === "delete" ? `<span class="audit-del">🗑 ${H("நீக்கப்பட்டது", "Deleted")}</span>`
         : r.action === "restore" ? `<span class="audit-edit">↩ ${H("மீட்கப்பட்டது", "Restored")}</span>`
-        : r.action === "paid" ? `<span class="audit-edit">✔ ${H("கடன் முடிந்தது", "Credit marked paid")}</span>`
+        : r.action === "paid" ? `<span class="audit-edit">✔ ${H("கடன் பணம் பெறப்பட்டது", "Credit payment received")}</span>`
+        : r.action === "unpaid" ? `<span class="audit-del">↩ ${H("பணம் பெற்ற பதிவு நீக்கப்பட்டது", "Payment record removed")}</span>`
+        : r.action === "archive" ? `<span class="audit-edit">🗄 ${H("காப்பகப்படுத்தப்பட்டது", "Archived")}</span>`
+        : r.action === "restore-merge" ? `<span class="audit-edit">🔀 ${H("காப்பு இணைக்கப்பட்டது", "Backup merged")}</span>`
+        : r.action === "restore-replace" ? `<span class="audit-del">⚠ ${H("காப்பு மாற்றப்பட்டது", "Backup replaced everything")}</span>`
         : `<span class="audit-edit">✏️ ${H("திருத்தப்பட்டது", "Edited")}</span>`;
       let detail = "";
       if (r.action === "edit") {
@@ -2703,10 +2684,14 @@
       } else if (r.action === "delete" || r.action === "restore") {
         const o = r.action === "delete" ? r.old : r.new;
         detail = escapeHtml([o.amount != null ? formatMoney(o.amount) : "", o.qty != null ? o.qty + " " + unitName(o.unit || "") : "", o.customerName ? "👤 " + o.customerName : ""].filter(Boolean).join(" · "));
+      } else if (r.action === "unpaid") {
+        detail = escapeHtml((r.old && r.old.amount != null ? formatMoney(r.old.amount) : "") + (r.old && r.old.via ? " · " + r.old.via : ""));
+      } else if (r.action === "archive" || r.action === "restore-merge" || r.action === "restore-replace") {
+        detail = escapeHtml(((r.new && r.new.count != null) ? r.new.count + " " + S("பதிவுகள்", "entries") : "") + (r.new && r.new.note ? " · " + r.new.note : ""));
       } else if (r.action === "paid") {
-        detail = escapeHtml((r.old && r.old.amount != null ? formatMoney(r.old.amount) : "") + (r.old && r.old.count ? " · " + r.old.count + " " + S("பதிவு", "entries") : "") + (r.new && r.new.via ? " · " + r.new.via : ""));
+        detail = escapeHtml((r.old && r.old.amount != null ? formatMoney(r.old.amount) : "") + (r.new && r.new.via ? " · " + r.new.via : "") + (r.new && r.new.remaining != null ? " · " + S("பாக்கி", "left") + " " + formatMoney(r.new.remaining) : ""));
       }
-      return `<div class="audit-row">${what} <strong>${escapeHtml(r.action === "paid" ? r.item : (itemName(r.item) || "—"))}</strong> <span class="who">${escapeHtml(r.date || "")}</span>
+      return `<div class="audit-row">${what} <strong>${escapeHtml(r.action === "paid" || r.action === "unpaid" ? r.item : (itemName(r.item) || "—"))}</strong> <span class="who">${escapeHtml(r.date || "")}</span>
         <div>${detail}</div>
         <div class="who">🕒 ${escapeHtml(fmtDateTime(r.at))}${r.by ? " · 📱 " + escapeHtml(r.by) : ""}</div></div>`;
     }).join("");
@@ -2715,7 +2700,7 @@
   /* ---------- Galla (cash box) ---------- */
   function gallaInfo(date) {
     const rec = L.gallaGet(state.settings.galla, date);
-    const fig = L.gallaFigures(state.entries, date, { opening: rec.opening, supplierTx: state.settings.supplierTx });
+    const fig = L.gallaFigures(state.entries, date, { opening: rec.opening, supplierTx: state.settings.supplierTx, kadanPay: state.settings.kadanPay });
     return Object.assign({}, fig, { opening: rec.opening, actual: rec.actual });
   }
   function setIfIdle(id, val) {
@@ -2726,6 +2711,8 @@
     const d = state.date;
     const g = gallaInfo(d);
     document.getElementById("gallaDate").textContent = formatDateTa(d);
+    const gc = dayChoice(d);
+    document.querySelectorAll("#gallaDays [data-gday]").forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-gday")) === gc));
     setIfIdle("gallaOpening", g.opening);
     setIfIdle("gallaActual", g.actual);
     const carry = document.getElementById("gallaCarry");
@@ -2905,7 +2892,7 @@
       ? `<div class="galla-line tot"><span>${TL("மொத்தப் பாக்கி", "Total due")}</span><span style="color:#9B1C1C">${escapeHtml(formatMoney(total))}</span></div>` : "";
     document.getElementById("supList").innerHTML = bal.length ? bal.map((b) => `<button type="button" class="sup-item" data-sup="${escapeHtml(b.id)}">
         <span><strong>${escapeHtml(b.name)}</strong>${b.phone ? `<span class="help" style="display:block">📞 ${escapeHtml(b.phone)}</span>` : ""}${b.last ? `<span class="help" style="display:block">${escapeHtml(S("கடைசி", "Last"))}: ${escapeHtml(b.last)}</span>` : ""}</span>
-        <span class="bal${b.balance <= 0 ? " ok" : ""}">${escapeHtml(formatMoney(b.balance))}${b.balance < 0 ? `<span class="help" style="display:block">${escapeHtml(S("முன்பணம்", "Advance"))}</span>` : ""}</span></button>`).join("")
+        <span class="bal${b.balance <= 0 ? " ok" : ""}">${escapeHtml(formatMoney(b.balance))}${b.balance === 0 && b.paid > 0 ? `<span class="help" style="display:block">✔ ${escapeHtml(S("முடிந்தது", "Settled"))}</span>` : ""}${b.balance < 0 ? `<span class="help" style="display:block">${escapeHtml(S("முன்பணம்", "Advance"))}</span>` : ""}</span></button>`).join("")
       : "<p class='help'>" + H("இன்னும் சப்ளையர் இல்லை.", "No suppliers yet.") + "</p>";
     renderSupDetail();
   }
@@ -2936,6 +2923,7 @@
     document.getElementById("supTxType").value = type;
     document.getElementById("supTxTitle").innerHTML = type === "bill" ? H("புதிய பில் (நீங்கள் கொடுக்க வேண்டியது)", "New bill (you owe this)") : H("சப்ளையருக்குக் கொடுத்தது", "Payment to supplier");
     document.getElementById("supPayOpts").hidden = type !== "payment";
+    document.getElementById("supPayFull").hidden = type !== "payment";
     document.getElementById("supAsExpense").checked = false;
     document.getElementById("supTxAmount").value = "";
     document.getElementById("supTxNote").value = "";
@@ -3174,6 +3162,513 @@
     });
   }
 
+  /* =====================================================================
+   * v12: Back button, business-day cutoff + "Yesterday", partial kadan payments (cash / UPI),
+   *      storage meter + save-failure safety + archive, merge-restore.
+   * ===================================================================== */
+  function esc(s) { return escapeHtml(s); }
+  function anyLayerOpen() {
+    return ["sheet", "settings", "confirmCard", "modal", "pinModal", "dlg"].some((id) => { const e = document.getElementById(id); return e && !e.hidden; });
+  }
+
+  // ---- generic dialog ----
+  let dlgState = null;
+  function openDlg(bodyHtml, actions, opts) {
+    opts = opts || {};
+    document.getElementById("dlgBody").innerHTML = bodyHtml;
+    const box = document.getElementById("dlgActions");
+    box.className = opts.stack ? "dlg-actions3" : "modal-actions";
+    box.innerHTML = actions.map((a, i) => `<button type="button" class="${a.cls || "ghost"}" data-dlgact="${i}"${a.disabled ? " disabled" : ""}${a.id ? ' id="' + a.id + '"' : ""}>${a.html}</button>`).join("");
+    dlgState = { actions, onCancel: opts.onCancel || null };
+    document.getElementById("dlg").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeDlg(cancelled) {
+    const st = dlgState;
+    dlgState = null;
+    document.getElementById("dlg").hidden = true;
+    if (!anyLayerOpen()) document.getElementById("backdrop").hidden = true;
+    if (cancelled && st && st.onCancel) st.onCancel();
+  }
+  function bindDlg() {
+    document.getElementById("dlgActions").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-dlgact]");
+      if (!b || b.disabled || !dlgState) return;
+      const a = dlgState.actions[Number(b.getAttribute("data-dlgact"))];
+      if (!a) return;
+      const keep = a.fn ? a.fn(b) : undefined;
+      if (keep === false) return;
+      if (a.cancel) closeDlg(true); else closeDlg(false);
+    });
+  }
+
+  // ---- Android Back button: Back closes the top-most screen; only Today exits ----
+  const NAV = { waiting: false, t: null };
+  function closeTopLayer() {
+    const open = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+    if (open("dlg")) { closeDlg(true); return true; }
+    if (open("pinModal")) { closePin(); return true; }
+    if (open("confirmCard")) { closeConfirm(); return true; }
+    if (open("modal")) { closeModal(); resetDeleteButtons(); return true; }
+    if (open("sheet")) { closeForm(); return true; }
+    if (open("settings")) { closeSettings(); return true; }
+    if (open("qtyPick")) { hideQtyPick(); return true; }
+    if (open("addMenu")) { setAddMenuOpen(false); return true; }
+    if (state.listening) { stopListen("back"); return true; }
+    if (open("calcCard")) { hideCalc(); return true; }
+    for (const id of ["stockMoveForm", "stockNewForm", "wasteForm", "stockMinForm", "supNewForm", "supTxForm"]) {
+      if (open(id)) { document.getElementById(id).hidden = true; return true; }
+    }
+    if (state.tab === "Shop" && state.supSel) { state.supSel = null; render(); return true; }
+    if (state.tab === "Shop" && state.shopSection && state.shopSection !== "stock") { state.shopSection = "stock"; render(); return true; }
+    if (state.personFilter) { state.personFilter = ""; render(); return true; }
+    if (state.tab !== "Today") { state.tab = "Today"; render(); return true; }
+    return false;
+  }
+  function navPushTop() { try { history.pushState({ kadai: "top" }, ""); } catch (e) { /* ignore */ } }
+  function navRearm() {
+    if (!NAV.waiting) return;
+    NAV.waiting = false;
+    clearTimeout(NAV.t);
+    navPushTop();
+  }
+  function onNavPop(e) {
+    const st = e.state;
+    if (!st || st.kadai !== "base") return; // forward move or somebody else's entry
+    if (closeTopLayer()) { navPushTop(); return; }
+    // Today screen with nothing open: first Back warns, a second Back (within 2.5 s) leaves the app natively
+    NAV.waiting = true;
+    toast(S("வெளியேற மீண்டும் Back அழுத்தவும்", "Press Back again to exit"));
+    clearTimeout(NAV.t);
+    NAV.t = setTimeout(() => { if (NAV.waiting) { NAV.waiting = false; navPushTop(); } }, 2500);
+  }
+  function setupBackButton() {
+    if (!window.history || !history.pushState) return;
+    try {
+      if (!(history.state && history.state.kadai === "top")) {
+        history.replaceState({ kadai: "base" }, "");
+        history.pushState({ kadai: "top" }, "");
+      }
+    } catch (e) { return; }
+    window.addEventListener("popstate", onNavPop);
+    ["pointerdown", "touchstart", "keydown"].forEach((ev) => document.addEventListener(ev, navRearm, true));
+  }
+
+  // ---- business day ----
+  function dayChoice(date) {
+    const t = L.todayISO();
+    return date === t ? 0 : date === L.addDaysISO(t, -1) ? -1 : null;
+  }
+  function renderBizHint() {
+    const el = document.getElementById("bizHint");
+    if (!el) return;
+    const info = L.businessDayInfo();
+    const show = info.shifted && state.date === info.biz;
+    el.hidden = !show;
+    el.innerHTML = show ? H("🌙 நள்ளிரவுக்குப் பிறகும் மேலுள்ள தேதிக்கே கணக்கு", "🌙 After midnight — still counting for the date above") : "";
+  }
+  function fillCutoffSelect() {
+    const sel = document.getElementById("setCutoff");
+    if (!sel) return;
+    const cur = String(state.settings.dayCutoffHour == null ? 3 : state.settings.dayCutoffHour);
+    sel.innerHTML = [0, 1, 2, 3, 4, 5, 6].map((h) => `<option value="${h}">${esc(h === 0 ? P("12 மணி (நள்ளிரவு)", "12 AM (midnight)") : h + ":00 AM")}</option>`).join("");
+    sel.value = cur;
+  }
+  function tickDay() {
+    const t = L.todayISO();
+    if (state.lastToday && t !== state.lastToday) {
+      if (state.date === state.lastToday) state.date = t;
+      state.lastToday = t;
+      render();
+    }
+    state.lastToday = t;
+  }
+  function renderFormDay() {
+    const d = state.formDate || state.date;
+    const lbl = document.getElementById("formDayLbl");
+    if (lbl) lbl.textContent = formatDateTa(d);
+    const c = dayChoice(d);
+    document.querySelectorAll("#formDayChips [data-fday]").forEach((b) => b.classList.toggle("on", Number(b.getAttribute("data-fday")) === c));
+  }
+  function setFormDay(n) {
+    const d = L.addDaysISO(L.todayISO(), n);
+    if (gated("add-entry", { date: d }, () => setFormDay(n), "addPast")) return;
+    state.formDate = d;
+    renderFormDay();
+  }
+
+  // ---- customer kadan: payments (cash / UPI), partial, history ----
+  function kadanGroup(name) {
+    return L.kadanBalances(state.entries, state.settings.kadanPay).find((x) => x.key === L.nameKey(name));
+  }
+  function payRowsHtml(list, withDel) {
+    return list.map((p) => `<div class="ph"><span>${esc(p.date)} · ${esc(p.method === "upi" ? "UPI" : S("ரொக்கம்", "Cash"))}${p.name && !withDel ? " · " + esc(p.name) : ""}${p.note ? " · " + esc(p.note) : ""} <strong>${esc(formatMoney(p.amount))}</strong></span>
+      <button type="button" class="btn-del" data-paydel="${esc(p.id)}" aria-label="${esc(S("நீக்கு", "Delete"))}">🗑️</button></div>`).join("");
+  }
+  function renderKadan() {
+    const book = L.kadanBook(state.entries, state.settings.kadanPay);
+    const box = document.getElementById("kadanList");
+    let html = "";
+    if (!book.length) html += '<div class="empty">' + H("நிலுவைக் கடன் இல்லை.", "No outstanding credit.") + "</div>";
+    html += book.map((g) => {
+      const lines = g.entries.map((e) => `${e.date} · ${esc(itemName(e.item) || "")} · ${formatMoney(e.amount)}`).join("<br>");
+      const partial = g.paid > 0 ? `<div class="pay-sub">${esc(S("செலுத்தியது", "Paid"))} ${esc(formatMoney(g.paid))} / ${esc(formatMoney(g.credited))}</div>` : "";
+      const hist = g.payments.length ? `<div class="pay-hist">${payRowsHtml(g.payments.slice(0, 3), true)}</div>` : "";
+      return `<div class="card">
+        <div class="kadan-row">
+          <div>
+            <div style="font-weight:700;font-size:18px">${esc(g.name)}</div>
+            <div class="row-meta">${g.count} ${esc(S("பதிவு", "entries"))}<br>${lines}</div>
+          </div>
+          <div style="text-align:right">
+            <div class="amt" style="color:var(--saffron)">${formatMoney(g.owed)}</div>
+            ${partial}
+            <button type="button" class="ok" data-paid="${esc(g.name)}" style="margin-top:8px;padding:8px 12px">${H("பணம் பெற்றது", "Receive payment")}</button>
+          </div>
+        </div>${hist}
+      </div>`;
+    }).join("");
+    const recent = L.normalizeKadanPay(state.settings.kadanPay).sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, 8);
+    if (recent.length) {
+      html += `<div class="card"><strong>${H("சமீபத்தில் வந்த பணம்", "Recent payments received")}</strong><div class="pay-hist">${payRowsHtml(recent, false)}</div></div>`;
+    }
+    box.innerHTML = html;
+  }
+  function askMarkPaid(name) {
+    if (gated("mark-paid", {}, () => askMarkPaid(name), "paid")) return;
+    const g = kadanGroup(name);
+    if (!g || g.owed <= 0) return;
+    state.payVia = "cash";
+    state.payDay = 0;
+    state.payName = g.name;
+    const body = `<div class="modal-q"><strong>${esc(g.name)}</strong></div>
+      <div class="dlg-stat"><span>${TL("மொத்தக் கடன்", "Credit total")}</span><span>${esc(formatMoney(g.credited))}</span></div>
+      <div class="dlg-stat"><span>${TL("இதுவரை செலுத்தியது", "Paid so far")}</span><span>${esc(formatMoney(g.paid))}</span></div>
+      <div class="dlg-stat" style="font-weight:800"><span>${TL("இன்னும் பாக்கி", "Still owed")}</span><span>${esc(formatMoney(g.owed))}</span></div>
+      <div class="dlg-field"><label class="lab" for="payAmt">${H("இப்போது கொடுத்த தொகை (₹)", "Amount received now (₹)")}</label>
+        <input id="payAmt" inputmode="decimal" value="${g.owed}"></div>
+      <div class="seg" id="payViaSeg"><button type="button" class="on" data-payvia="cash">${H("ரொக்கம்", "Cash")}</button><button type="button" data-payvia="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span></span></button></div>
+      <div class="galla-days" id="payDaySeg"><button type="button" class="on" data-payday="0">${H("இன்று", "Today")}</button><button type="button" data-payday="-1">${H("நேற்று", "Yesterday")}</button></div>
+      <div class="dlg-field"><input id="payNote" maxlength="80" placeholder="${esc(S("குறிப்பு (விரும்பினால்)", "Note (optional)"))}"></div>
+      <div class="help" id="payAfter"></div><div class="dlg-err" id="payErr"></div>`;
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("பணத்தைச் சேமி", "Save payment"), cls: "ok", fn: () => submitKadanPay(g.name) }
+    ]);
+    updatePayAfter(g.name);
+    setTimeout(() => { const a = document.getElementById("payAmt"); if (a) { a.focus(); a.select(); } }, 60);
+  }
+  function readPayAmt() {
+    const raw = document.getElementById("payAmt").value.trim();
+    let v = L.parseTamilNumber(raw);
+    if (!(v > 0)) v = Number(raw.replace(",", "."));
+    return v;
+  }
+  function updatePayAfter(name) {
+    const g = kadanGroup(name);
+    const el = document.getElementById("payAfter");
+    if (!g || !el) return;
+    const v = readPayAmt();
+    const pe = document.getElementById("payErr"); if (pe) pe.textContent = "";
+    if (!(v > 0)) { el.innerHTML = ""; return; }
+    const left = L.roundMoney(g.owed - v);
+    el.innerHTML = left < 0 ? "" : left === 0 ? H("✅ இதோடு கடன் முழுவதும் முடியும்", "✅ This clears the whole credit") : escapeHtml(S("பிறகு பாக்கி", "Left after this")) + ": <strong>" + escapeHtml(formatMoney(left)) + "</strong>";
+  }
+  function submitKadanPay(name) {
+    const err = document.getElementById("payErr");
+    err.textContent = "";
+    const amount = readPayAmt();
+    const g = kadanGroup(name);
+    if (!g) return false;
+    if (!(amount > 0)) { setMsg(err, S("தொகையைப் போடவும்", "Enter the amount")); return false; }
+    if (amount > g.owed + 0.004) { setMsg(err, S("பாக்கியை விட அதிகம்", "More than is owed")); return false; }
+    const today = L.todayISO();
+    const r = L.addKadanPayment(state.entries, state.settings.kadanPay, {
+      name: g.name, amount, method: state.payVia === "upi" ? "upi" : "cash",
+      date: state.payDay === -1 ? L.addDaysISO(today, -1) : today, note: document.getElementById("payNote").value
+    });
+    if (!r.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+    state.settings.kadanPay = r.payments;
+    audit("paid", null, null, { name: g.name, amount, count: g.count, via: r.rec.method, date: r.rec.date, remaining: r.remaining });
+    state.undoEntry = null;
+    state.undoAction = { kind: "unpay", id: r.rec.id };
+    state.lastSavedIds = [];
+    saveStore();
+    render();
+    toast(savedToast(formatMoney(amount) + " · " + (r.remaining > 0 ? formatMoney(r.remaining) + " " + S("பாக்கி", "left") : S("கடன் முடிந்தது", "cleared"))), { undo: true });
+    return true;
+  }
+  function deleteKadanPay(id) {
+    withPin("mark-paid", {}, () => {
+      const r = L.removeKadanPayment(state.settings.kadanPay, id);
+      if (!r.ok) return;
+      state.settings.kadanPay = r.payments;
+      audit("unpaid", null, null, { name: r.rec.name, amount: r.rec.amount, via: r.rec.method, date: r.rec.date });
+      saveStore();
+      render();
+      toast(S("அழிக்கப்பட்டது", "Deleted"));
+    }, "paid");
+  }
+  function bindKadanV12() {
+    document.getElementById("kadanList").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-paydel]");
+      if (b) deleteKadanPay(b.getAttribute("data-paydel"));
+    });
+    document.getElementById("dlgBody").addEventListener("click", (e) => {
+      const v = e.target.closest("[data-payvia]");
+      if (v) { state.payVia = v.getAttribute("data-payvia"); document.querySelectorAll("#payViaSeg [data-payvia]").forEach((x) => x.classList.toggle("on", x === v)); return; }
+      const d = e.target.closest("[data-payday]");
+      if (d) { state.payDay = Number(d.getAttribute("data-payday")); document.querySelectorAll("#payDaySeg [data-payday]").forEach((x) => x.classList.toggle("on", x === d)); }
+    });
+    document.getElementById("dlgBody").addEventListener("input", (e) => {
+      if (e.target.id === "payAmt") { const nm = document.querySelector("#kadanList [data-paid]"); updatePayAfter(state.payName || (nm && nm.getAttribute("data-paid"))); }
+    });
+  }
+
+  // ---- storage ----
+  function otherStorageBytes() {
+    let b = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k === STORE_KEY || k === SETTINGS_KEY) continue;
+        b += (k.length + (localStorage.getItem(k) || "").length) * 2;
+      }
+    } catch (e) { /* ignore */ }
+    return b;
+  }
+  function updateStorageInfo(es, ss) {
+    state.otherBytes = state.otherBytes == null ? otherStorageBytes() : state.otherBytes;
+    const bytes = (STORE_KEY.length + es.length + SETTINGS_KEY.length + ss.length) * 2 + state.otherBytes;
+    const pct = Math.round((bytes / L.STORAGE_LIMIT_BYTES) * 1000) / 10;
+    state.storage = { bytes, limit: L.STORAGE_LIMIT_BYTES, pct, level: L.storageLevel(pct) };
+  }
+  function measureStorageNow() {
+    state.otherBytes = null;
+    let es = ""; let ss = "";
+    try { es = localStorage.getItem(STORE_KEY) || ""; ss = localStorage.getItem(SETTINGS_KEY) || ""; } catch (e) { /* ignore */ }
+    updateStorageInfo(es, ss);
+    return state.storage;
+  }
+  function persistAll(es, ss) {
+    localStorage.setItem(STORE_KEY, es);
+    localStorage.setItem(SETTINGS_KEY, ss);
+  }
+  function syncCredit() {
+    try {
+      const r = L.syncCreditFlags(state.entries, state.settings.kadanPay);
+      if (r.changed) state.entries = r.entries;
+    } catch (e) { /* never block saving */ }
+  }
+  function renderStorage() {
+    const box = document.getElementById("storageBox");
+    if (!box) return;
+    const st = measureStorageNow();
+    const mb = (n) => L.formatBytes(n);
+    box.innerHTML = `<div class="store-bar ${st.level === "ok" ? "" : st.level}"><i style="width:${Math.min(100, st.pct)}%"></i></div>
+      <div><strong>${esc(String(st.pct))}%</strong> — ${esc(mb(st.bytes))} / ${esc(mb(st.limit))}</div>
+      <div class="help">${state.entries.length} ${esc(S("பதிவுகள்", "entries"))} · ${(state.settings.auditLog || []).length} ${esc(S("திருத்த வரலாறு", "edit-log lines"))} · ${(state.settings.stockMoves || []).length} ${esc(S("இருப்பு நகர்வுகள்", "stock moves"))}</div>
+      ${st.level !== "ok" ? `<div class="help" style="color:#9B1C1C">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழையதைக் காப்பகப்படுத்துங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
+      ${state.settings.lastArchive ? `<div class="help">${esc(S("கடைசிக் காப்பகம்", "Last archive"))}: ${esc(fmtDateTime(state.settings.lastArchive.at))} (${esc(String(state.settings.lastArchive.count))} ${esc(S("பதிவுகள்", "entries"))})</div>` : ""}`;
+    const sel = document.getElementById("archMonths");
+    if (sel && !sel.options.length) {
+      sel.innerHTML = [3, 6, 12, 24].map((n) => `<option value="${n}"${n === 6 ? " selected" : ""}>${n} ${esc(S("மாதத்துக்கு மேல்", "months +"))}</option>`).join("");
+    }
+    const undo = document.getElementById("btnUndoRestore");
+    if (undo) { let has = false; try { has = !!localStorage.getItem(SNAP_KEY); } catch (e) { has = false; } undo.hidden = !has; }
+  }
+  function trimNow() {
+    const c = L.compactSettings(state.settings, { auditKeep: 100, keepDays: 180 });
+    state.settings = c.settings;
+    saveStore();
+    renderStorage();
+    toast(S("இடம் விடப்பட்டது", "Space freed") + ": " + c.removed.audit + " + " + c.removed.moves);
+  }
+  function downloadJson(name, payload) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  function startArchive() {
+    withPin("restore", {}, () => {
+      const months = Number((document.getElementById("archMonths") || {}).value) || 6;
+      const cutoff = L.archiveCutoff(L.todayISO(), months);
+      const r = L.archiveBefore(state.entries, state.settings, cutoff);
+      if (!r.archived.length) { toast(S("இந்தக் காலத்தில் காப்பகப்படுத்த எதுவும் இல்லை", "Nothing to archive for that period")); return; }
+      const keptDebt = state.entries.filter((e) => String(e.date) < cutoff).length - r.archived.length;
+      const body = `<div class="modal-q">${H("பழைய பதிவுகளைக் காப்பகப்படுத்தவா?", "Archive old entries?")}</div>
+        <div class="dlg-stat"><span>${TL("தேதி", "Before")}</span><span>${esc(cutoff)}</span></div>
+        <div class="dlg-stat"><span>${TL("காப்பகம் ஆகும் பதிவுகள்", "Entries to archive")}</span><span><strong>${r.archived.length}</strong></span></div>
+        ${keptDebt > 0 ? `<div class="dlg-stat"><span>${TL("கடன் பாக்கி காரணமாக இருப்பவை", "Kept (credit still open)")}</span><span>${keptDebt}</span></div>` : ""}
+        <div class="modal-warn" style="margin-top:8px">${H("1) கோப்பைச் சேமிக்கவும். 2) பிறகு போனிலிருந்து நீக்கவும். கோப்பை பத்திரமாக வைத்திருங்கள் — 'மீட்டெடு / இணை' மூலம் மீண்டும் சேர்க்கலாம்.", "1) Save the file. 2) Then remove them from this phone. Keep the file safe — Restore → Merge brings them back.")}</div>`;
+      let saved = false;
+      openDlg(body, [
+        { html: H("1) கோப்பைச் சேமி", "1) Save archive file"), cls: "ok", id: "archSave", fn: () => {
+          downloadJson("kadai-tracker-archive-before-" + cutoff + ".json", Object.assign(L.buildBackupPayload({ kadanPay: r.archivedPays }, r.archived, Date.now()), { archive: { before: cutoff, count: r.archived.length } }));
+          saved = true;
+          const rm = document.getElementById("archRemove"); if (rm) rm.disabled = false;
+          return false;
+        } },
+        { html: H("2) போனிலிருந்து நீக்கு", "2) Remove from phone"), cls: "danger", id: "archRemove", disabled: true, fn: () => {
+          if (!saved) return false;
+          state.entries = r.kept;
+          state.settings = r.settings;
+          state.settings.lastArchive = { at: new Date().toISOString(), before: cutoff, count: r.archived.length };
+          audit("archive", null, null, { count: r.archived.length, date: cutoff });
+          saveStore();
+          measureStorageNow();
+          render();
+          renderStorage();
+          toast(S("காப்பகப்படுத்தப்பட்டது", "Archived") + ": " + r.archived.length);
+        } },
+        { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true }
+      ], { stack: true });
+    }, "archive");
+  }
+  function renderStorageBanner() {
+    const b = document.getElementById("storageBanner");
+    if (!b) return false;
+    const st = state.storage;
+    let snoozed = false;
+    try { snoozed = Number(localStorage.getItem("kadai-storage-snooze") || 0) > Date.now(); } catch (e) { /* ignore */ }
+    const err = !!state.saveFailed;
+    const warn = !!(st && st.level !== "ok") && !snoozed;
+    if (!err && !warn) { b.hidden = true; b.innerHTML = ""; b.classList.remove("err"); return false; }
+    b.classList.toggle("err", err);
+    b.innerHTML = `<div class="sys-text" style="display:flex;gap:8px;align-items:flex-start"><span aria-hidden="true">${err ? "⚠️" : "💾"}</span><div>${err
+      ? H("போன் நினைவு நிரம்பிவிட்டது — சேமிக்க முடியவில்லை! ஆப்பை மூடாதீர்கள்; உடனே காப்பு எடுங்கள்.", "Phone storage is full — could not save! Do not close the app; back up now.")
+      : H("போன் நினைவு நிரம்பி வருகிறது", "Phone storage is getting full") + "<div><strong>" + Math.round(st.pct) + "%</strong> · " + esc(L.formatBytes(st.bytes)) + " / " + esc(L.formatBytes(st.limit)) + "</div>"}</div></div>
+      <div class="sys-btns"><button type="button" class="ok" id="storBackup">${H("இப்போது காப்பு", "Back up now")}</button>
+      <button type="button" class="ghost" id="storFree">${H("இடம் விடு", "Free space")}</button>${err ? "" : `<button type="button" class="ghost" id="storLater">${H("பிறகு", "Later")}</button>`}</div>`;
+    b.hidden = false;
+    return true;
+  }
+  function bindStorage() {
+    document.getElementById("storageBanner").addEventListener("click", (e) => {
+      if (e.target.closest("#storBackup")) backupNow("share");
+      else if (e.target.closest("#storFree")) {
+        if (gated("settings", {}, () => document.getElementById("storFree") && openSettingsAt("storageBox"), "settings")) return;
+        openSettingsAt("storageBox");
+      } else if (e.target.closest("#storLater")) {
+        try { localStorage.setItem("kadai-storage-snooze", String(Date.now() + 24 * 3600000)); } catch (err) { /* ignore */ }
+        renderBanners();
+      }
+    });
+    document.getElementById("btnTrim").addEventListener("click", trimNow);
+    document.getElementById("btnArchive").addEventListener("click", startArchive);
+  }
+  function openSettingsAt(id) {
+    openSettings();
+    setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); }, 60);
+  }
+
+  // ---- restore: merge (default) or replace, always with a safety copy first ----
+  const SNAP_KEY = "kadai-tracker-prerestore-v1";
+  function takeSafetyCopy() {
+    const payload = L.buildBackupPayload(state.settings, state.entries, Date.now());
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    try { downloadJson("kadai-tracker-before-restore-" + stamp + ".json", payload); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(SNAP_KEY, JSON.stringify({ at: payload.exportedAt, payload })); state.snapshotKept = true; } catch (e) { state.snapshotKept = false; }
+  }
+  function replaceAllWith(data, keepPin) {
+    state.entries = data.entries;
+    if (data.settings) applySettingsObject(data.settings);
+    state.settings.pin = keepPin || null; // the PIN belongs to this phone, not to the backup file
+    state.date = L.todayISO();
+    saveStore();
+    render();
+  }
+  function importBackup(file) {
+    const reader = new FileReader();
+    reader.onload = function () {
+      const data = L.parseBackupText(String(reader.result || ""));
+      if (!data) { toast(S("இந்தக் கோப்பைப் படிக்க முடியவில்லை", "Could not read that file")); return; }
+      const mg = L.mergeBackups({ entries: state.entries, settings: state.settings }, data);
+      const st = mg.stats;
+      const body = `<div class="modal-q">${H("இந்தக் காப்பை என்ன செய்வது?", "What should we do with this backup?")}</div>
+        <div class="dlg-stat"><span>${TL("கோப்பில் உள்ள பதிவுகள்", "Entries in the file")}</span><span><strong>${st.incoming}</strong></span></div>
+        <div class="dlg-stat"><span>${TL("இந்த போனில் உள்ளவை", "On this phone now")}</span><span><strong>${state.entries.length}</strong></span></div>
+        <div class="merge-note">${H("இணை: இந்த போனின் பதிவுகள் அழியாது. கோப்பில் உள்ள புதியவை சேரும்; ஒரே பதிவு இருந்தால் புதிய திருத்தம் வெல்லும்.", "Merge: nothing on this phone is lost. New entries from the file are added; if both have the same entry, the newer edit wins.")}
+          <div style="margin-top:4px">+${st.added} ${esc(S("புதியவை", "new"))} · ${st.updated} ${esc(S("புதுப்பிக்கப்படும்", "updated"))} · ${st.kept} ${esc(S("ஏற்கெனவே உள்ளவை", "already here"))} → ${st.total} ${esc(S("மொத்தம்", "total"))}</div></div>
+        <div class="help">${H("மீட்பதற்கு முன் தானாக ஒரு பாதுகாப்புக் காப்பு சேமிக்கப்படும்.", "A safety backup of this phone is saved automatically first.")}</div>`;
+      openDlg(body, [
+        { html: H("இணை (பரிந்துரை)", "Merge (recommended)"), cls: "ok", fn: () => {
+          takeSafetyCopy();
+          state.entries = mg.entries;
+          state.settings = L.migrateV12(L.migrateV11(mg.settings), mg.entries);
+          audit("restore-merge", null, null, { count: st.added, note: st.updated + " updated", date: L.todayISO() });
+          saveStore();
+          render();
+          closeSettings();
+          toast(S("இணைக்கப்பட்டது", "Merged") + ": +" + st.added + " " + S("புதியவை", "new") + ", " + st.updated + " " + S("புதுப்பிப்பு", "updated"));
+        } },
+        { html: H("எல்லாவற்றையும் மாற்று… (ஆபத்து)", "Replace everything… (danger)"), cls: "danger", fn: () => {
+          closeDlg(false);
+          confirmReplace(data);
+          return false;
+        } },
+        { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true }
+      ], { stack: true });
+    };
+    reader.readAsText(file);
+  }
+  function confirmReplace(data) {
+    if (gated("restore", {}, () => confirmReplace(data), "restore")) return;
+    const body = `<div class="modal-q">${H("இந்த போனில் உள்ள எல்லாவற்றையும் அழித்து இந்தக் காப்பை மட்டும் வைக்கவா?", "Erase everything on this phone and keep only this backup?")}</div>
+      <div class="modal-warn">${H("இது இந்த போனின் தற்போதைய பதிவுகளை முழுவதும் மாற்றும். முதலில் ஒரு பாதுகாப்புக் காப்பு சேமிக்கப்படும்.", "This replaces all current entries. A safety backup is saved first (you can undo from Settings).")}</div>`;
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("ஆம், மாற்று", "Yes, replace"), cls: "danger", fn: () => {
+        takeSafetyCopy();
+        replaceAllWith(data, state.settings.pin);
+        audit("restore-replace", null, null, { count: data.entries.length, date: L.todayISO() });
+        saveStore();
+        closeSettings();
+        toast(S("காப்பு மீட்கப்பட்டது", "Backup restored"));
+      } }
+    ]);
+  }
+  function undoRestore() {
+    let snap = null;
+    try { snap = JSON.parse(localStorage.getItem(SNAP_KEY) || "null"); } catch (e) { snap = null; }
+    if (!snap || !snap.payload) { toast(S("திரும்பப் பெற எதுவும் இல்லை", "Nothing to undo")); return; }
+    withPin("restore", {}, () => {
+      openDlg(`<div class="modal-q">${H("கடைசி மீட்புக்கு முந்தைய நிலைக்குத் திரும்பவா?", "Go back to how the phone was before the last restore?")}</div><div class="help">${esc(fmtDateTime(snap.at))}</div>`, [
+        { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+        { html: H("ஆம், திரும்பு", "Yes, go back"), cls: "ok", fn: () => {
+          replaceAllWith({ entries: snap.payload.entries, settings: snap.payload.settings }, state.settings.pin);
+          try { localStorage.removeItem(SNAP_KEY); } catch (e) { /* ignore */ }
+          closeSettings();
+          toast(S("திரும்பப் பெறப்பட்டது", "Restore undone"));
+        } }
+      ]);
+    }, "restore");
+  }
+  function bindV12() {
+    bindDlg();
+    bindKadanV12();
+    bindStorage();
+    document.getElementById("btnUndoRestore").addEventListener("click", undoRestore);
+    document.getElementById("formDayChips").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fday]");
+      if (b) setFormDay(Number(b.getAttribute("data-fday")));
+    });
+    document.getElementById("gallaDays").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-gday]");
+      if (!b) return;
+      state.date = L.addDaysISO(L.todayISO(), Number(b.getAttribute("data-gday")));
+      render();
+    });
+    document.getElementById("supPayFull").addEventListener("click", () => {
+      const b = L.supplierBalances(state.settings.suppliers, state.settings.supplierTx).find((x) => x.id === state.supSel);
+      if (b && b.balance > 0) document.getElementById("supTxAmount").value = String(b.balance);
+    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) tickDay(); });
+    setInterval(tickDay, 60000);
+  }
+
   function bind() {
     paintChromeIcons();
     document.getElementById("dateInput").addEventListener("change", (e) => {
@@ -3343,6 +3838,12 @@
       state.settings.shopName = isDefaultShopName(typedShop) ? DEFAULT_SHOP_TA : typedShop;
       state.settings.menu = L.normalizeMenu(readMenuEditor());
       state.settings.deviceName = document.getElementById("setDevice").value.trim().slice(0, 40);
+      const oldToday = L.todayISO();
+      const cut = Number(document.getElementById("setCutoff").value);
+      state.settings.dayCutoffHour = Number.isNaN(cut) ? 3 : cut;
+      L.setDayCutoff(state.settings.dayCutoffHour);
+      if (state.date === oldToday) state.date = L.todayISO();
+      state.lastToday = L.todayISO();
       state.settings.combos = L.normalizeCombos(comboDraftFromDom(), state.settings.menu);
       saveStore();
       closeSettings();
@@ -3627,13 +4128,20 @@
   }
 
   loadStore();
+  L.setDayCutoff(state.settings.dayCutoffHour);
+  state.date = L.todayISO();
+  state.lastToday = state.date;
   syncStock();
+  syncCredit();
   if (state.settingsMigrated) {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
   }
   bind();
   bindPin();
   bindRecipes();
+  bindV12();
   setupPwa();
+  measureStorageNow();
   render();
+  setupBackButton();
 })();

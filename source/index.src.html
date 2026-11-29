@@ -555,6 +555,7 @@
     .tot.profit.masked .v { letter-spacing: 2px; color: var(--muted); }
     .tot.profit.masked { cursor: pointer; }
     .pin-modal { z-index: 45; text-align: center; }
+    #dlg { z-index: 30; } /* v12: above Settings (the merge / archive / undo dialogs open from there) */
     .pin-modal .pin-head { display: flex; justify-content: space-between; align-items: flex-start; text-align: left; }
     .pin-modal h3 { margin: 0; font-size: 20px; }
     .pin-reason { margin: 4px 0 10px; text-align: left; }
@@ -624,6 +625,33 @@
     .audit-edit { color: #6B3F00; font-weight: 700; }
     #toast.undo-timer::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 5px; height: 3px; border-radius: 3px; background: rgba(255,248,238,0.85); transform-origin: left; animation: undoBar 5s linear forwards; }
     @keyframes undoBar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+    /* v12 */
+    .biz-hint { font-size: 12px; font-weight: 700; color: #6B3F00; background: #FFF4DB; border-radius: 10px; padding: 3px 8px; margin: 4px 0 0; display: inline-block; }
+    .biz-hint[hidden] { display: none; }
+    .biz-hint .en { font-weight: 600; }
+    .sys-banner.storage { background: #FFF4DB; color: #6B3F00; border: 1.5px solid #F0C36B; flex-wrap: wrap; }
+    .sys-banner.storage.err { background: #FDECEC; color: #7A1212; border-color: #E08A8A; }
+    .day-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--muted); }
+    .day-row .chips2 { display: flex; gap: 6px; }
+    .day-row .chips2 button { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font-weight: 700; }
+    .day-row .chips2 button.on { background: var(--coffee); color: #fff; border-color: var(--coffee); }
+    .galla-days { display: flex; gap: 6px; margin: 4px 0 6px; }
+    .galla-days button { min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); background: #fff; font-weight: 700; font-size: 13px; }
+    .galla-days button.on { background: var(--coffee); color: #fff; border-color: var(--coffee); }
+    .store-bar { height: 12px; border-radius: 999px; background: #EFE6D6; overflow: hidden; margin: 6px 0; }
+    .store-bar i { display: block; height: 100%; background: #2E8B57; }
+    .store-bar.warn i { background: #D98E04; }
+    .store-bar.full i { background: #C62828; }
+    .pay-hist { font-size: 13px; margin-top: 6px; }
+    .pay-hist .ph { display: flex; justify-content: space-between; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px dashed var(--line); }
+    .pay-hist .ph .btn-del { min-height: 30px; min-width: 30px; padding: 0; }
+    .pay-sub { font-size: 12px; font-weight: 700; color: var(--muted); }
+    .dlg-field { margin: 8px 0; }
+    .dlg-field input { width: 100%; }
+    .dlg-err { color: #9B1C1C; font-weight: 700; font-size: 14px; min-height: 18px; }
+    .dlg-actions3 { display: grid; gap: 8px; margin-top: 12px; }
+    .dlg-stat { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; }
+    .merge-note { background: #E8F6EE; border-radius: 12px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin: 8px 0; }
   </style>
 </head>
 <body>
@@ -654,6 +682,7 @@
         </div>
       </div>
       <div class="sys-banner backup" id="backupBanner" hidden></div>
+      <div class="sys-banner storage" id="storageBanner" hidden role="status"></div>
     </div>
 
     <div class="date-bar">
@@ -661,6 +690,7 @@
       <button type="button" class="linkish" id="todayBtn" hidden><span class="bi" style="align-items:flex-end"><span class="ta">இன்று</span><span class="en">Today</span></span></button>
       <input type="date" id="dateInput" aria-label="தேதி / Date" data-i18n-aria="தேதி|Date">
     </div>
+    <div class="biz-hint" id="bizHint" hidden></div>
 
     <section class="totals" aria-label="இன்றைய கணக்கு / Today's totals" data-i18n-aria="இன்றைய கணக்கு|Today's totals">
       <div class="tot income"><div class="k bi" style="align-items:center"><span class="ta">வரவு</span><span class="en">Income</span></div><div class="v" id="totIncome">₹0</div></div>
@@ -767,6 +797,7 @@
       <div class="card" id="gallaCard">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கல்லா சரிபார்ப்பு</span><span class="en">Cash box check</span></h2>
         <div class="help" id="gallaDate"></div>
+        <div class="galla-days" id="gallaDays"><button type="button" data-gday="0"><span class="bi" style="align-items:center"><span class="ta">இன்று</span><span class="en">Today</span></span></button><button type="button" data-gday="-1"><span class="bi" style="align-items:center"><span class="ta">நேற்று</span><span class="en">Yesterday</span></span></button></div>
         <label class="lab bi" for="gallaOpening"><span class="ta">காலைத் தொடக்கப் பணம் (₹)</span><span class="en">Opening cash (₹)</span></label>
         <div class="inline-row"><input id="gallaOpening" inputmode="decimal" placeholder="0"><button type="button" id="gallaOpeningSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
         <div class="help" id="gallaCarry" hidden></div>
@@ -937,6 +968,7 @@
               <div>
                 <label class="lab bi" for="supTxAmount"><span class="ta">தொகை (₹)</span><span class="en">Amount (₹)</span></label>
                 <input id="supTxAmount" inputmode="decimal" placeholder="0">
+                <button type="button" class="linkish" id="supPayFull" hidden style="margin-top:4px"><span class="bi" style="align-items:flex-start"><span class="ta">முழு பாக்கி</span><span class="en">Pay full balance</span></span></button>
               </div>
               <div>
                 <label class="lab bi" for="supTxDate"><span class="ta">தேதி</span><span class="en">Date</span></label>
@@ -1088,6 +1120,9 @@
       <button type="button" class="x" id="closeForm" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
     </div>
     <form id="entryForm" action="javascript:void(0)" novalidate>
+      <div class="day-row" id="formDayRow"><span id="formDayLbl"></span><div class="chips2" id="formDayChips">
+        <button type="button" data-fday="0"><span class="bi" style="align-items:center"><span class="ta">இன்று</span><span class="en">Today</span></span></button>
+        <button type="button" data-fday="-1"><span class="bi" style="align-items:center"><span class="ta">நேற்று</span><span class="en">Yesterday</span></span></button></div></div>
       <label class="lab bi" for="fldItem"><span class="ta">பொருள் / விவரம்</span><span class="en">Item / details</span></label>
       <div class="chips" id="chips"></div>
       <div class="field" style="margin-top:8px">
@@ -1185,6 +1220,11 @@
     </div>
   </div>
 
+  <div class="modal" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgBody">
+    <div id="dlgBody"></div>
+    <div id="dlgActions" class="modal-actions"></div>
+  </div>
+
   <div class="modal pin-modal" id="pinModal" hidden role="dialog" aria-modal="true" aria-labelledby="pinTitle">
     <div class="pin-head">
       <h3 id="pinTitle"></h3>
@@ -1258,6 +1298,9 @@
     <button type="button" class="danger" id="btnPinOff" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN-ஐ நிறுத்து</span><span class="en">Turn off PIN</span></span></button>
     <label class="lab bi" for="setDevice"><span class="ta">இந்த போன் / நபர் பெயர் (பதிவு வரலாற்றில் காட்டும்)</span><span class="en">This phone / person name (shown in the edit log)</span></label>
     <input class="full" id="setDevice" maxlength="40">
+    <label class="lab bi" for="setCutoff"><span class="ta">கடை நாள் முடியும் நேரம் (நள்ளிரவுக்குப் பிறகும்)</span><span class="en">Business day ends at (after midnight)</span></label>
+    <select class="full" id="setCutoff"></select>
+    <p class="help"><span class="bi"><span class="ta">இந்த நேரத்துக்கு முன் போடும் பதிவுகள் முந்தைய நாளுக்கான கணக்கில் சேரும் (இன்று, கல்லா, சுருக்கம், WhatsApp).</span><span class="en">Entries made before this hour still count for the previous day (Today, cash box, summaries, WhatsApp). 12 AM = plain calendar day.</span></span></p>
     <label class="lab bi" for="setShopName"><span class="ta">கடையின் பெயர்</span><span class="en">Shop name</span></label>
     <input class="full" id="setShopName" maxlength="80">
     <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">மெனு விலைகள்</span><span class="en">Menu prices (editable)</span></h3>
@@ -1279,9 +1322,16 @@
     <button type="button" class="save" id="btnShareBackup" style="margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">📤 காப்பைப் பகிர் / சேமி (WhatsApp, Drive)</span><span class="en">Share or save backup (WhatsApp, Drive)</span></span></button>
     <button type="button" class="ghost" id="btnExport" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">காப்புப் பதிவிறக்கம் (JSON)</span><span class="en">Download backup (JSON)</span></span></button>
     <label class="ghost" style="display:block;text-align:center;padding:12px;margin:6px 0;border-radius:14px;font-weight:700">
-      <span class="bi" style="align-items:center"><span class="ta">காப்பை மீட்டெடு</span><span class="en">Restore backup</span></span>
+      <span class="bi" style="align-items:center"><span class="ta">காப்பை மீட்டெடு / இணை</span><span class="en">Restore or merge a backup</span></span>
       <input type="file" id="importFile" accept="application/json,.json" hidden>
     </label>
+    <p class="help"><span class="bi"><span class="ta">இரண்டு போனின் காப்பையும் "இணை" மூலம் ஒன்றாக்கலாம் — இருக்கும் பதிவுகள் அழியாது. மீட்பதற்கு முன் தானாக ஒரு காப்பு எடுக்கப்படும்.</span><span class="en">Merge keeps what is on this phone and adds the other phone's entries. A safety backup is taken automatically before any restore.</span></span></p>
+    <button type="button" class="ghost" id="btnUndoRestore" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">கடைசி மீட்பைத் திரும்பப் பெறு</span><span class="en">Undo last restore</span></span></button>
+    <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">போன் நினைவு (சேமிப்பு)</span><span class="en">Phone storage</span></h3>
+    <div id="storageBox"></div>
+    <p class="help"><span class="bi"><span class="ta">75%-ஐத் தாண்டினால் எச்சரிக்கும். பழைய மாதங்களைக் காப்பகப்படுத்தினால் கோப்பாகச் சேமித்து விட்டு போனிலிருந்து நீக்கும் (கடன் பாக்கி உள்ளவர்கள் நீக்கப்படாது).</span><span class="en">You are warned above 75%. Archiving old months saves them to a file first, then removes them from the phone (customers who still owe are never removed).</span></span></p>
+    <button type="button" class="ghost" id="btnTrim" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">இடம் விடு (பழைய திருத்த வரலாறு)</span><span class="en">Free some space (old edit log)</span></span></button>
+    <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழையதைக் காப்பகப்படுத்து</span><span class="en">Archive older months</span></span></button></div>
   </div>
 
   <div class="lang-first" id="langFirst" hidden role="dialog" aria-modal="true" aria-labelledby="langFirstTitle">
