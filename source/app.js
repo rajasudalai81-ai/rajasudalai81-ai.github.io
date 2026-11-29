@@ -136,6 +136,7 @@
     pinUnlockedAt: 0,
     personFilter: "",
     pendingCalc: null,
+    pendingKinds: [],
     finalAlts: [],
     holding: false,
     audio: null,
@@ -208,14 +209,18 @@
       combos: parsed && parsed.combos,
       dayCutoffHour: parsed && parsed.dayCutoffHour,
       kadanPay: parsed && parsed.kadanPay,
-      lastArchive: parsed && parsed.lastArchive
+      lastArchive: parsed && parsed.lastArchive,
+      peopleMerges: parsed && parsed.peopleMerges,
+      peopleNotSame: parsed && parsed.peopleNotSame,
+      itemKinds: parsed && parsed.itemKinds
     };
     if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
     if (!parsed || !parsed.galla || !parsed.suppliers) state.settingsMigrated = true;
     if (parsed && !parsed.voiceFixV9) state.settingsMigrated = true;
     // v10: fill in recipes / auto-stock start day / backup fields / PIN (never touches entries)
     if (!parsed || !parsed.autoStockSince || !parsed.recipes) state.settingsMigrated = true;
-    state.settings = L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries);
+    state.settings = L.migrateV15(L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries));
+    L.setPersonMerges(state.settings.peopleMerges);
     L.setDayCutoff(state.settings.dayCutoffHour);
   }
 
@@ -250,6 +255,7 @@
   }
 
   function saveStore() {
+    L.setPersonMerges(state.settings.peopleMerges);
     syncStock();
     syncCredit();
     let es = JSON.stringify(state.entries);
@@ -442,6 +448,7 @@
   }
 
   function render() {
+    L.setPersonMerges(state.settings.peopleMerges);
     applyStaticLang();
     document.getElementById("shopName").textContent = shopTitle();
     document.getElementById("dateLabel").textContent = formatDateTa(state.date);
@@ -491,6 +498,7 @@
     if (nf) nf.checked = state.settings.micPulse === true;
     syncMicLabel();
     renderPersons();
+    renderKindCard();
 
     renderMenu();
     renderList();
@@ -525,6 +533,7 @@
 
   function renderList() {
     const pf = String(state.personFilter || "").trim().toLowerCase();
+    const pfk = L.nameKey(state.personFilter);
     const bar = document.getElementById("filterBar");
     if (bar) {
       bar.hidden = !pf;
@@ -532,7 +541,7 @@
     }
     const list = state.entries
       .filter((e) => e.date === state.date)
-      .filter((e) => !pf || String(e.customerName || "").trim().toLowerCase() === pf)
+      .filter((e) => !pf || L.nameKey(String(e.customerName || "").trim()) === pfk)
       .slice()
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || String(b.id).localeCompare(String(a.id)));
     const box = document.getElementById("entryList");
@@ -588,15 +597,19 @@
   }
 
   /* ---------- v8: By person (given / received) ---------- */
+  function alsoHtml(r) {
+    const more = (r.names || []).filter((n) => n !== r.name);
+    return more.length ? '<span class="also">' + escapeHtml(S("இதே நபர்", "Same person") + ": " + more.join(" · ")) + "</span>" : "";
+  }
   function personRowsHtml(rows) {
-    const pf = String(state.personFilter || "").trim().toLowerCase();
+    const pf = L.nameKey(state.personFilter);
     return rows.map((r) => {
       const bits = [];
       if (r.given) bits.push(`<span class="give">${escapeHtml(S("கொடுத்தது", "Given"))} ${formatMoney(r.given)}</span>`);
       if (r.received) bits.push(`<span class="get">${escapeHtml(S("பெற்றது", "Received"))} ${formatMoney(r.received)}</span>`);
       if (r.credit) bits.push(`<span class="give">${escapeHtml(S("கடன்", "Credit"))} ${formatMoney(r.credit)}</span>`);
-      return `<button type="button" class="person-row${r.name.toLowerCase() === pf ? " on" : ""}" data-person="${escapeHtml(r.name)}">
-        <span class="pn">👤 ${escapeHtml(r.name)}</span>
+      return `<button type="button" class="person-row${L.nameKey(r.name) === pf ? " on" : ""}" data-person="${escapeHtml(r.name)}">
+        <span class="pn">👤 ${escapeHtml(r.name)}${alsoHtml(r)}</span>
         <span class="pv">${bits.join("<br>")}</span>
       </button>`;
     }).join("");
@@ -615,8 +628,8 @@
     }
   }
   function setPersonFilter(name) {
-    const cur = String(state.personFilter || "").toLowerCase();
-    state.personFilter = cur === String(name || "").toLowerCase() ? "" : String(name || "");
+    const cur = L.nameKey(state.personFilter);
+    state.personFilter = cur && cur === L.nameKey(name) ? "" : String(name || "");
     state.tab = "Today";
     render();
     const list = document.getElementById("entryList");
@@ -1125,12 +1138,16 @@
    */
   function knownNames() {
     const set = new Map();
-    (state.settings.staff || []).forEach((m) => { if (m && m.name) set.set(m.name.toLowerCase(), m.name); });
-    (state.entries || []).forEach((e) => {
-      const n = String(e.customerName || "").trim();
-      if (n && !set.has(n.toLowerCase())) set.set(n.toLowerCase(), n);
-    });
+    const put = (n) => { const k = L.nameKey(n); if (k && !set.has(k)) set.set(k, n); };
+    (state.settings.staff || []).forEach((m) => { if (m && m.name) put(m.name); });
+    (state.entries || []).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""))).forEach((e) => put(String(e.customerName || "").trim()));
+    L.normalizeKadanPay(state.settings.kadanPay).forEach((p) => put(p.name));
     return Array.from(set.values());
+  }
+  /** Same person already in use (any script / spelling) → that name; else what was typed. */
+  function canonCustomer(name) {
+    const n = String(name || "").trim();
+    return n ? (L.canonicalPersonName(n, knownNames()) || n) : "";
   }
 
   /** Staff member this payment belongs to: a matching name, or the only staff for "வேலைக்காரன்" / wage words. */
@@ -1180,8 +1197,10 @@
     const staffLines = [];
     const skipped = (result.failed || []).map((f) => f.raw).filter(Boolean);
     const known = knownNames();
+    // v15: an item that is not in the menu / known words and has no podu / kazhi: ask, don't guess income
+    const split = L.splitUnknownItems(result.entries, state.settings.itemKinds);
     let last = null;
-    for (const parsed of result.entries) {
+    for (const parsed of split.ready) {
       if (parsed.customerName) {
         const canon = L.matchKnownName(parsed.customerName, known);
         if (canon) parsed.customerName = canon;
@@ -1213,6 +1232,12 @@
         skipped.push(parsed.raw || parsed.item || "");
       }
     }
+    if (!ids.length && split.pending.length) {
+      queueKinds(split.pending, state.date, raw);
+      if (q && opts.source !== "voice") q.value = "";
+      hideCalc();
+      return true;
+    }
     if (!ids.length) {
       openConfirmation(raw);
       return false;
@@ -1229,6 +1254,10 @@
     let html = head;
     html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(e.calc) + "</span>" : "")).join("");
     staffLines.forEach((l) => { html += '<span class="t-line">' + escapeHtml(l) + "</span>"; });
+    if (split.pending.length) {
+      queueKinds(split.pending, state.date, raw);
+      html += '<span class="t-warn">' + escapeHtml("❓ " + split.pending.map((p) => itemName(p.item) + " " + formatMoney(p.amount)).join(" · ") + " — " + S("வரவா, செலவா? கீழே தேர்வு செய்யவும்", "income or expense? choose below")) + "</span>";
+    }
     if (result.paired && result.margin != null) {
       html += '<span class="t-line">' + escapeHtml(S(Number(result.margin) < 0 ? "நஷ்டம்" : "லாபம்", Number(result.margin) < 0 ? "Loss" : "Profit")) + " " + formatMoney(result.margin) + "</span>";
     }
@@ -1539,7 +1568,7 @@
         vehicleNo: document.getElementById("fldVehicle").value.trim().toUpperCase(),
         note: document.getElementById("fldNote").value.trim(),
         payMode: state.formPay,
-        customerName: document.getElementById("fldCustomer").value.trim()
+        customerName: canonCustomer(document.getElementById("fldCustomer").value)
       }
     };
   }
@@ -1635,6 +1664,7 @@
     renderStorage();
     state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
     renderComboEditor();
+    renderPeopleSettings();
     document.getElementById("auditList").hidden = true;
     document.getElementById("settings").hidden = false;
     document.getElementById("backdrop").hidden = false;
@@ -1894,7 +1924,7 @@
         : bal < 0
           ? S("முன்பணம் மீதி", "Staff owes") + " " + formatMoney(-bal)
           : S("பாக்கி இல்லை", "Settled");
-      const unpaidBtns = (state.settings.wages || []).filter((r) => r.staffId === w.id && !r.paid && r.kind !== "advance").map((r) =>
+      const unpaidBtns = (state.settings.wages || []).filter((r) => (w.ids || [w.id]).indexOf(r.staffId) !== -1 && !r.paid && r.kind !== "advance").map((r) =>
         `<button type="button" data-payunpaid="${escapeHtml(r.id)}">${H("பாக்கி செலுத்து", "Pay due")} ${formatMoney(r.amount)}</button>`
       ).join("");
       return `<div class="staff-item">
@@ -2003,7 +2033,7 @@
       weeklyWage: L.parseTamilNumber(document.getElementById("staffWeekly").value) || 0
     });
     if (!res.ok) {
-      setMsg(err, S("பெயரைப் போடவும்", "Enter a name"));
+      setMsg(err, res.errors && res.errors[0] === "dupe" ? S("இந்த நபர் ஏற்கெனவே பட்டியலில் உள்ளார்", "This person is already in the staff list") + ": " + res.existing.name : S("பெயரைப் போடவும்", "Enter a name"));
       return;
     }
     state.settings.staff = res.staff;
@@ -2098,6 +2128,7 @@
     addPast: ["பழைய தேதியில் பதிவு சேர்க்க", "add an entry to a past date"],
     share: ["சுருக்கத்தைப் பகிர (லாபம் உள்ளது)", "share the summary (it shows profit)"],
     paid: ["கடன் செலுத்தியதாகக் குறிக்க", "mark credit as paid"],
+    "merge-people": ["இருவரை ஒரே நபராக இணைக்க / பிரிக்க", "merge or unmerge people"],
     pinchange: ["PIN-ஐ மாற்ற", "change the PIN"],
     pinoff: ["PIN-ஐ நிறுத்த", "turn off the PIN"]
   };
@@ -2689,6 +2720,8 @@
         : r.action === "paid" ? `<span class="audit-edit">✔ ${H("கடன் பணம் பெறப்பட்டது", "Credit payment received")}</span>`
         : r.action === "unpaid" ? `<span class="audit-del">↩ ${H("பணம் பெற்ற பதிவு நீக்கப்பட்டது", "Payment record removed")}</span>`
         : r.action === "archive" ? `<span class="audit-edit">🗄 ${H("காப்பகப்படுத்தப்பட்டது", "Archived")}</span>`
+        : r.action === "merge-people" ? `<span class="audit-edit">🔗 ${H("இருவர் இணைக்கப்பட்டனர்", "People merged")}</span>`
+        : r.action === "unmerge-people" ? `<span class="audit-del">✂️ ${H("இணைப்பு பிரிக்கப்பட்டது", "People unmerged")}</span>`
         : r.action === "restore-merge" ? `<span class="audit-edit">🔀 ${H("காப்பு இணைக்கப்பட்டது", "Backup merged")}</span>`
         : r.action === "restore-replace" ? `<span class="audit-del">⚠ ${H("காப்பு மாற்றப்பட்டது", "Backup replaced everything")}</span>`
         : `<span class="audit-edit">✏️ ${H("திருத்தப்பட்டது", "Edited")}</span>`;
@@ -2700,7 +2733,7 @@
         detail = escapeHtml([o.amount != null ? formatMoney(o.amount) : "", o.qty != null ? o.qty + " " + unitName(o.unit || "") : "", o.customerName ? "👤 " + o.customerName : ""].filter(Boolean).join(" · "));
       } else if (r.action === "unpaid") {
         detail = escapeHtml((r.old && r.old.amount != null ? formatMoney(r.old.amount) : "") + (r.old && r.old.via ? " · " + r.old.via : ""));
-      } else if (r.action === "archive" || r.action === "restore-merge" || r.action === "restore-replace") {
+      } else if (r.action === "archive" || r.action === "restore-merge" || r.action === "restore-replace" || r.action === "merge-people" || r.action === "unmerge-people") {
         detail = escapeHtml(((r.new && r.new.count != null) ? r.new.count + " " + S("பதிவுகள்", "entries") : "") + (r.new && r.new.note ? " · " + r.new.note : ""));
       } else if (r.action === "paid") {
         detail = escapeHtml((r.old && r.old.amount != null ? formatMoney(r.old.amount) : "") + (r.new && r.new.via ? " · " + r.new.via : "") + (r.new && r.new.remaining != null ? " · " + S("பாக்கி", "left") + " " + formatMoney(r.new.remaining) : ""));
@@ -3333,7 +3366,7 @@
       return `<div class="card">
         <div class="kadan-row">
           <div>
-            <div style="font-weight:700;font-size:18px">${esc(g.name)}</div>
+            <div style="font-weight:700;font-size:18px">${esc(g.name)}${alsoHtml(g)}</div>
             <div class="row-meta">${g.count} ${esc(S("பதிவு", "entries"))}<br>${lines}</div>
           </div>
           <div style="text-align:right">
@@ -3613,7 +3646,8 @@
         { html: H("இணை (பரிந்துரை)", "Merge (recommended)"), cls: "ok", fn: () => {
           takeSafetyCopy();
           state.entries = mg.entries;
-          state.settings = L.migrateV12(L.migrateV11(mg.settings), mg.entries);
+          state.settings = L.migrateV15(L.migrateV12(L.migrateV11(mg.settings), mg.entries));
+          L.setPersonMerges(state.settings.peopleMerges);
           audit("restore-merge", null, null, { count: st.added, note: st.updated + " updated", date: L.todayISO() });
           saveStore();
           render();
@@ -3756,7 +3790,201 @@
     document.getElementById("btnHelp").addEventListener("click", openHelp);
     document.getElementById("btnHelpSet").addEventListener("click", openHelp);
   }
+  /* ---------- v15: unknown item → ask Varavu / Selavu (remembered per item word) ---------- */
+  let kindSeq = 0;
+  function queueKinds(list, date, raw) {
+    (list || []).forEach((p) => state.pendingKinds.push({ id: "k" + (++kindSeq), parsed: p, date, raw }));
+    renderKindCard();
+    const c = document.getElementById("kindCard");
+    if (c && !c.hidden && c.scrollIntoView) setTimeout(() => { try { c.scrollIntoView({ block: "nearest" }); } catch (e) { /* ignore */ } }, 50);
+  }
+  function kindRowHtml(r) {
+    const p = r.parsed;
+    const qty = p.qty != null && p.qty !== "" ? ` <span class="kind-q">× ${escapeHtml(String(p.qty))}${p.unit && p.unit !== "எண்ணிக்கை" ? " " + escapeHtml(unitName(p.unit)) : ""}</span>` : "";
+    return `<div class="kind-row" data-kid="${escapeHtml(r.id)}">
+      <div class="kind-it"><strong>${escapeHtml(p.item)}</strong>${qty} <span class="kind-amt">${formatMoney(p.amount)}</span></div>
+      <div class="kind-btns">
+        <button type="button" class="ok" data-kind="income" data-kid="${escapeHtml(r.id)}">${H("வரவு", "Income · Varavu")}</button>
+        <button type="button" class="danger" data-kind="expense" data-kid="${escapeHtml(r.id)}">${H("செலவு", "Expense · Selavu")}</button>
+        <button type="button" class="ghost kind-skip" data-kskip="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("சேமிக்காதே", "Do not save"))}">✕</button>
+      </div>
+    </div>`;
+  }
+  function renderKindCard() {
+    const card = document.getElementById("kindCard");
+    if (!card) return;
+    const rows = state.pendingKinds || [];
+    card.hidden = !rows.length;
+    if (!rows.length) { document.getElementById("kindRows").innerHTML = ""; return; }
+    document.getElementById("kindRows").innerHTML = rows.map(kindRowHtml).join("");
+  }
+  function answerKind(id, kind) {
+    const idx = state.pendingKinds.findIndex((r) => r.id === id);
+    if (idx < 0) return;
+    const row = state.pendingKinds[idx];
+    const remember = document.getElementById("kindRemember").checked;
+    const word = L.itemWordKey(row.parsed.item);
+    let batch = [row];
+    if (remember) {
+      state.settings.itemKinds = L.setItemKind(state.settings.itemKinds, row.parsed.item, kind);
+      batch = state.pendingKinds.filter((r) => r.id === id || L.itemWordKey(r.parsed.item) === word);
+    }
+    const left = state.pendingKinds.filter((r) => batch.indexOf(r) === -1);
+    const led = ledger();
+    const ids = [];
+    const saved = [];
+    let last = null;
+    for (const b of batch) {
+      const res = led.add(L.parsedToEntry(L.applyKind(b.parsed, kind), b.date));
+      if (res.ok) { ids.push(res.entry.id); saved.push(res.entry); last = res; }
+    }
+    state.pendingKinds = left;
+    if (last) {
+      state.entries = last.entries;
+      state.undoEntry = null;
+      state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds: [] };
+      state.lastSavedIds = ids.slice();
+    }
+    saveStore();
+    render();
+    if (!saved.length) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    let html = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
+    html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>").join("");
+    if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + row.parsed.item + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
+    toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });
+  }
+  function skipKind(id) {
+    state.pendingKinds = state.pendingKinds.filter((r) => r.id !== id);
+    renderKindCard();
+    toast(S("சேமிக்கவில்லை", "Not saved"));
+  }
+  function renderKindMem() {
+    const box = document.getElementById("kindMemList");
+    if (!box) return;
+    const mem = L.normalizeItemKinds(state.settings.itemKinds);
+    const keys = Object.keys(mem).sort();
+    if (!keys.length) { box.innerHTML = "<p class='help'>" + H("இன்னும் எதுவும் இல்லை.", "Nothing remembered yet.") + "</p>"; return; }
+    box.innerHTML = keys.map((k) => `<div class="kmem"><span><strong>${escapeHtml(mem[k].word)}</strong> → ${escapeHtml(mem[k].kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense"))}</span>
+      <button type="button" class="ghost" data-kforget="${escapeHtml(k)}">${H("மறந்துவிடு", "Forget")}</button></div>`).join("");
+  }
+
+  /* ---------- v15: people — same person in many spellings; merge by hand (PIN), unmerge ---------- */
+  function personOptionLabel(p) {
+    const also = (p.names || []).filter((n) => n !== p.name);
+    return p.name + (also.length ? " (" + also.join(" / ") + ")" : "") + (p.staff ? " 👷" : "") + (p.owed > 0 ? " · " + formatMoney(p.owed) : "");
+  }
+  function renderPeopleSettings() {
+    const people = L.peopleIndex(state.entries, state.settings);
+    const opts = people.map((p) => '<option value="' + escapeHtml(p.key) + '">' + escapeHtml(personOptionLabel(p)) + "</option>").join("");
+    const ph = '<option value="">' + escapeHtml(S("— தேர்வு செய் —", "— choose —")) + "</option>";
+    const a = document.getElementById("mergeKeep");
+    const b = document.getElementById("mergeInto");
+    if (a && b) {
+      const va = a.value, vb = b.value;
+      a.innerHTML = ph + opts;
+      b.innerHTML = ph + opts;
+      if (people.some((p) => p.key === va)) a.value = va;
+      if (people.some((p) => p.key === vb)) b.value = vb;
+    }
+    const byKey = new Map(people.map((p) => [p.key, p]));
+    const sug = L.suggestMerges(state.entries, state.settings, 6);
+    const sbox = document.getElementById("peopleSuggest");
+    if (sbox) {
+      sbox.innerHTML = sug.length
+        ? "<p class='help'><strong>" + escapeHtml(S("இவர்கள் ஒரே ஆளா?", "Are these the same person?")) + "</strong></p>" + sug.map((x) => `<div class="sug-row"><span>👤 ${escapeHtml(x.a.name)} <b>=</b> ${escapeHtml(x.b.name)}</span>
+          <span class="sug-btns"><button type="button" class="ok" data-sugmerge="${escapeHtml(x.id)}" data-ka="${escapeHtml(x.a.key)}" data-kb="${escapeHtml(x.b.key)}">${H("ஆம், இணை", "Yes, merge")}</button><button type="button" class="ghost" data-sugno="${escapeHtml(x.id)}">${H("இல்லை", "Not same")}</button></span></div>`).join("")
+        : "";
+    }
+    const mbox = document.getElementById("mergeList");
+    if (mbox) {
+      const ms = L.normalizePeopleMerges(state.settings.peopleMerges);
+      mbox.innerHTML = ms.length
+        ? "<p class='help'><strong>" + escapeHtml(S("இணைக்கப்பட்டவர்கள்", "Merged people")) + "</strong></p>" + ms.map((m) => `<div class="sug-row"><span>🔗 ${escapeHtml(m.intoName)} <b>←</b> ${escapeHtml(m.fromName)}</span>
+          <button type="button" class="ghost" data-unmerge="${escapeHtml(m.id)}">${H("பிரி", "Unmerge")}</button></div>`).join("")
+        : "<p class='help'>" + H("இன்னும் யாரையும் இணைக்கவில்லை.", "No one merged by hand yet.") + "</p>";
+    }
+    renderKindMem();
+    state._peopleByKey = byKey;
+  }
+  function personByKey(k) { return (state._peopleByKey && state._peopleByKey.get(k)) || null; }
+  function confirmMergePeople(keyKeep, keyGone) {
+    const A = personByKey(keyKeep);
+    const B = personByKey(keyGone);
+    if (!A || !B) { toast(S("இரண்டு பேரைத் தேர்வு செய்யவும்", "Choose two people")); return; }
+    if (A.key === B.key) { toast(S("இருவரும் ஏற்கெனவே ஒரே நபர்", "These are already the same person")); return; }
+    const body = `<div class="modal-q">${H("இவர்கள் ஒரே நபரா?", "Are these the same person?")}</div>
+      <div class="dlg-stat"><span>👤 <strong>${esc(A.name)}</strong></span><span>${A.owed > 0 ? esc(formatMoney(A.owed)) : ""}</span></div>
+      <div class="dlg-stat"><span>👤 <strong>${esc(B.name)}</strong></span><span>${B.owed > 0 ? esc(formatMoney(B.owed)) : ""}</span></div>
+      <div class="merge-note">${H("இணைத்தால் கடன், கூலி, பதிவுகள் எல்லாம் மேலே உள்ள முதல் பெயரில் ஒன்றாகக் காட்டப்படும். எதுவும் அழியாது — எப்போது வேண்டுமானாலும் பிரிக்கலாம்.", "After merging, credit, wages and entries show together under the first name above. Nothing is deleted — you can unmerge any time.")}</div>`;
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("இணை", "Merge"), cls: "ok", fn: () => { doMergePeople(A.name, B.name); } }
+    ]);
+  }
+  function doMergePeople(nameKeep, nameGone) {
+    if (gated("merge-people", {}, () => doMergePeople(nameKeep, nameGone), "merge-people")) return;
+    const res = L.mergePeople(state.settings.peopleMerges, nameKeep, nameGone);
+    if (!res.ok) { toast(S("இணைக்க முடியவில்லை", "Could not merge")); return; }
+    state.settings.peopleMerges = res.merges;
+    L.setPersonMerges(res.merges);
+    audit("merge-people", null, null, { note: nameKeep + " ← " + nameGone, date: L.todayISO() });
+    saveStore();
+    render();
+    renderPeopleSettings();
+    toast("🔗 " + nameKeep + " ← " + nameGone + " — " + S("இணைக்கப்பட்டது", "merged"));
+  }
+  function doUnmerge(id) {
+    if (gated("merge-people", {}, () => doUnmerge(id), "merge-people")) return;
+    const res = L.unmergePeople(state.settings.peopleMerges, id);
+    if (!res.ok) return;
+    state.settings.peopleMerges = res.merges;
+    L.setPersonMerges(res.merges);
+    audit("unmerge-people", null, null, { note: res.merge.intoName + " ↛ " + res.merge.fromName, date: L.todayISO() });
+    saveStore();
+    render();
+    renderPeopleSettings();
+    toast(res.merge.fromName + " — " + S("பிரிக்கப்பட்டது", "unmerged"));
+  }
+  function bindV15() {
+    const card = document.getElementById("kindCard");
+    card.addEventListener("click", (e) => {
+      const k = e.target.closest("[data-kind]");
+      if (k) { answerKind(k.getAttribute("data-kid"), k.getAttribute("data-kind")); return; }
+      const sk = e.target.closest("[data-kskip]");
+      if (sk) skipKind(sk.getAttribute("data-kskip"));
+    });
+    document.getElementById("kindClose").addEventListener("click", () => {
+      if (state.pendingKinds.length) toast(S("சேமிக்கவில்லை", "Not saved"));
+      state.pendingKinds = [];
+      renderKindCard();
+    });
+    document.getElementById("btnMergePeople").addEventListener("click", () => confirmMergePeople(document.getElementById("mergeKeep").value, document.getElementById("mergeInto").value));
+    document.getElementById("peopleSuggest").addEventListener("click", (e) => {
+      const m = e.target.closest("[data-sugmerge]");
+      if (m) { confirmMergePeople(m.getAttribute("data-ka"), m.getAttribute("data-kb")); return; }
+      const n = e.target.closest("[data-sugno]");
+      if (n) {
+        const parts = n.getAttribute("data-sugno").split("|");
+        state.settings.peopleNotSame = L.markNotSame(state.settings, parts[0], parts[1]);
+        saveStore();
+        renderPeopleSettings();
+      }
+    });
+    document.getElementById("mergeList").addEventListener("click", (e) => {
+      const u = e.target.closest("[data-unmerge]");
+      if (u) doUnmerge(u.getAttribute("data-unmerge"));
+    });
+    document.getElementById("kindMemList").addEventListener("click", (e) => {
+      const f = e.target.closest("[data-kforget]");
+      if (!f) return;
+      state.settings.itemKinds = L.forgetItemKind(state.settings.itemKinds, f.getAttribute("data-kforget"));
+      saveStore();
+      renderKindMem();
+    });
+  }
+
   function bindV12() {
+    bindV15();
     bindDlg();
     bindHelp();
     bindTheme();

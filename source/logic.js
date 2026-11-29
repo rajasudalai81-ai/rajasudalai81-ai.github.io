@@ -926,8 +926,269 @@
     return out;
   }
 
-  function nameKey(name) {
+  /* =====================================================================
+   * v15: one person, many spellings — a transliteration-based match key (Tamil / Devanagari / Latin → one phonetic form),
+   * a non-destructive "merge these two people" list (settings.peopleMerges), and remembered answers for unknown items.
+   * Nothing stored is rewritten: names stay as typed, the key is computed when reading.
+   * ===================================================================== */
+  const PH_TA_C = { "க": "k", "ங": "ng", "ச": "s", "ஞ": "n", "ட": "t", "ண": "n", "த": "t", "ந": "n", "ப": "p", "ம": "m", "ய": "y", "ர": "r", "ல": "l", "வ": "v", "ழ": "l", "ள": "l", "ற": "r", "ன": "n", "ஜ": "s", "ஷ": "s", "ஸ": "s", "ஹ": "h" };
+  const PH_TA_V = { "அ": "a", "ஆ": "a", "இ": "i", "ஈ": "i", "உ": "u", "ஊ": "u", "எ": "e", "ஏ": "e", "ஐ": "ai", "ஒ": "o", "ஓ": "o", "ஔ": "au" };
+  const PH_TA_S = { "ா": "a", "ி": "i", "ீ": "i", "ு": "u", "ூ": "u", "ெ": "e", "ே": "e", "ை": "ai", "ொ": "o", "ோ": "o", "ௌ": "au" };
+  const PH_DV_C = { "क": "k", "ख": "k", "ग": "k", "घ": "k", "ङ": "ng", "च": "s", "छ": "s", "ज": "s", "झ": "s", "ञ": "n", "ट": "t", "ठ": "t", "ड": "t", "ढ": "t", "ण": "n", "त": "t", "थ": "t", "द": "t", "ध": "t", "न": "n", "प": "p", "फ": "p", "ब": "p", "भ": "p", "म": "m", "य": "y", "र": "r", "ल": "l", "ळ": "l", "व": "v", "श": "s", "ष": "s", "स": "s", "ह": "h" };
+  const PH_DV_V = { "अ": "a", "आ": "a", "इ": "i", "ई": "i", "उ": "u", "ऊ": "u", "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au", "ऑ": "o", "ऍ": "e" };
+  const PH_DV_S = { "ा": "a", "ि": "i", "ी": "i", "ु": "u", "ू": "u", "ृ": "ri", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e" };
+  function phIsLetter(ch) { return !!ch && (/[A-Za-z0-9]/.test(ch) || PH_TA_C[ch] !== undefined || PH_DV_C[ch] !== undefined || PH_TA_V[ch] !== undefined || PH_DV_V[ch] !== undefined || PH_TA_S[ch] !== undefined || PH_DV_S[ch] !== undefined || ch === "ं" || ch === "ँ" || ch === "்" || ch === "्" || ch === "़"); }
+  /** "Ravi" / "ரவி" / "रवि" / "Ravii" / "RAVEE" → "ravi". "" when the text has no letters. */
+  const PH_CACHE = new Map();
+  function phoneticKey(name) {
+    const raw = String(name || "");
+    if (PH_CACHE.has(raw)) return PH_CACHE.get(raw);
+    const k = phoneticKeyRaw(raw);
+    if (PH_CACHE.size > 4000) PH_CACHE.clear();
+    PH_CACHE.set(raw, k);
+    return k;
+  }
+  function phoneticKeyRaw(name) {
+    const chars = Array.from(String(name || "").normalize("NFC"));
+    let out = "";
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      let cons = PH_TA_C[ch];
+      let dev = false;
+      if (cons === undefined && PH_DV_C[ch] !== undefined) { cons = PH_DV_C[ch]; dev = true; }
+      if (cons !== undefined) {
+        let j = i + 1;
+        if (chars[j] === "़") j++;
+        const nx = chars[j];
+        if (nx === "்" || nx === "्") { out += cons; i = j; continue; }
+        if (dev && (nx === "ं" || nx === "ँ")) { out += cons + "an"; i = j; continue; }
+        const sg = dev ? PH_DV_S[nx] : PH_TA_S[nx];
+        if (sg !== undefined) { out += cons + sg; i = j; continue; }
+        const atEnd = !phIsLetter(chars[j]);
+        out += cons + (dev && atEnd ? "" : "a");
+        i = j - 1;
+        continue;
+      }
+      if (PH_TA_V[ch] !== undefined) out += PH_TA_V[ch];
+      else if (PH_DV_V[ch] !== undefined) out += PH_DV_V[ch];
+      else if (PH_TA_S[ch] !== undefined) out += PH_TA_S[ch];
+      else if (PH_DV_S[ch] !== undefined) out += PH_DV_S[ch];
+      else if (ch === "ं" || ch === "ँ") out += "n";
+      else if (ch === "்" || ch === "्" || ch === "़") continue;
+      else out += ch;
+    }
+    let s = out.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    s = s.replace(/[^a-z0-9 ]+/g, " ");
+    s = s.replace(/zh/g, "l").replace(/ch|sh/g, "s").replace(/([kgtdbpjc])h/g, "$1").replace(/ck/g, "k").replace(/x/g, "ks").replace(/q/g, "k");
+    s = s.replace(/ee/g, "i").replace(/oo/g, "u").replace(/c(?=[eiy])/g, "s").replace(/c/g, "k");
+    s = s.replace(/w/g, "v").replace(/f/g, "p").replace(/z/g, "s").replace(/j/g, "s").replace(/b/g, "p").replace(/d/g, "t").replace(/g/g, "k");
+    s = s.replace(/\s+/g, "").replace(/(.)\1+/g, "$1");
+    return s;
+  }
+  /** The old spelling-only key (items, suppliers): lower case, single spaces. */
+  function plainKey(name) {
     return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
+  }
+  let PERSON_MERGES = new Map();
+  function normalizePeopleMerges(list) {
+    const out = [];
+    const seen = new Set();
+    for (const m of Array.isArray(list) ? list : []) {
+      if (!m || !m.from || !m.into || m.from === m.into) continue;
+      const id = String(m.id || newId());
+      if (seen.has(id)) continue;
+      seen.add(id);
+      out.push({ id, from: String(m.from), into: String(m.into), fromName: String(m.fromName || ""), intoName: String(m.intoName || ""), at: m.at || new Date().toISOString() });
+    }
+    return out;
+  }
+  /** Tell the key function which people were merged by hand (call after loading / changing settings.peopleMerges). */
+  function setPersonMerges(list) {
+    PERSON_MERGES = new Map();
+    for (const m of normalizePeopleMerges(list)) if (!PERSON_MERGES.has(m.from)) PERSON_MERGES.set(m.from, m.into);
+  }
+  function resolvePersonKey(k) {
+    let n = 0;
+    while (PERSON_MERGES.has(k) && n++ < 30) k = PERSON_MERGES.get(k);
+    return k;
+  }
+  /** One key per real person: phonetic, merge-aware. "" for an empty name. */
+  function nameKey(name) {
+    const raw = String(name || "").trim();
+    if (!raw) return "";
+    return resolvePersonKey(phoneticKey(raw) || plainKey(raw));
+  }
+  /** The name already in use that is the same person (same key) — "" when there is none. */
+  function canonicalPersonName(name, known) {
+    const k = nameKey(name);
+    if (!k) return "";
+    for (const kk of known || []) if (nameKey(kk) === k) return String(kk);
+    return "";
+  }
+  /** Stable "who was first" ordering for picking the display name of a person. */
+  function firstOrd(date, at, id) { return String(date || "9999") + "|" + String(at || "") + "|" + String(id || ""); }
+  function noteFirst(g, name, ord) {
+    if (g._ord === undefined || ord < g._ord) { g._ord = ord; g.name = name; }
+    if (!g.names) g.names = [];
+    if (g.names.indexOf(name) === -1) g.names.push(name);
+  }
+  function cleanGroup(g) { delete g._ord; if (g.names && g.names.length < 2) delete g.names; return g; }
+
+  /** Every person seen in entries, kadan payments and staff, grouped by key. */
+  function peopleIndex(entries, settings) {
+    const s = settings || {};
+    const map = new Map();
+    function slot(name, ord) {
+      const key = nameKey(name);
+      if (!key) return null;
+      if (!map.has(key)) map.set(key, { key, name, names: [], count: 0, staff: false, owed: 0, _ord: undefined });
+      const g = map.get(key);
+      noteFirst(g, name, ord);
+      return g;
+    }
+    for (const e of entries || []) {
+      if (!e || e.deleted) continue;
+      const nm = String(e.customerName || "").trim();
+      if (!nm) continue;
+      const g = slot(nm, firstOrd(e.date, e.createdAt, e.id));
+      g.count += 1;
+    }
+    for (const p of normalizeKadanPay(s.kadanPay)) {
+      const g = slot(p.name, firstOrd(p.date, p.at, p.id));
+      if (g) g.count += 1;
+    }
+    for (const m of s.staff || []) {
+      if (!m || !String(m.name || "").trim()) continue;
+      const g = slot(String(m.name).trim(), "0000");
+      if (g) { g.staff = true; g.count += 1; }
+    }
+    for (const g of kadanBalances(entries, s.kadanPay)) {
+      const row = map.get(g.key);
+      if (row) row.owed = g.owed;
+    }
+    return Array.from(map.values()).map((g) => { cleanGroup(g); if (!g.names) g.names = [g.name]; return g; })
+      .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  }
+  function vowelless(k) { return String(k || "").replace(/[aeiou]/g, ""); }
+  /** Pairs the key could not join but that look like one person (one letter off / same consonants). */
+  function suggestMerges(entries, settings, limit) {
+    const people = peopleIndex(entries, settings).filter((p) => p.key);
+    const notSame = new Set(Array.isArray(settings && settings.peopleNotSame) ? settings.peopleNotSame : []);
+    const out = [];
+    for (let i = 0; i < people.length && i < 300; i++) {
+      for (let j = i + 1; j < people.length && j < 300; j++) {
+        const a = people[i];
+        const b = people[j];
+        const la = Array.from(a.key).length;
+        const lb = Array.from(b.key).length;
+        if (Math.min(la, lb) < 4) continue;
+        const near = editDistance(a.key, b.key, 1) <= 1;
+        const va = vowelless(a.key);
+        const sk = va.length >= 4 && va === vowelless(b.key);
+        if (!near && !sk) continue;
+        const id = [a.key, b.key].sort().join("|");
+        if (notSame.has(id)) continue;
+        out.push({ id, a, b });
+      }
+    }
+    return out.slice(0, limit || 6);
+  }
+  /** Merge person B into person A (A's name is kept). Returns the new list; nothing in entries changes. */
+  function mergePeople(merges, nameA, nameB, now) {
+    const list = normalizePeopleMerges(merges);
+    const keep = nameKey(nameA);
+    const gone = nameKey(nameB);
+    if (!keep || !gone) return { ok: false, errors: ["name"] };
+    if (keep === gone) return { ok: false, errors: ["same"] };
+    // `into` is A's own key (not its root) so a chain A ← B ← C unmerges link by link
+    const intoKey = phoneticKey(String(nameA || "")) || plainKey(nameA);
+    const rec = { id: newId(), from: gone, into: intoKey, fromName: String(nameB || "").trim(), intoName: String(nameA || "").trim(), at: new Date(now || Date.now()).toISOString() };
+    return { ok: true, merges: list.concat([rec]), merge: rec };
+  }
+  function unmergePeople(merges, id) {
+    const list = normalizePeopleMerges(merges);
+    const rec = list.find((m) => m.id === id);
+    if (!rec) return { ok: false, errors: ["not-found"] };
+    return { ok: true, merges: list.filter((m) => m.id !== id), merge: rec };
+  }
+  function markNotSame(settings, keyA, keyB) {
+    const id = [keyA, keyB].sort().join("|");
+    const cur = Array.isArray(settings && settings.peopleNotSame) ? settings.peopleNotSame : [];
+    return cur.indexOf(id) === -1 ? cur.concat([id]) : cur;
+  }
+
+  /* ---- v15: unknown items — ask Varavu / Selavu instead of silently counting income ---- */
+  function itemWordKey(item) { return plainKey(item); }
+  function normalizeItemKinds(obj) {
+    const out = {};
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+      for (const k of Object.keys(obj)) {
+        const v = obj[k];
+        const kind = v && (v.kind || v.k) || (typeof v === "string" ? v : "");
+        if (!k || (kind !== "income" && kind !== "expense")) continue;
+        out[k] = { kind, word: String((v && v.word) || k), at: (v && v.at) || "" };
+      }
+    }
+    return out;
+  }
+  /** A parsed entry whose type was only a guess AND whose item is not in the menu / known words. */
+  function needsKindChoice(e) {
+    if (!e || e.ok === false) return false;
+    const u = e.uncertain || {};
+    if (!u.type || !u.item) return false;
+    if (e.direction || e.negative || e.category) return false;
+    if (e.payMode === "credit") return false;
+    if (!String(e.item || "").trim()) return false;
+    if (foodKey(e.item, e.itemEn)) return false; // a dish the stall sells (idli, parotta, appam, poori …) is a known sale word
+    return true;
+  }
+  /** Split parsed entries: ready to save (known, explicit, or remembered) and pending (ask the owner). */
+  function splitUnknownItems(entries, kinds) {
+    const mem = normalizeItemKinds(kinds);
+    const ready = [];
+    const pending = [];
+    const remembered = [];
+    for (const e of entries || []) {
+      if (!needsKindChoice(e)) { ready.push(e); continue; }
+      const hit = mem[itemWordKey(e.item)];
+      if (hit) { ready.push(applyKind(e, hit.kind)); remembered.push(e.item); } else pending.push(e);
+    }
+    return { ready, pending, remembered };
+  }
+  /** The entry with the owner's answer applied (type known now, no unknown-type warning). */
+  function applyKind(e, kind) {
+    const type = kind === "expense" ? "expense" : "income";
+    const reasons = (e.uncertaintyReasons || []).filter((r) => r !== "type-unstated" && r !== "unknown-item");
+    const u = { ...(e.uncertain || {}) };
+    delete u.type;
+    delete u.item;
+    const out = { ...e, type, direction: type, uncertain: u, uncertaintyReasons: reasons, needsCheck: reasons.length > 0, kindChosen: true };
+    if (type === "expense") {
+      if (out.unit === "எண்ணிக்கை") out.unit = "";
+    } else {
+      out.vehicleNo = "";
+      if (out.qty != null && !out.unit) out.unit = "எண்ணிக்கை";
+    }
+    return out;
+  }
+  function setItemKind(kinds, item, kind, now) {
+    const k = itemWordKey(item);
+    const out = { ...normalizeItemKinds(kinds) };
+    if (!k || (kind !== "income" && kind !== "expense")) return out;
+    out[k] = { kind, word: String(item).trim(), at: new Date(now || Date.now()).toISOString() };
+    return out;
+  }
+  function forgetItemKind(kinds, key) {
+    const out = { ...normalizeItemKinds(kinds) };
+    delete out[key];
+    return out;
+  }
+  function migrateV15(settings) {
+    const s = { ...settings };
+    s.peopleMerges = normalizePeopleMerges(s.peopleMerges);
+    s.peopleNotSame = Array.isArray(s.peopleNotSame) ? s.peopleNotSame.filter((x) => typeof x === "string") : [];
+    s.itemKinds = normalizeItemKinds(s.itemKinds);
+    return s;
   }
 
   function kadanBook(entries, payments) {
@@ -946,11 +1207,12 @@
         groups.set(key, { name: display, owed: 0, count: 0, entries: [] });
       }
       const g = groups.get(key);
+      noteFirst(g, display, firstOrd(e.date, e.createdAt, e.id));
       g.owed = roundMoney(g.owed + amt);
       g.count += 1;
       g.entries.push({ ...e });
     }
-    return [...groups.values()].sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
+    return [...groups.values()].map(cleanGroup).sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
   }
 
   function markKadanPaid(entries, customerName, via) {
@@ -976,7 +1238,7 @@
       const amt = Number(e.amount);
       if (Number.isNaN(amt) || amt <= 0) continue;
       const item = String(e.item || "").trim() || "—";
-      const k = nameKey(item);
+      const k = plainKey(item);
       if (!map.has(k)) map.set(k, { item, qty: 0, amount: 0, count: 0, unit: String(e.unit || "") });
       const g = map.get(k);
       g.qty += e.qty != null && !Number.isNaN(Number(e.qty)) ? Number(e.qty) : 0;
@@ -2320,6 +2582,8 @@
       weeklyWage: input && input.weeklyWage
     }, (staff || []).length);
     if (!member.name) return { ok: false, errors: ["name"] };
+    const same = (staff || []).find((x) => nameKey(x.name) === nameKey(member.name));
+    if (same) return { ok: false, errors: ["dupe"], existing: same };
     return { ok: true, staff: (staff || []).concat([member]), member };
   }
 
@@ -2334,11 +2598,12 @@
   }
 
   function staffBalance(staffId, wages) {
+    const ids = Array.isArray(staffId) ? staffId : [staffId];
     let unpaidWages = 0;
     let wagesPaid = 0;
     let advances = 0;
     for (const w of wages || []) {
-      if (!w || w.staffId !== staffId) continue;
+      if (!w || ids.indexOf(w.staffId) === -1) continue;
       const amt = Number(w.amount) || 0;
       if (w.kind === "advance") advances += amt;
       else if (w.kind === "daily" || w.kind === "weekly") {
@@ -2355,7 +2620,17 @@
   }
 
   function staffSummaries(staff, wages) {
-    return (staff || []).map((s) => Object.assign({}, s, staffBalance(s.id, wages)));
+    // v15: two staff cards for the same person (Ravi / ரவி) show as one account
+    const groups = [];
+    const byKey = new Map();
+    for (const s of staff || []) {
+      const k = nameKey(s.name) || "id:" + s.id;
+      if (byKey.has(k)) { byKey.get(k).ids.push(s.id); continue; }
+      const g = { s, ids: [s.id] };
+      byKey.set(k, g);
+      groups.push(g);
+    }
+    return groups.map((g) => Object.assign({}, g.s, { ids: g.ids }, staffBalance(g.ids, wages)));
   }
 
   function wageExpenseDraft(rec, member) {
@@ -3855,6 +4130,7 @@
       if (!kk) continue;
       const kl = kk.toLowerCase();
       if (kl === low) return kk;
+      if (nameKey(kk) === nameKey(n)) return kk; // v15: same person in another script / spelling
       const cap = fuzzyCap(Math.min(Array.from(kl).length, Array.from(low).length));
       if (!cap) continue;
       const d = editDistance(low, kl, cap);
@@ -3930,13 +4206,14 @@
       const key = nameKey(name);
       if (!map.has(key)) map.set(key, { name, given: 0, received: 0, credit: 0, count: 0 });
       const row = map.get(key);
+      noteFirst(row, name, firstOrd(e.date, e.createdAt, e.id));
       row.count += 1;
       const amt = Math.abs(Number(e.amount) || 0);
       if (e.type === "expense") row.given = roundMoney(row.given + amt);
       else if (payModeOf(e) === "credit" && !e.creditPaid) row.credit = roundMoney(row.credit + amt);
       else row.received = roundMoney(row.received + amt);
     }
-    return Array.from(map.values()).sort((a, b) => (b.given + b.received + b.credit) - (a.given + a.received + a.credit));
+    return Array.from(map.values()).map(cleanGroup).sort((a, b) => (b.given + b.received + b.credit) - (a.given + a.received + a.credit));
   }
 
   /** "20 kg" / "20 கிலோ" for list, CSV and summary. */
@@ -4150,7 +4427,7 @@
     const created = isoToLocalDay(entry.createdAt);
     return !created || created === t;
   }
-  const PIN_ALWAYS = ["settings", "restore", "stock", "recipe", "profit", "margins", "wages", "share-summary", "mark-paid"];
+  const PIN_ALWAYS = ["settings", "restore", "stock", "recipe", "profit", "margins", "wages", "share-summary", "mark-paid", "merge-people"];
   /** Does this action need the owner PIN right now (before the session check)? */
   function pinRequiredFor(settings, action, ctx) {
     if (!pinEnabled(settings)) return false;
@@ -4451,7 +4728,7 @@
     if (action === "unpaid") {
       return { ...base, entryId: "", item: String((ctx.name) || ""), date: ctx.date || "", type: "income", changed: [], old: { amount: ctx.amount, via: ctx.via || "" }, new: null };
     }
-    if (action === "archive" || action === "restore-merge" || action === "restore-replace") {
+    if (action === "archive" || action === "restore-merge" || action === "restore-replace" || action === "merge-people" || action === "unmerge-people") {
       return { ...base, entryId: "", item: "", date: ctx.date || "", type: "", changed: [], old: null, new: { count: ctx.count == null ? null : ctx.count, note: ctx.note || "" } };
     }
     return null;
@@ -4590,7 +4867,7 @@
     for (const s of Array.isArray(list) ? list : []) {
       const name = String((s && s.name) || "").trim();
       if (!name) continue;
-      const k = nameKey(name);
+      const k = plainKey(name);
       if (seen.has(k)) continue;
       seen.add(k);
       out.push({ id: String((s && s.id) || newId()), name, phone: String((s && s.phone) || "").trim() });
@@ -4621,7 +4898,7 @@
     const name = String((input && input.name) || "").trim();
     if (!name) return { ok: false, errors: ["name"] };
     const list = normalizeSuppliers(suppliers);
-    const dupe = list.find((s) => nameKey(s.name) === nameKey(name));
+    const dupe = list.find((s) => plainKey(s.name) === plainKey(name));
     if (dupe) return { ok: true, suppliers: list, supplier: dupe, existing: true };
     const supplier = { id: newId(), name, phone: String((input && input.phone) || "").trim() };
     return { ok: true, suppliers: list.concat([supplier]), supplier };
@@ -4866,6 +5143,7 @@
       const key = nameKey(display) || "—";
       if (!groups.has(key)) groups.set(key, { key, name: display, credited: 0, paid: 0, owed: 0, count: 0, entries: [], payments: [] });
       const g = groups.get(key);
+      noteFirst(g, display, firstOrd(e.date, e.createdAt, e.id));
       g.credited = roundMoney(g.credited + Number(e.amount));
       g.entries.push({ ...e });
     }
@@ -4873,6 +5151,7 @@
       const key = nameKey(p.name);
       if (!groups.has(key)) groups.set(key, { key, name: p.name, credited: 0, paid: 0, owed: 0, count: 0, entries: [], payments: [] });
       const g = groups.get(key);
+      noteFirst(g, p.name, firstOrd(p.date, p.at, p.id));
       g.paid = roundMoney(g.paid + p.amount);
       g.payments.push(p);
     }
@@ -4890,13 +5169,14 @@
       }
       g.openEntries = open;
       g.count = open.length;
+      cleanGroup(g);
       out.push(g);
     }
     return out;
   }
   function kadanBookV12(entries, payments) {
     return kadanBalances(entries, payments).filter((g) => g.owed > 0.004)
-      .map((g) => ({ name: g.name, owed: g.owed, count: g.count, entries: g.openEntries, credited: g.credited, paid: g.paid, payments: g.payments, key: g.key }))
+      .map((g) => ({ name: g.name, names: g.names, owed: g.owed, count: g.count, entries: g.openEntries, credited: g.credited, paid: g.paid, payments: g.payments, key: g.key }))
       .sort((a, b) => b.owed - a.owed || a.name.localeCompare(b.name));
   }
   /**
@@ -5131,7 +5411,7 @@
     const sups = normalizeSuppliers(lSet.suppliers);
     const remap = new Map();
     for (const sp of normalizeSuppliers(iSet.suppliers)) {
-      const same = sups.find((x) => x.id === sp.id) || sups.find((x) => nameKey(x.name) === nameKey(sp.name));
+      const same = sups.find((x) => x.id === sp.id) || sups.find((x) => plainKey(x.name) === plainKey(sp.name));
       if (same) remap.set(sp.id, same.id); else sups.push(sp);
     }
     s.suppliers = sups;
@@ -5173,6 +5453,9 @@
     s.recipes = rec;
     if (!(Array.isArray(lSet.combos) && lSet.combos.length)) s.combos = Array.isArray(iSet.combos) ? iSet.combos : [];
     s.staff = mergeById(lSet.staff, iSet.staff);
+    s.peopleMerges = mergeById(normalizePeopleMerges(lSet.peopleMerges), normalizePeopleMerges(iSet.peopleMerges));
+    s.peopleNotSame = Array.from(new Set((Array.isArray(lSet.peopleNotSame) ? lSet.peopleNotSame : []).concat(Array.isArray(iSet.peopleNotSame) ? iSet.peopleNotSame : [])));
+    s.itemKinds = { ...normalizeItemKinds(iSet.itemKinds), ...normalizeItemKinds(lSet.itemKinds) };
     s.wages = mergeById(lSet.wages, iSet.wages);
     s.lastBackup = ts(iSet.lastBackup) > ts(lSet.lastBackup) ? iSet.lastBackup : lSet.lastBackup;
     const synced = syncCreditFlags(entries, s.kadanPay);
@@ -5292,6 +5575,24 @@
     normalizePayMode,
     payModeOf,
     nameKey,
+    plainKey,
+    phoneticKey,
+    setPersonMerges,
+    normalizePeopleMerges,
+    canonicalPersonName,
+    peopleIndex,
+    suggestMerges,
+    mergePeople,
+    unmergePeople,
+    markNotSame,
+    itemWordKey,
+    normalizeItemKinds,
+    needsKindChoice,
+    splitUnknownItems,
+    applyKind,
+    setItemKind,
+    forgetItemKind,
+    migrateV15,
     addDaysISO,
     startOfWeek,
     endOfWeek,

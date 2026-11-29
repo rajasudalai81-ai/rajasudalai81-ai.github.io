@@ -631,6 +631,27 @@
     .calc-btns button { min-height: 52px; border-radius: 14px; border: 0; font-weight: 700; }
     .calc-btns .ok { background: var(--green, #0A6B3C); color: #fff; }
     .calc-btns .danger { background: #B91C1C; color: #fff; }
+    .kind-card { background: var(--b-FFF8E6); border: 2px solid var(--saffron); border-radius: 18px; padding: 10px 12px; margin: 10px 0; }
+    .kind-row { padding: 8px 0; border-top: 1px dashed var(--line); }
+    .kind-row:first-of-type { border-top: 0; }
+    .kind-it { font-size: 18px; margin-bottom: 6px; word-break: break-word; }
+    .kind-amt { font-weight: 800; margin-left: 6px; }
+    .kind-q { color: var(--muted); font-size: 14px; }
+    .kind-btns { display: grid; grid-template-columns: 1fr 1fr 48px; gap: 8px; }
+    .kind-btns button { min-height: 56px; border-radius: 14px; border: 0; font-weight: 700; padding: 4px 6px; }
+    .kind-btns .ok { background: var(--green, #0A6B3C); color: #fff; }
+    .kind-btns .danger { background: #B91C1C; color: #fff; }
+    .kind-btns .ghost { background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); }
+    .kind-rem { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; }
+    .kind-rem input { width: 22px; height: 22px; }
+    .also { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .sug-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--surface); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 10px; margin: 6px 0; }
+    .sug-btns { display: flex; gap: 6px; }
+    .sug-row button { min-height: 44px; border-radius: 12px; padding: 4px 10px; font-weight: 700; }
+    .sug-row .ok { background: var(--green, #0A6B3C); color: #fff; border: 0; }
+    .kmem { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px dashed var(--line); }
+    .kmem button { min-height: 40px; border-radius: 12px; padding: 2px 10px; }
+    .pick { width: 100%; min-height: 48px; margin: 4px 0 8px; padding: 6px 8px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: inherit; }
     .level-wrap { margin: 6px 0; }
     .level-meter { display: flex; gap: 4px; align-items: flex-end; height: 26px; justify-content: center; }
     .level-meter i { display: block; width: 10px; height: 4px; border-radius: 3px; background: var(--b-CBBBA8); transition: height .08s linear, background .08s linear; }
@@ -878,6 +899,15 @@
           <button type="button" class="ok" id="calcIncome"><span class="bi" style="align-items:center"><span class="ta">வரவாக சேமி</span><span class="en">Save as income</span></span></button>
           <button type="button" class="danger" id="calcExpense"><span class="bi" style="align-items:center"><span class="ta">செலவாக சேமி</span><span class="en">Save as expense</span></span></button>
         </div>
+      </div>
+
+      <div class="kind-card" id="kindCard" hidden role="group" aria-live="polite">
+        <div class="calc-top">
+          <span class="bi"><span class="ta">இது வரவா, செலவா?</span><span class="en">Is this income or expense?</span></span>
+          <button type="button" class="x" id="kindClose" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+        </div>
+        <div id="kindRows"></div>
+        <label class="kind-rem"><input type="checkbox" id="kindRemember" checked><span class="bi"><span class="ta">இந்தப் பொருளை ஞாபகம் வை (அடுத்த முறை கேட்காது)</span><span class="en">Remember this item (won't ask again)</span></span></label>
       </div>
 
       <div class="voice-panel" id="voicePanel">
@@ -1469,6 +1499,18 @@
     <div id="comboEditor"></div>
     <button type="button" class="ghost" id="addCombo" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">+ காம்போ</span><span class="en">+ Combo</span></span></button>
     <button type="button" class="save" id="saveSettings" style="margin-top:12px"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save settings</span></span></button>
+    <h3 class="bi" id="peopleSet" style="margin:22px 0 6px;font-size:18px"><span class="ta">👥 ஆட்கள் — ஒரே நபரை இணை</span><span class="en">👥 People — merge the same person</span></h3>
+    <p class="help"><span class="bi"><span class="ta">ரவி / Ravi / रवि போன்ற ஒரே பெயரின் வெவ்வேறு எழுத்து முறைகள் தானாகவே ஒரே நபராகக் கணக்கிடப்படும். தானாக இணையாத இருவரை இங்கே கையால் இணைக்கலாம் (PIN தேவை). எதுவும் அழியாது; பிரிக்கவும் முடியும்.</span><span class="en">Ravi / ravi / रवि and other spellings of one name already count as one person automatically. If two names are the same person but did not join, merge them here (PIN needed). Nothing is deleted, and you can unmerge.</span></span></p>
+    <div id="peopleSuggest"></div>
+    <label class="lab bi" for="mergeKeep"><span class="ta">இந்தப் பெயர் இருக்கட்டும்</span><span class="en">Keep this name</span></label>
+    <select class="pick" id="mergeKeep"></select>
+    <label class="lab bi" for="mergeInto"><span class="ta">இவர் அதே நபர் (இதை மேலே இணை)</span><span class="en">Same person — merge into it</span></label>
+    <select class="pick" id="mergeInto"></select>
+    <button type="button" class="ghost" id="btnMergePeople" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">🔗 இந்த இருவரையும் இணை</span><span class="en">🔗 Merge these two</span></span></button>
+    <div id="mergeList"></div>
+    <h3 class="bi" style="margin:18px 0 6px;font-size:18px"><span class="ta">🧠 நினைவில் உள்ள பொருட்கள்</span><span class="en">🧠 Remembered items</span></h3>
+    <p class="help"><span class="bi"><span class="ta">மெனுவில் இல்லாத பொருளுக்கு நீங்கள் சொன்ன வரவு / செலவு பதில். தவறாக இருந்தால் மறந்துவிடலாம்.</span><span class="en">Your Income / Expense answers for items that are not on the menu. Forget one if it was wrong.</span></span></p>
+    <div id="kindMemList"></div>
     <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">திருத்தம் / நீக்கம் வரலாறு</span><span class="en">Edit &amp; delete log</span></h3>
     <p class="help"><span class="bi"><span class="ta">பதிவுகளை யார், எப்போது மாற்றினார் / நீக்கினார் — பார்க்க மட்டும்.</span><span class="en">Who changed or deleted which entry, and when — read only.</span></span></p>
     <button type="button" class="ghost" id="btnAudit" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">வரலாற்றைக் காட்டு</span><span class="en">Show log</span></span></button>
