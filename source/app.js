@@ -2,6 +2,7 @@
 (function () {
   "use strict";
   const L = window.KadaiLogic;
+  const DEMO = !!window.__KADAI_DEMO; // v13: guided-demo practice shop (in-memory data, see index.src.html)
   const STORE_KEY = "kadai-tracker-v3";
   const SETTINGS_KEY = "kadai-tracker-settings-v3";
 
@@ -317,7 +318,7 @@
     clearTimeout(toast._t);
     el.classList.remove("undo-timer");
     if (opts.undo) { void el.offsetWidth; el.classList.add("undo-timer"); } // thin countdown bar under the toast
-    const ms = opts.ms || (opts.undo ? UNDO_MS : 2800);
+    const ms = DEMO ? 600000 : (opts.ms || (opts.undo ? UNDO_MS : 2800));
     toast._t = setTimeout(() => {
       el.classList.remove("show");
       el.classList.remove("undo-timer");
@@ -2597,6 +2598,7 @@
     }).catch(() => { /* offline: nothing to check */ });
   }
   function setupPwa() {
+    if (DEMO) return;
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       state.installEvt = e;
@@ -3206,6 +3208,7 @@
   const NAV = { waiting: false, t: null };
   function closeTopLayer() {
     const open = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+    if (open("help")) { if (!(window.KadaiHelp && window.KadaiHelp.back && window.KadaiHelp.back())) closeHelp(); return true; }
     if (open("dlg")) { closeDlg(true); return true; }
     if (open("pinModal")) { closePin(); return true; }
     if (open("confirmCard")) { closeConfirm(); return true; }
@@ -3243,6 +3246,7 @@
     NAV.t = setTimeout(() => { if (NAV.waiting) { NAV.waiting = false; navPushTop(); } }, 2500);
   }
   function setupBackButton() {
+    if (DEMO) return;
     if (!window.history || !history.pushState) return;
     try {
       if (!(history.state && history.state.kadai === "top")) {
@@ -3646,8 +3650,35 @@
       ]);
     }, "restore");
   }
+  // ---- v13: Help / user manual (content + guided demo live in help-core.js, loaded only when opened) ----
+  function loadHelp(cb) {
+    if (window.KadaiHelp) { cb(); return; }
+    const sc = document.createElement("script");
+    sc.src = "help-core.js?v=" + encodeURIComponent(window.KADAI_BUILD || "");
+    sc.onload = cb;
+    sc.onerror = () => toast(S("உதவி கோப்பு திறக்கவில்லை — ஒருமுறை இணையம் வேண்டும்", "Help could not open — connect to the internet once"));
+    document.head.appendChild(sc);
+  }
+  function openHelp() {
+    loadHelp(() => {
+      const h = document.getElementById("help");
+      h.hidden = false;
+      window.KadaiHelp.mount(h, { lang: curLang(), mode: "app", onClose: closeHelp });
+    });
+  }
+  function closeHelp() {
+    const h = document.getElementById("help");
+    try { if (window.KadaiHelp) window.KadaiHelp.unmount(h); } catch (e) { /* ignore */ }
+    h.hidden = true;
+    h.innerHTML = "";
+  }
+  function bindHelp() {
+    document.getElementById("btnHelp").addEventListener("click", openHelp);
+    document.getElementById("btnHelpSet").addEventListener("click", openHelp);
+  }
   function bindV12() {
     bindDlg();
+    bindHelp();
     bindKadanV12();
     bindStorage();
     document.getElementById("btnUndoRestore").addEventListener("click", undoRestore);
@@ -4144,4 +4175,16 @@
   measureStorageNow();
   render();
   setupBackButton();
+  if (DEMO) {
+    document.body.classList.add("demo");
+    // handle for the guided demo (help-core.js): reset to a clean Today screen between steps
+    window.__kadaiDemoApi = {
+      ready: true,
+      closeAll() {
+        let n = 0;
+        while (n++ < 14 && closeTopLayer()) { /* close one layer at a time */ }
+        const t = document.getElementById("toast"); if (t) t.classList.remove("show");
+      }
+    };
+  }
 })();

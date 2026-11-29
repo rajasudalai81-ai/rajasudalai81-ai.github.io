@@ -450,7 +450,10 @@
     "share the summary (it shows profit)": T("सारांश शेयर करने के लिए (इसमें मुनाफ़ा है)", "सारांश शेअर करण्यासाठी (त्यात नफा आहे)"),
     "mark credit as paid": T("उधार चुकता मानने के लिए", "उधार चुकते म्हणून नोंदवण्यासाठी"),
     "change the PIN": T("PIN बदलने के लिए", "PIN बदलण्यासाठी"),
-    "turn off the PIN": T("PIN बंद करने के लिए", "PIN बंद करण्यासाठी")
+    "turn off the PIN": T("PIN बंद करने के लिए", "PIN बंद करण्यासाठी"),
+    "Help": T("मदद", "मदत"),
+    "📖 Help — user manual (Read / Watch)": T("📖 मदद — यूज़र मैनुअल (पढ़ें / देखें)", "📖 मदत — वापर मार्गदर्शिका (वाचा / पाहा)"),
+    "Help could not open — connect to the internet once": T("मदद नहीं खुली — एक बार इंटरनेट चालू करें", "मदत उघडली नाही — एकदा इंटरनेट चालू करा"),
   };
   const api = { DICT };
   root.KadaiI18n = api;
