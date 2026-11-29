@@ -99,3 +99,8 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Outside the app:** `help.html` (`?lang=ta|en|hi|mr`) is the same manual as a plain page — share the link on WhatsApp or use Print / Save PDF.
 - **Files:** `help-core.js` (all manual text + player), `help.html`, `help-img-<lang>.js` (generated screenshots). Regenerate pictures: `node tools/make-help-shots.js` then `node build.js`. Tests: `node tests/ui-smoke.js --only-v13`.
 - Not included: a recorded MP4/WebM (the GitHub connector cannot upload binaries); the live guided demo replaces it.
+
+## Themes and food pictures (v14)
+- **Dark mode / colours:** tap **🌙** (☀️) on the Today header, or ⚙ Settings → **Theme**: Light · Dark · Auto (follows the phone) and a colour: Brown (default, the old look), Green, Blue, Maroon. Remembered on that phone only (key `kadai-theme-v1`, not in backups). The page never flashes the wrong theme on load.
+- **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
+- The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.

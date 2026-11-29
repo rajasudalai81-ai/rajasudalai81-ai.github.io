@@ -2007,6 +2007,115 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   assert(/DEMO/.test(appJs) && /setupPwa/.test(appJs), "v13: demo mode switches off the service worker");
 }
 
+
+// ---------- v14: themes (light / dark / auto + colour), food pictures ----------
+{
+  const fs14 = require("fs");
+  const pth14 = require("path");
+  const vm14 = require("vm");
+  const root14 = pth14.join(__dirname, "..");
+  const src = fs14.readFileSync(pth14.join(root14, "index.src.html"), "utf8");
+  const built = fs14.readFileSync(pth14.join(root14, "index.html"), "utf8");
+  const helpHtml = fs14.readFileSync(pth14.join(root14, "help.html"), "utf8");
+  const L14 = require("../logic.js");
+  // 1. the pre-paint script: same code in the app and in help.html, and it behaves
+  const grab = (t) => { const m = /\/\* v14 theme[\s\S]*?\}\)\(\);/.exec(t); return m ? m[0] : ""; };
+  const code = grab(src);
+  assert(code.length > 800, "v14 theme: pre-paint script is in index.src.html");
+  assertEqual(grab(built), code, "v14 theme: built index.html carries the same script");
+  assertEqual(grab(helpHtml), code, "v14 theme: help.html runs the same theme script (manual follows the theme)");
+  assert(src.indexOf(code) < src.indexOf("<style>"), "v14 theme: script runs before the stylesheet (no flash of the wrong theme)");
+  function runTheme(store, opts) {
+    opts = opts || {};
+    const attrs = {}; const props = {};
+    const meta = { c: "#3A2416", setAttribute(k, v) { if (k === "content") this.c = v; } };
+    const listeners = [];
+    const sb = {
+      document: { documentElement: { style: { setProperty: (k, v) => { props[k] = v; }, removeProperty: (k) => { delete props[k]; } }, setAttribute: (k, v) => { attrs[k] = v; } }, querySelector: () => meta },
+      localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } },
+      matchMedia: () => ({ matches: !!opts.sysDark, addEventListener: (e, f) => listeners.push(f) }),
+      location: { search: opts.search || "" }, URLSearchParams, Event: function () {},
+      dispatchEvent: () => {}
+    };
+    sb.window = sb;
+    if (opts.demo) sb.__KADAI_DEMO = true;
+    vm14.runInNewContext(code, sb);
+    return { T: sb.KadaiTheme, attrs, props, meta, store, listeners, sb };
+  }
+  let r = runTheme({});
+  assertEqual(r.attrs["data-theme"], "light", "v14 theme: default (nothing saved) = light, so existing users see no change");
+  assertEqual(r.attrs["data-accent"], "brown", "v14 theme: default colour = brown");
+  assertEqual(r.props["--coffee"], "#3A2416", "v14 theme: default header colour is the old one");
+  assertEqual(r.props["--bg"], "#F3E6D0", "v14 theme: default page colour is the old one");
+  assertEqual(r.meta.c, "#3A2416", "v14 theme: browser bar colour = header (light)");
+  r = runTheme({ "kadai-theme-v1": "{not json" });
+  assertEqual(r.attrs["data-theme"], "light", "v14 theme: corrupt saved value falls back to light");
+  r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "neon", accent: "pink" }) });
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "light/brown", "v14 theme: unknown values are ignored");
+  r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "dark", accent: "green" }) });
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "dark/green", "v14 theme: saved dark + green is applied at load");
+  assertEqual(r.meta.c, r.T.ACC.green.d[0], "v14 theme: browser bar colour follows dark + green");
+  assert(!("--bg" in r.props), "v14 theme: dark uses the stylesheet's dark page colour");
+  r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "auto", accent: "blue" }) }, { sysDark: true });
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-theme-mode"], "dark/auto", "v14 theme: Auto follows a dark phone");
+  r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "auto", accent: "blue" }) }, { sysDark: false });
+  assertEqual(r.attrs["data-theme"], "light", "v14 theme: Auto follows a light phone");
+  assertEqual(r.listeners.length, 1, "v14 theme: Auto listens for the phone changing its setting");
+  r = runTheme({});
+  r.T.set({ mode: "dark", accent: "maroon" });
+  assertEqual(JSON.parse(r.store["kadai-theme-v1"]).accent, "maroon", "v14 theme: choice is remembered in localStorage");
+  assertEqual(r.attrs["data-theme"], "dark", "v14 theme: set() applies at once");
+  assert(!("kadai-tracker-settings-v3" in r.store) && !("kadai-tracker-v3" in r.store), "v14 theme: never touches entries or settings (not part of backups)");
+  r = runTheme({}, { demo: true, search: "?demo=1&theme=dark.blue" });
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "dark/blue", "v14 theme: practice shop takes the theme from the URL");
+  r.T.set({ mode: "light", accent: "brown" });
+  assert(!("kadai-theme-v1" in r.store), "v14 theme: practice shop never saves the theme");
+  // 2. every variable the stylesheet uses is defined for light and for dark
+  const css = src.slice(src.indexOf("<style>"), src.indexOf("</style>"));
+  const rootBlock = /:root \{([\s\S]*?)\n    \}/.exec(css)[1];
+  const darkBlock = /html\[data-theme="dark"\] \{([\s\S]*?)\n    \}/.exec(css)[1];
+  const defs = (b) => { const o = {}; b.replace(/--([\w-]+):\s*([^;]+);/g, (m, k, v) => { o[k] = v.trim(); return m; }); return o; };
+  const lightV = defs(rootBlock), darkV = defs(darkBlock);
+  const usedVars = new Set((css.match(/var\(--(b|t)-[0-9A-Fa-f]{6}\)/g) || []).map((x) => x.slice(6, -1)));
+  assert(usedVars.size >= 25, "v14 theme: stylesheet uses the colour variables", String(usedVars.size));
+  for (const v of usedVars) {
+    assert(lightV[v] && /^#[0-9A-Fa-f]{6}$/.test(lightV[v]) && lightV[v].slice(1).toUpperCase() === v.slice(2), "v14 theme: --" + v + " keeps the old light colour exactly");
+    assert(darkV[v] && /^#[0-9A-Fa-f]{6}$/.test(darkV[v]), "v14 theme: --" + v + " has a dark value");
+  }
+  for (const v of ["bg", "paper", "surface", "ink", "muted", "line", "glow", "income-bg", "expense-bg", "profit-bg", "income-t", "expense-t", "danger-t", "profit-t", "saffron-t", "coffee-t", "coffee-2-t", "coffee", "coffee-2"]) assert(darkV[v], "v14 theme: dark defines --" + v);
+  // 3. contrast (WCAG): text pairs in dark, white on every accent colour
+  const lum = (h) => { const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const D = (k) => darkV[k];
+  const pairs = [["ink", "bg"], ["ink", "paper"], ["ink", "surface"], ["muted", "paper"], ["muted", "bg"],
+    ["income-t", "income-bg"], ["expense-t", "expense-bg"], ["profit-t", "profit-bg"], ["income-t", "paper"], ["expense-t", "paper"], ["saffron-t", "paper"], ["coffee-t", "paper"], ["coffee-2-t", "paper"],
+    ["t-9B1C1C", "b-FDECEC"], ["t-B91C1C", "b-FDE4E2"], ["t-0A6B3C", "b-D9F3E6"], ["t-0A6B3C", "b-E1F5E8"], ["t-0A6B3C", "b-E6F4EA"], ["t-6B3F00", "b-FFF4DB"], ["t-8A5A00", "b-FFF3CD"], ["t-7A4B00", "b-FFF4DB"],
+    ["t-5C4300", "b-FFF3CD"], ["t-1D4ED8", "b-E0EAFE"], ["t-1A3A8A", "b-E8F0FE"], ["t-7A1212", "b-FDECEC"], ["t-7C4A03", "paper"], ["t-6B4F3A", "paper"], ["t-9B1C1C", "paper"], ["t-0A6B3C", "paper"], ["t-1D4ED8", "paper"], ["t-6B3F00", "b-F8EED9"]];
+  for (const [fg, bg] of pairs) { const x = ratio(D(fg), D(bg)); assert(x >= 4.5, "v14 dark contrast " + fg + " on " + bg, x.toFixed(2)); }
+  assert(ratio(D("ink"), D("paper")) >= 10, "v14 dark: main text is very readable");
+  const T0 = runTheme({}).T;
+  for (const a of Object.keys(T0.ACC)) {
+    const A = T0.ACC[a];
+    assert(ratio("#ffffff", A.l[0]) >= 7 && ratio("#ffffff", A.l[1]) >= 4.5, "v14 colour " + a + " light: white text on header/buttons", ratio("#ffffff", A.l[1]).toFixed(2));
+    assert(ratio("#ffffff", A.d[0]) >= 7 && ratio("#ffffff", A.d[1]) >= 4.5, "v14 colour " + a + " dark: white text on header/buttons", ratio("#ffffff", A.d[1]).toFixed(2));
+    assert(ratio("#1C120C", A.l[2]) >= 12, "v14 colour " + a + " light: dark text on the page colour");
+    assert(ratio(A.d[1], D("bg")) >= 1.4, "v14 colour " + a + " dark: header stands out from the dark page");
+  }
+  assertEqual(Object.keys(T0.ACC).join(","), "brown,green,blue,maroon", "v14 colours: Brown (old look), Green, Blue, Maroon");
+  assert(src.indexOf('id="btnTheme"') > src.indexOf('id="btnHelp"') && src.indexOf('id="btnTheme"') < src.indexOf('id="btnLock"'), "v14: 🌙/☀️ button sits next to the ? help button");
+  assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/data-accent="/g) || []).length === 4 && (src.match(/data-theme-mode="/g) || []).length === 3, "v14: Settings has the Theme row (3 modes + 4 colours)");
+  // 4. food pictures
+  const cases = { idli: ["Idli", "இட்லி", "इडली", "idly"], dosa: ["Dosa", "தோசை", "डोसा", "Masala dosa", "dosai"], vada: ["Vada", "வடை", "वडा", "vadai"], parotta: ["Parotta", "பரோட்டா", "पराठा", "porotta"], pongal: ["Pongal", "பொங்கல்", "पोंगल"], appam: ["Appam", "ஆப்பம்", "अप्पम"], poori: ["Poori", "பூரி", "पूरी", "puri"], tea: ["Tea", "டீ", "चाय", "चहा", "chai"], coffee: ["Coffee", "காபி", "कॉफी"] };
+  for (const k of Object.keys(cases)) for (const n of cases[k]) assertEqual(L14.foodKey(n), k, "v14 food picture: '" + n + "' → " + k);
+  for (const n of ["Tomato", "Milk", "Petrol", "அரிசி", "Wages", ""]) assertEqual(L14.foodKey(n), "", "v14 food picture: '" + n + "' has none (neutral icon)");
+  assertEqual(L14.FOOD_KEYS.length, 9, "v14 food pictures: 9 kinds");
+  const appSrc14 = fs14.readFileSync(pth14.join(root14, "app.js"), "utf8");
+  for (const k of L14.FOOD_KEYS) assert(new RegExp("\\n    " + k + ": '<svg viewBox=\"0 0 64 64\"").test(appSrc14), "v14 food picture: an SVG exists for " + k);
+  assert(/\n    bag: '<svg/.test(appSrc14) && /\n    dish: '<svg/.test(appSrc14), "v14 food picture: neutral dish + basket fallbacks");
+  assert(!/<image[^>]+href=|https?:\/\/[^'"]*\.(png|jpg|jpeg|webp|svg)/.test(appSrc14), "v14 food pictures: no external images (works offline)");
+  assert(/foodIcon\(e\.item, e\.itemEn, e\.type\)/.test(appSrc14) && /id="fldItemIco"/.test(src) && /me-ico/.test(appSrc14), "v14: pictures are used in the entry list, the entry form and the menu editor");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
