@@ -69,8 +69,13 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v15")) { // quick loop while developing v15
+    await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v15 only: passed"); return;
+  }
   if (process.argv.includes("--only-v14")) { // quick loop while developing v14
     await require("./ui-v14").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v14 only: passed"); return;
   }
   if (process.argv.includes("--only-v13")) { // quick loop while developing v13
@@ -497,7 +502,7 @@ const server = http.createServer((req, res) => {
   assert(/सेव/.test(t) && /Saved/.test(t), "Hindi saved toast: " + t);
   assert(/चाय/.test(t) && t.includes("100"), "Hindi item in toast: " + t);
   const hiRows = await page.$eval("#entryList", (el) => el.textContent);
-  assert(/रवि/.test(hiRows), "Hindi name saved: " + hiRows);
+  assert(/रवि|ரவி/.test(hiRows), "Hindi name saved (v15: joins the same person already in the book, so it may show the first-used spelling): " + hiRows);
   if (SHOTS) {
     await page.evaluate(() => { document.getElementById("toast").classList.remove("show"); window.scrollTo(0, 0); });
     await page.screenshot({ path: path.join(root, "shot-v7-today-hi.png") });
@@ -521,7 +526,7 @@ const server = http.createServer((req, res) => {
   const en = await page.evaluate(() => document.querySelector(".tot.income").innerText);
   assert(/Income/.test(en) && !/[\u0900-\u097F\u0B80-\u0BFF]/.test(en), "English-only label: " + en);
   t = await quick(page, "add 500 Ravi peruku");
-  assert(/^Saved/.test(t.trim()) && !/[\u0B80-\u0BFF]/.test(t), "English toast only: " + t);
+  assert(/^Saved/.test(t.trim()) && !/[\u0B80-\u0BFF]/.test(t.replace(/👤.*$/, "")), "English toast only (the person's own name may keep the first-used spelling, v15): " + t);
 
   // back to Tamil
   await page.evaluate(() => document.getElementById("btnSettings").click());

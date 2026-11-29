@@ -2116,6 +2116,208 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   assert(/foodIcon\(e\.item, e\.itemEn, e\.type\)/.test(appSrc14) && /id="fldItemIco"/.test(src) && /me-ico/.test(appSrc14), "v14: pictures are used in the entry list, the entry form and the menu editor");
 }
 
+// ---------- v15: one person in many spellings, hand merge, unknown items ----------
+{
+  const L15 = require("../logic.js");
+  const day = "2026-03-10";
+  const mk = (i, name, amt, extra) => Object.assign({ id: "e" + i, type: "income", date: day, item: "டீ", qty: null, unit: "", unitPrice: null, amount: amt, vehicleNo: "", note: "", payMode: "credit", customerName: name, createdAt: "2026-03-10T10:0" + i + ":00.000Z" }, extra || {});
+  L15.setPersonMerges([]);
+  // 1. the transliteration key
+  const same = [
+    ["Ravi", "ரவி", "रवि", "ravi", "Ravii", "RAVEE", "  ravi "],
+    ["Murugan", "முருகன்", "मुरुगन", "murugann"],
+    ["Suresh", "சுரேஷ்", "सुरेश", "SURESH"],
+    ["Ganesh", "கணேஷ்", "गणेश"],
+    ["Kumar", "குமார்", "कुमार", "Kumaar"],
+    ["Raja", "ராஜா", "राजा", "Raaja"],
+    ["Selvi", "செல்வி", "सेल्वी"],
+    ["Karthik", "கார்த்திக்", "कार्तिक", "Karthick"],
+    ["Anitha", "அனிதா", "अनिता", "Anita"],
+    ["Ravi Kumar", "ரவி குமார்", "रवि कुमार", "RaviKumar"],
+    ["Veerappan", "வீரப்பன்"]
+  ];
+  for (const set of same) {
+    const k = L15.phoneticKey(set[0]);
+    assert(k.length >= 3, "v15 key: '" + set[0] + "' has a key (" + k + ")");
+    for (const n of set) assertEqual(L15.nameKey(n), k, "v15 key: '" + n + "' = '" + set[0] + "'");
+  }
+  for (const pair of [["Ravi", "Rani"], ["Ravi", "Ramu"], ["Suresh", "Mahesh"], ["Kumar", "Kumari"], ["ரவி", "ராமு"], ["Murugan", "Muthu"], ["Ravi 1", "Ravi 2"]]) {
+    assert(L15.nameKey(pair[0]) !== L15.nameKey(pair[1]), "v15 key: '" + pair[0] + "' ≠ '" + pair[1] + "' (different people stay apart)");
+  }
+  assertEqual(L15.nameKey(""), "", "v15 key: empty name has no key");
+  assertEqual(L15.nameKey("—"), "—", "v15 key: the '—' placeholder is its own key");
+  assert(L15.nameKey("😀") === "😀", "v15 key: a name with no letters falls back to the plain text");
+  assertEqual(L15.phoneticKey("Ravi"), "ravi", "v15 key: Ravi → ravi");
+  assertEqual(L15.plainKey("  Ravi   K "), "ravi k", "v15 key: plainKey keeps the old spelling-only behaviour");
+  assertEqual(L15.canonicalPersonName("ரவி", ["Murugan", "Ravi"]), "Ravi", "v15: canonical name = the one already in use");
+  assertEqual(L15.canonicalPersonName("Sita", ["Murugan", "Ravi"]), "", "v15: no canonical name for someone new");
+  assertEqual(L15.matchKnownName("ரவி", ["Murugan", "Ravi"]), "Ravi", "v15: matchKnownName joins another script");
+  assertEqual(L15.matchKnownName("Murugn", ["Murugan", "Ravi"]), "Murugan", "v15: matchKnownName still fixes a one-letter slip");
+  // 2. kadan / people / summaries
+  const es = [mk(1, "Ravi", 100), mk(2, "ரவி", 50), mk(3, "रवि", 30), mk(4, "ravii", 20), mk(5, "Murugan", 40)];
+  const book = L15.kadanBook(es, []);
+  assertEqual(book.length, 2, "v15 kadan: four spellings = one card (+ Murugan)");
+  const rv = book.find((g) => g.key === L15.nameKey("Ravi"));
+  assertEqual(rv.owed, 200, "v15 kadan: Ravi owes the sum of all spellings");
+  assertEqual(rv.name, "Ravi", "v15 kadan: display name = first used");
+  assertEqual((rv.names || []).join("|"), "Ravi|ரவி|रवि|ravii", "v15 kadan: every spelling is listed on the card");
+  const shuffled = L15.kadanBook([es[3], es[1], es[0], es[2]], []);
+  assertEqual(shuffled[0].name, "Ravi", "v15 kadan: first-used name wins whatever the order of the list");
+  const pay = L15.addKadanPayment(es, [], { name: "रवि", amount: 50, method: "cash", date: day });
+  assert(pay.ok, "v15 kadan: a payment under another spelling is accepted");
+  const book2 = L15.kadanBook(es, pay.payments);
+  assertEqual(book2.find((g) => g.key === L15.nameKey("Ravi")).owed, 150, "v15 kadan: ...and reduces the same person's balance");
+  assertEqual(L15.addKadanPayment(es, [], { name: "ரவி", amount: 500 }).errors[0], "over", "v15 kadan: cannot over-pay across spellings");
+  const pt = L15.personTotals(es, day);
+  assertEqual(pt.length, 2, "v15 people: by-person totals join the spellings");
+  assertEqual(pt.find((r) => r.name === "Ravi").credit, 200, "v15 people: credit adds up");
+  const pay100 = L15.addKadanPayment(es, [], { name: "ரவி", amount: 100, method: "cash", date: day });
+  const sy = L15.syncCreditFlags(es, pay100.payments).entries;
+  assert(sy.find((e) => e.id === "e1").creditPaid && !sy.find((e) => e.id === "e5").creditPaid, "v15 kadan: paid flags follow the person, not the spelling");
+  const marked = L15.markKadanPaid(es, "ரவி");
+  assertEqual(marked.filter((e) => e.creditPaid).length, 4, "v15 kadan: 'mark paid' under one spelling clears all four");
+  const arch = L15.archiveBefore(es.map((e) => Object.assign({}, e, { date: "2020-01-01" })), { kadanPay: [] }, "2021-01-01");
+  assertEqual(arch.archived.length, 0, "v15 archive: customers who still owe are never archived (any spelling)");
+  // 3. hand merge: non-destructive, chain, unmerge
+  const es2 = [mk(1, "Priya", 50), mk(2, "பிரியா", 30), mk(3, "Kumar", 60), mk(4, "Kumaran", 5)];
+  assertEqual(L15.kadanBook(es2, []).length, 4, "v15 merge: Priya / பிரியா start as two people (the key does not guess)");
+  const sug = L15.suggestMerges(es2, { staff: [], kadanPay: [] }, 6);
+  assert(sug.some((x) => /Priya|பிரியா/.test(x.a.name + x.b.name)), "v15 merge: Priya / பிரியா are suggested");
+  assert(!sug.some((x) => /Kumar$/.test(x.a.name) && /Kumar$/.test(x.b.name) && x.a.name === x.b.name), "v15 merge: no self-suggestions");
+  const m1 = L15.mergePeople([], "Priya", "பிரியா", Date.parse("2026-03-10T00:00:00Z"));
+  assert(m1.ok && m1.merges.length === 1 && m1.merge.fromName === "பிரியா" && m1.merge.intoName === "Priya", "v15 merge: record made");
+  const frozen = JSON.stringify(es2);
+  L15.setPersonMerges(m1.merges);
+  const b3 = L15.kadanBook(es2, []);
+  assertEqual(b3.length, 3, "v15 merge: after merging there is one Priya");
+  assertEqual(b3.find((g) => g.name === "Priya").owed, 80, "v15 merge: balances add up");
+  assertEqual(JSON.stringify(es2), frozen, "v15 merge: entries are not rewritten");
+  assertEqual(L15.nameKey("பிரியா"), L15.nameKey("Priya"), "v15 merge: both names now share one key");
+  assert(L15.suggestMerges(es2, { staff: [], kadanPay: [], peopleMerges: m1.merges }, 6).every((x) => !/Priya|பிரியா/.test(x.a.name + x.b.name)), "v15 merge: a merged pair is no longer suggested");
+  assertEqual(L15.mergePeople(m1.merges, "Priya", "பிரியா").errors[0], "same", "v15 merge: merging two already-joined names is refused");
+  assertEqual(L15.mergePeople(m1.merges, "", "Kumar").errors[0], "name", "v15 merge: a name is required");
+  const m2 = L15.mergePeople(m1.merges, "Priya", "Kumar");
+  L15.setPersonMerges(m2.merges);
+  assertEqual(L15.kadanBook(es2, []).find((g) => g.name === "Priya").owed, 140, "v15 merge: a third name can join the same person");
+  const m3 = L15.mergePeople(m2.merges, "Kumar", "Kumaran");
+  L15.setPersonMerges(m3.merges);
+  assertEqual(L15.nameKey("Kumaran"), L15.nameKey("Priya"), "v15 merge: chains resolve through every link");
+  const un = L15.unmergePeople(m3.merges, m2.merge.id);
+  L15.setPersonMerges(un.merges);
+  assertEqual(L15.kadanBook(es2, []).length, 2, "v15 unmerge: Kumar leaves Priya — Kumaran, merged into Kumar, goes with Kumar");
+  assertEqual(L15.nameKey("Kumaran"), L15.nameKey("Kumar"), "v15 unmerge: the chain below it stays intact");
+  assertEqual(L15.unmergePeople(un.merges, "nope").errors[0], "not-found", "v15 unmerge: unknown id");
+  L15.setPersonMerges(L15.unmergePeople(un.merges, m1.merge.id).merges.filter((m) => m.id !== m3.merge.id));
+  assertEqual(L15.kadanBook(es2, []).length, 4, "v15 unmerge: back to four people when every record is removed");
+  L15.setPersonMerges([{ id: "x", from: "a", into: "b" }, { id: "y", from: "b", into: "a" }]);
+  assert(typeof L15.nameKey("zzz") === "string", "v15 merge: a loop in the data cannot hang the key");
+  L15.setPersonMerges([]);
+  const ni = L15.markNotSame({ peopleNotSame: [] }, "b", "a");
+  assertEqual(ni.join(), "a|b", "v15 merge: 'not the same' is stored order-free");
+  assertEqual(L15.suggestMerges(es2, { staff: [], kadanPay: [], peopleNotSame: [L15.nameKey("Priya") + "|" + L15.nameKey("பிரியா")].map((x) => x.split("|").sort().join("|")) }, 6).filter((x) => /Priya/.test(x.a.name + x.b.name)).length, 0, "v15 merge: a 'not the same' pair is not suggested again");
+  assert(L15.pinRequiredFor({ pin: { hash: "x", salt: "y" } }, "merge-people", {}) === true, "v15 merge: needs the PIN when one is set");
+  assert(L15.pinRequiredFor({ pin: null }, "merge-people", {}) === false, "v15 merge: no PIN set → no prompt");
+  const people = L15.peopleIndex(es, { staff: [{ id: "s1", name: "Suresh" }], kadanPay: [] });
+  assertEqual(people.length, 3, "v15 people index: Ravi (4 spellings), Murugan, Suresh");
+  assert(people.find((p) => p.staff && p.name === "Suresh"), "v15 people index: staff are flagged");
+  // 4. staff
+  const st = [{ id: "s1", name: "Suresh", dailyWage: 500, weeklyWage: 0 }];
+  const dup = L15.addStaff(st, { name: "சுரேஷ்" });
+  assert(!dup.ok && dup.errors[0] === "dupe" && dup.existing.id === "s1", "v15 staff: the same person in another script is not added twice");
+  assert(L15.addStaff(st, { name: "Mahesh" }).ok, "v15 staff: a different person is added");
+  const two = [{ id: "s1", name: "Suresh", dailyWage: 500, weeklyWage: 0 }, { id: "s2", name: "சுரேஷ்", dailyWage: 500, weeklyWage: 0 }, { id: "s3", name: "Mahesh", dailyWage: 400, weeklyWage: 0 }];
+  const wages = [{ id: "w1", staffId: "s1", kind: "daily", amount: 500, paid: true }, { id: "w2", staffId: "s2", kind: "daily", amount: 500, paid: false }, { id: "w3", staffId: "s2", kind: "advance", amount: 100 }, { id: "w4", staffId: "s3", kind: "daily", amount: 400, paid: true }];
+  const sums = L15.staffSummaries(two, wages);
+  assertEqual(sums.length, 2, "v15 staff: two cards of the same person show as one account");
+  assertEqual(sums[0].wagesPaid, 500, "v15 staff: wages paid add up across both cards");
+  assertEqual(sums[0].unpaidWages, 500, "v15 staff: unpaid wages add up");
+  assertEqual(sums[0].balanceOwed, 400, "v15 staff: balance = unpaid − advances over both cards");
+  assertEqual(sums[0].ids.join(), "s1,s2", "v15 staff: the account knows both ids");
+  assertEqual(L15.staffBalance("s1", wages).wagesPaid, 500, "v15 staff: staffBalance(id) still works for one id");
+  // 5. suppliers and items keep the plain spelling key (a supplier is never dropped by the phonetic key)
+  assertEqual(L15.normalizeSuppliers([{ id: "a", name: "Ravi" }, { id: "b", name: "ரவி" }]).length, 2, "v15: suppliers are not merged by sound");
+  assertEqual(L15.normalizeSuppliers([{ id: "a", name: "Ravi" }, { id: "b", name: "RAVI " }]).length, 1, "v15: suppliers still de-duplicate by spelling");
+  assertEqual(L15.topSelling([mk(1, "", 10, { payMode: "cash", item: "Tea" }), mk(2, "", 10, { payMode: "cash", item: "tea" }), mk(3, "", 10, { payMode: "cash", item: "டீ" })], day, day, 5).length, 2, "v15: top-selling items are not merged by sound");
+  // 6. backups carry merges and memories (union, this phone first)
+  const a = { entries: [], settings: { peopleMerges: [{ id: "m1", from: "a", into: "b", fromName: "A", intoName: "B" }], itemKinds: { banana: { kind: "expense", word: "banana" } }, peopleNotSame: ["x|y"] } };
+  const b = { entries: [], settings: { peopleMerges: [{ id: "m2", from: "c", into: "d", fromName: "C", intoName: "D" }], itemKinds: { banana: { kind: "income", word: "banana" }, mango: { kind: "income", word: "mango" } }, peopleNotSame: ["x|y", "p|q"] } };
+  const mg = L15.mergeBackups(a, b);
+  assertEqual(mg.settings.peopleMerges.length, 2, "v15 backup: merges from both phones are kept");
+  assertEqual(mg.settings.itemKinds.banana.kind, "expense", "v15 backup: this phone's answer wins");
+  assertEqual(mg.settings.itemKinds.mango.kind, "income", "v15 backup: the other phone's new answers are added");
+  assertEqual(mg.settings.peopleNotSame.length, 2, "v15 backup: 'not the same' pairs are united");
+  const mig = L15.migrateV15({ shopName: "x" });
+  assert(Array.isArray(mig.peopleMerges) && mig.peopleMerges.length === 0 && Array.isArray(mig.peopleNotSame) && mig.itemKinds && Object.keys(mig.itemKinds).length === 0, "v15 migrate: old settings gain empty merges / memories");
+  assertEqual(mig.shopName, "x", "v15 migrate: nothing else changes");
+  assertEqual(L15.migrateV15({ peopleMerges: [{ junk: 1 }, null, { id: "k", from: "a", into: "a" }], itemKinds: { a: "bogus", b: { kind: "expense" }, c: "income" } }).peopleMerges.length, 0, "v15 migrate: broken merge records are dropped");
+  assertEqual(Object.keys(L15.migrateV15({ itemKinds: { a: "bogus", b: { kind: "expense" }, c: "income" } }).itemKinds).join(), "b,c", "v15 migrate: broken memories are dropped");
+
+  // 7. unknown items
+  const menu = L15.defaultMenu();
+  const P = (t) => L15.parseCommand(t, { menu });
+  const split = (t, kinds) => L15.splitUnknownItems(P(t).entries, kinds || {});
+  const ask = (t, kinds) => split(t, kinds).pending.map((e) => e.item);
+  assertEqual(ask("banana 50").join(), "banana", "v15 unknown: 'banana 50' asks");
+  assertEqual(ask("வாழைப்பழம் 50").join(), "வாழைப்பழம்", "v15 unknown: a Tamil unknown item asks");
+  assertEqual(ask("chikoo 25").join(), "chikoo", "v15 unknown: another unknown item asks");
+  for (const t of ["banana 50 podu", "banana 50 kazhi", "banana 50 போடு", "banana 50 கழி", "banana 50 varavu", "banana 50 selavu", "spare parts 50 minus", "100 idli podu banana 40", "apple 30 kazhi banana 50"]) {
+    assertEqual(ask(t).length, 0, "v15 unknown: no prompt when an explicit word is present: " + t);
+  }
+  for (const t of ["5 idli", "3 tea", "tomato 40", "gas 900", "muttai 30", "2 dosa 1 vada", "parotta 2 30", "பூரி 2 25", "ஆப்பம் 3 12", "pongal 40", "இட்லி 5", "தக்காளி 40", "milk 60", "50 rupees", "ravi ku 200 koduthen", "ரவிக்கு 2000 கொடுத்தேன்", "30 samosa kadan Anand"]) {
+    assertEqual(ask(t).length, 0, "v15 unknown: known / explicit / credit never asks: " + t);
+  }
+  const multi = split("5 idli, banana 50, apple 30");
+  assertEqual(multi.ready.length, 1, "v15 unknown (multi): the known item is ready at once");
+  assertEqual(multi.pending.map((e) => e.item).join(), "banana,apple", "v15 unknown (multi): each unknown item is asked separately");
+  assertEqual(multi.ready[0].type, "income", "v15 unknown (multi): known idli unchanged");
+  const multi2 = split("tomato 40, banana 50, 3 tea");
+  assertEqual(multi2.ready.length + multi2.pending.length, 3, "v15 unknown (multi): nothing lost");
+  assertEqual(multi2.pending.length, 1, "v15 unknown (multi): only banana waits");
+  const kinds = L15.setItemKind({}, "Banana ", "expense", 1);
+  assertEqual(Object.keys(kinds).join(), "banana", "v15 unknown: memory key is the lower-case word");
+  const withMem = split("banana 50", kinds);
+  assertEqual(withMem.pending.length, 0, "v15 unknown: a remembered word is not asked again");
+  assertEqual(withMem.ready[0].type, "expense", "v15 unknown: ...and uses the remembered answer");
+  assert(!withMem.ready[0].uncertain.type && withMem.ready[0].direction === "expense", "v15 unknown: the guess flag is cleared");
+  assertEqual(withMem.remembered.join(), "banana", "v15 unknown: the app can tell which answers were remembered");
+  assertEqual(split("banana 50 podu", kinds).ready[0].type, "income", "v15 unknown: an explicit 'podu' beats a remembered 'expense'");
+  assertEqual(split("banana 50 kazhi", L15.setItemKind({}, "banana", "income")).ready[0].type, "expense", "v15 unknown: an explicit 'kazhi' beats a remembered 'income'");
+  assertEqual(split("mango 50", kinds).pending.length, 1, "v15 unknown: another word still asks");
+  const ap = L15.applyKind(P("banana 50").entries[0], "income");
+  assertEqual(ap.type, "income", "v15 unknown: applyKind income");
+  assert(ap.kindChosen && ap.needsCheck === false, "v15 unknown: applyKind clears the warning");
+  assertEqual(L15.parsedToEntry(ap, day).type, "income", "v15 unknown: the ledger draft carries the answer");
+  const withQty = L15.applyKind(P("2 kg banana 50").entries[0] || {}, "expense");
+  assertEqual(withQty.type, "expense", "v15 unknown: applyKind expense");
+  assertEqual(L15.needsKindChoice({ ok: false, uncertain: { type: true, item: true }, item: "x" }), false, "v15 unknown: a failed parse never asks");
+  assertEqual(L15.needsKindChoice(null), false, "v15 unknown: null is safe");
+  assertEqual(Object.keys(L15.forgetItemKind(kinds, "banana")).length, 0, "v15 unknown: forget removes the answer");
+  assertEqual(Object.keys(L15.setItemKind({}, "", "income")).length, 0, "v15 unknown: an empty word is not remembered");
+  assertEqual(Object.keys(L15.setItemKind({}, "x", "weird")).length, 0, "v15 unknown: a bad kind is not remembered");
+  assertEqual(L15.normalizeItemKinds([1, 2]).constructor, Object, "v15 unknown: junk memory normalises to {}");
+  // 8. wiring: the screens use these functions
+  const fs15 = require("fs");
+  const app15 = fs15.readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8");
+  const html15 = fs15.readFileSync(require("path").join(__dirname, "..", "index.src.html"), "utf8");
+  assert(/L\.splitUnknownItems\(result\.entries, state\.settings\.itemKinds\)/.test(app15), "v15 wiring: runCommand splits unknown items");
+  assert(/id="kindCard"/.test(html15) && /id="kindRemember"/.test(html15) && /id="peopleSet"/.test(html15) && /id="mergeKeep"/.test(html15) && /id="mergeInto"/.test(html15) && /id="mergeList"/.test(html15), "v15 wiring: prompt + People tool exist in the page");
+  assert(/withPin|gated\("merge-people"/.test(app15), "v15 wiring: merge / unmerge go through the PIN");
+  assert(/Income · Varavu/.test(app15) && /Expense · Selavu/.test(app15), "v15 wiring: the prompt says Varavu / Selavu");
+  const D15 = require("../i18n.js").DICT;
+  for (const k of ["Income · Varavu", "Expense · Selavu"]) assert(D15[k] && D15[k].hi && D15[k].mr, "v15 i18n: " + k);
+  // 9. the Help FAQ explains both (4 languages)
+  {
+    const H15 = require("../help-core.js");
+    const faq = H15.SECTIONS.find((x) => x.id === "faq");
+    assert(faq.qa.length >= 12, "v15 help: FAQ grew (" + faq.qa.length + ")");
+    for (const lang of ["ta", "en", "hi", "mr"]) {
+      const txt = JSON.stringify(faq.qa.map((q) => [q.q[lang], q.a[lang]]));
+      assert(/Ravii/.test(txt) && /👥/.test(txt), "v15 help (" + lang + "): FAQ explains one person / many spellings and the People merge tool");
+      assert(/Varavu/.test(txt) && /Selavu/.test(txt) && /🧠/.test(txt) && /podu/.test(txt) && /kazhi/.test(txt), "v15 help (" + lang + "): FAQ explains the Varavu / Selavu question, podu / kazhi and Forget");
+    }
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
