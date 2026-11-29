@@ -58,9 +58,12 @@ const icon192 = iconUri("icon-192.png");
 const icon512 = iconUri("icon-512.png");
 const iconMask = iconUri("icon-maskable-512.png");
 // One build id for the page and the service worker: hash of everything that ships (so any change bumps the cache name).
+// v13: the help files are cached by the service worker too, so they are part of the build id
+const helpFiles = ["help.html", "help-core.js", "help-img-ta.js", "help-img-en.js", "help-img-hi.js", "help-img-mr.js"];
+const helpBlob = helpFiles.map((f) => { const p = path.join(root, f); return f + "\n" + (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : ""); }).join("\n--\n");
 const build = crypto.createHash("sha256")
   .update(src).update(logic).update(app).update(i18n).update(swSrc).update(manifestSrc)
-  .update(icon192).update(icon512).update(iconMask)
+  .update(icon192).update(icon512).update(iconMask).update(helpBlob)
   .digest("hex").slice(0, 8);
 function fill(text) {
   return text.split("__BUILD__").join(build).split("__ICON192__").join(icon192).split("__ICON512__").join(icon512).split("__ICONMASK__").join(iconMask);

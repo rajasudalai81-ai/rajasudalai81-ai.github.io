@@ -1,6 +1,7 @@
 /* Kadai Tracker service worker — generated into sw.js by node build.js (do not edit sw.js).
  * Goals: the app opens with no internet, a new version always wins when online, voice is never touched.
- *  - Only same-origin GET requests for the app page (index.html / the folder URL) and manifest.webmanifest are handled.
+ *  - Only same-origin GET requests for the app page (index.html / the folder URL), manifest.webmanifest and (v13) the help manual
+ *    (help.html, help-core.js, help-img-<lang>.js) are handled. The help pictures are cache-first (they only change with a build).
  *    Everything else (Google speech, fonts, other origins, sw.js itself) goes straight to the network — untouched.
  *  - NETWORK-FIRST: ask the network (revalidated, never the HTTP cache); only if it fails or takes > 4 s use the copy saved last time.
  *  - The cache name carries the build id; old caches are deleted on activate, so nothing stale lives forever.
@@ -12,13 +13,17 @@ const SCOPE = self.registration.scope;               // e.g. https://user.github
 const INDEX = new URL("index.html", SCOPE).href;
 const MANIFEST = new URL("manifest.webmanifest", SCOPE).href;
 const NETWORK_TIMEOUT_MS = 4000;
+const HELP_FILES = ["help.html", "help-core.js", "help-img-ta.js", "help-img-en.js", "help-img-hi.js", "help-img-mr.js"].map((f) => new URL(f, SCOPE).href);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE).then((cache) =>
       Promise.all([INDEX, MANIFEST].map((u) =>
         fetch(new Request(u, { cache: "reload" })).then((r) => (r.ok ? cache.put(u, r) : null))
-      ))
+      ).concat(HELP_FILES.map((u) =>
+        // the manual is a bonus: if one file cannot be fetched now, install still succeeds
+        fetch(new Request(u, { cache: "reload" })).then((r) => (r.ok ? cache.put(u, r) : null)).catch(() => null)
+      )))
     )
   );
 });
@@ -43,6 +48,7 @@ function cacheKeyFor(request) {
   const rel = url.pathname.slice(new URL(SCOPE).pathname.length);
   if (rel === "" || rel === "index.html") return INDEX;
   if (rel === "manifest.webmanifest") return MANIFEST;
+  if (rel === "help.html" || rel === "help-core.js" || /^help-img-(ta|en|hi|mr)\.js$/.test(rel)) return new URL(rel, SCOPE).href;
   return null;
 }
 
@@ -66,8 +72,13 @@ function networkFirst(event, key) {
   });
 }
 
+function cacheFirst(event, key) {
+  return caches.match(key).then((hit) => hit || networkFirst(event, key));
+}
+
 self.addEventListener("fetch", (event) => {
   const key = cacheKeyFor(event.request);
   if (!key) return;                                   // not ours → browser handles it normally
+  if (/\/help-img-(ta|en|hi|mr)\.js$/.test(key)) { event.respondWith(cacheFirst(event, key)); return; }
   event.respondWith(networkFirst(event, key));
 });

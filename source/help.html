@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#3A2416">
+  <title>கடை கணக்கு — Kadai Tracker · User manual</title>
+  <link rel="icon" href="data:,">
+  <style>html,body{margin:0;background:#F3E6D0}</style>
+</head>
+<body>
+  <div id="root"></div>
+  <noscript>Please turn on JavaScript to read the manual. · கையேட்டைப் படிக்க JavaScript தேவை.</noscript>
+  <script src="help-core.js"></script>
+  <script>
+    (function () {
+      var q = new URLSearchParams(location.search);
+      var lang = q.get("lang") || undefined;
+      KadaiHelp.mount(document.getElementById("root"), { mode: "page", lang: lang });
+      document.documentElement.lang = KadaiHelp.currentLang ? KadaiHelp.currentLang() : (lang || "ta");
+      if (location.hash) { var e = document.querySelector(location.hash); if (e) e.scrollIntoView(); }
+    })();
+  </script>
+</body>
+</html>
