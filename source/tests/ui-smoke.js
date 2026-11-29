@@ -69,6 +69,10 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v12")) { // quick loop while developing v12
+    await require("./ui-v12").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v12 only: passed"); return;
+  }
   if (process.argv.includes("--only-v11")) { // quick loop while developing v11
     await require("./ui-v11").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v11 only: passed"); return;
@@ -225,11 +229,11 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector("#panelKadan:not([hidden])");
   const kadan = await page.$eval("#kadanList", (el) => el.textContent);
   assert(/ramesh/i.test(kadan) && (kadan.includes("80") || kadan.includes("₹80")), "kadan book shows ramesh 80: " + kadan);
-  assert(kadan.includes("செலுத்தினார்") && /paid/i.test(kadan), "bilingual mark paid");
+  assert(kadan.includes("பணம் பெற்றது") && /receive payment/i.test(kadan), "bilingual receive payment");
   await page.click("[data-paid]");
-  await page.waitForSelector("#modal:not([hidden])");
-  await page.click("#confirmDelete");
-  await page.waitForSelector("#modal[hidden]");
+  await page.waitForSelector("#dlg:not([hidden])"); // v12: payment dialog (amount defaults to the full balance)
+  await page.click('#dlgActions [data-dlgact="1"]');
+  await page.waitForSelector("#dlg[hidden]");
   const kadan2 = await page.$eval("#kadanList", (el) => el.textContent);
   assert(/நிலுவைக் கடன் இல்லை|No outstanding/i.test(kadan2), "kadan cleared: " + kadan2);
   await page.evaluate(() => document.getElementById("navToday").click());
@@ -921,6 +925,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v10").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await require("./ui-v11").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v12").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

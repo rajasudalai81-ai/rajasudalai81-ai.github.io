@@ -1432,7 +1432,7 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
 // ---- v11: audit log, galla, suppliers, wastage, rolling summary, combos ----
 {
   const LL = require("../logic.js");
-  const mk = (o) => ({ id: "e" + Math.random().toString(36).slice(2, 8), date: "2026-11-28", payMode: "cash", ...o });
+  const mk = (o) => ({ id: "e" + Math.random().toString(36).slice(2, 8), date: LL.todayISO(), payMode: "cash", ...o }); // today: markKadanPaid stamps "now"
   // audit
   const oldE = mk({ id: "a1", type: "income", item: "இட்லி", qty: 4, unit: "எண்ணிக்கை", unitPrice: 10, amount: 40 });
   const edited = { ...oldE, qty: 5, amount: 50 };
@@ -1450,7 +1450,7 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   assertEqual(LL.addAudit([1], null).length, 1, "v11 audit: null record ignored");
 
   // galla
-  const day = "2026-11-28";
+  const day = LL.todayISO();
   const ents = [
     mk({ id: "s1", type: "income", item: "tea", amount: 100 }),
     mk({ id: "s2", type: "income", item: "tea", amount: 50, payMode: "upi" }),
@@ -1495,7 +1495,7 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   let gal = LL.gallaSet({}, day, { opening: 200 });
   gal = LL.gallaSet(gal, day, { actual: 250 });
   assert(LL.gallaGet(gal, day).opening === 200 && LL.gallaGet(gal, day).actual === 250, "v11 galla: opening + actual stored per day");
-  assert(LL.gallaGet(gal, "2026-11-29").opening === null, "v11 galla: another day is empty");
+  assert(LL.gallaGet(gal, LL.addDaysISO(day, 1)).opening === null, "v11 galla: another day is empty");
   let big = {};
   for (let i = 0; i < 150; i++) big = LL.gallaSet(big, LL.addDaysISO ? LL.addDaysISO("2026-01-01", i) : "2026-01-" + String(1 + (i % 28)).padStart(2, "0"), { opening: i });
   assert(Object.keys(big).length <= 120, "v11 galla: old days pruned");
@@ -1622,6 +1622,234 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   const cr = cl.add({ type: "income", date: day, item: "டீ", qty: 1, unit: "எண்ணிக்கை", unitPrice: 12, amount: 12, payMode: "cash" });
   const cs = LL.syncAutoStock(cr.entries, rs);
   assert(Math.abs(cs.stock[0].qty - 9.9) < 1e-9, "v11 combo: component sales deduct recipe stock (idli ×2 → 0.1 kg)");
+}
+
+// ---- v12: business day, galla vs old kadan / supplier dues, partial payments, storage, archive, merge ----
+{
+  const L12 = require("../logic.js");
+  const at = (s) => Date.parse(s + "+05:30");
+  // business-day cutoff
+  L12.setDayCutoff(3);
+  assertEqual(L12.todayISO(at("2026-11-29T00:05:00")), "2026-11-28", "v12 cutoff 3: 12:05 AM still counts as the previous business day");
+  assertEqual(L12.todayISO(at("2026-11-29T02:59:00")), "2026-11-28", "v12 cutoff 3: 2:59 AM is yesterday");
+  assertEqual(L12.todayISO(at("2026-11-29T03:00:00")), "2026-11-29", "v12 cutoff 3: 3:00 AM starts the new day");
+  assertEqual(L12.todayISO(at("2026-11-29T23:59:00")), "2026-11-29", "v12 cutoff 3: late evening is today");
+  assertEqual(L12.calendarDay(at("2026-11-29T00:05:00")), "2026-11-29", "v12: calendarDay ignores the cutoff");
+  const info = L12.businessDayInfo(at("2026-11-29T01:00:00"));
+  assert(info.shifted && info.biz === "2026-11-28" && info.cal === "2026-11-29" && info.cutoff === 3, "v12 cutoff: info says it is shifted");
+  assert(!L12.businessDayInfo(at("2026-11-29T10:00:00")).shifted, "v12 cutoff: daytime is not shifted");
+  assertEqual(L12.normalizeCutoff(9), 3, "v12 cutoff: out-of-range falls back to 3");
+  assertEqual(L12.normalizeCutoff("2"), 2, "v12 cutoff: string hour");
+  assertEqual(L12.setDayCutoff(0), 0, "v12 cutoff: 0 means midnight");
+  assertEqual(L12.todayISO(at("2026-11-29T00:05:00")), "2026-11-29", "v12 cutoff 0: plain calendar day");
+  L12.setDayCutoff(3);
+  const late = L12.addKadanPayment([{ id: "c", type: "income", payMode: "credit", customerName: "Meena", amount: 500, date: "2026-11-20" }], [], { name: "Meena", amount: 100, method: "cash", now: at("2026-11-29T00:10:00") });
+  assertEqual(late.rec.date, "2026-11-28", "v12 cutoff: a payment taken at 12:10 AM belongs to the previous business day");
+  assert(L12.isTodayOwnEntry({ date: "2026-11-28", createdAt: new Date(at("2026-11-29T00:10:00")).toISOString() }, "2026-11-28"), "v12 cutoff: an entry made at 12:10 AM is today's own entry for the PIN rules");
+  const moved = L12.setKadanPaymentDate(late.payments, late.rec.id, "2026-11-29");
+  assertEqual(moved.payments[0].date, "2026-11-29", "v12: a late-night payment can be tagged to another day");
+  L12.setDayCutoff(0);
+
+  // galla vs old customer kadan and old supplier dues — exact numbers
+  const D = "2026-11-20";
+  const old5 = "2026-11-15";
+  const e = (o) => ({ id: o.id, type: "income", date: D, payMode: "cash", item: "x", amount: 0, createdAt: D + "T05:00:00.000Z", updatedAt: D + "T05:00:00.000Z", ...o });
+  const ents = [
+    e({ id: "s1", amount: 300 }),
+    e({ id: "s2", amount: 120, payMode: "upi" }),
+    e({ id: "s3", amount: 80, payMode: "credit", customerName: "Ravi" }),
+    e({ id: "old1", amount: 500, payMode: "credit", customerName: "Meena", date: old5 }),
+    e({ id: "old2", amount: 400, payMode: "credit", customerName: "Suresh", date: "2026-11-11" }),
+    e({ id: "x1", type: "expense", amount: 60 }),
+    e({ id: "x2", type: "expense", amount: 900, payMode: "upi" })
+  ];
+  let kp = [];
+  kp = L12.addKadanPayment(ents, kp, { name: "Meena", amount: 500, method: "cash", date: D, now: at(D + "T15:00:00") }).payments;
+  kp = L12.addKadanPayment(ents, kp, { name: "Suresh", amount: 150, method: "upi", date: D, now: at(D + "T15:05:00") }).payments;
+  assertEqual(L12.computeTotals(ents, D).income, 500, "v12 galla: old kadan received today is NOT today's sales (300+120+80 only)");
+  assertEqual(L12.paymentBreakdown(ents, D).cash, 300, "v12 galla: today's cash sales stay 300");
+  const g1 = L12.gallaFigures(ents, D, { opening: 1000, kadanPay: kp });
+  assertEqual(g1.kadanCash, 500, "v12 galla: ₹500 old kadan taken in cash is cash in");
+  assertEqual(g1.cashSales, 300, "v12 galla: cash sales unchanged by the old kadan");
+  assertEqual(g1.expected, 1000 + 300 + 500 - 60, "v12 galla: expected = 1000 + 300 + 500 − 60 = 1740 (UPI kadan 150, UPI sale, UPI expense, credit sale all left out)");
+  // old supplier due: ₹3000 bill, ₹1000 paid in cash today (not linked) → minus in galla, not an expense
+  let stx = L12.addSupplierTx([], { supplierId: "sup1", type: "bill", amount: 3000, date: "2026-11-16" }).tx;
+  stx = L12.addSupplierTx(stx, { supplierId: "sup1", type: "payment", amount: 1000, date: D, method: "cash" }).tx;
+  stx = L12.addSupplierTx(stx, { supplierId: "sup1", type: "payment", amount: 700, date: D, method: "upi" }).tx;
+  const g2 = L12.gallaFigures(ents, D, { opening: 1000, kadanPay: kp, supplierTx: stx });
+  assertEqual(g2.supplierCash, 1000, "v12 galla: old supplier due paid ₹1000 in cash goes out of the box (UPI 700 does not)");
+  assertEqual(g2.expected, 1740 - 1000, "v12 galla: expected 740 after the supplier cash payment");
+  assertEqual(L12.computeTotals(ents, D).expense, 960, "v12 galla: an unlinked supplier payment is not an expense (60 + 900 only)");
+  // linked payment (the 'also log as expense' option): counted once, through the expense entry
+  const sup = { id: "sup1", name: "Milk man" };
+  const lnk = L12.addSupplierTx(stx, { supplierId: "sup1", type: "payment", amount: 200, date: D, method: "cash", entryId: "lnk1" });
+  const expEnt = { ...L12.supplierPaymentExpense(sup, lnk.rec, "Supplier payment"), id: "lnk1", date: D, createdAt: D + "T06:00:00.000Z" };
+  const ents2 = ents.concat([expEnt]);
+  const g3 = L12.gallaFigures(ents2, D, { opening: 1000, kadanPay: kp, supplierTx: lnk.tx });
+  assertEqual(g3.cashExpenses, 60 + 200, "v12 galla: linked supplier payment counts once as a cash expense");
+  assertEqual(g3.supplierCash, 1000, "v12 galla: …and is not subtracted again as supplier cash");
+  assertEqual(g3.expected, 1000 + 300 + 500 - 260 - 1000, "v12 galla: expected 540 with the linked ₹200");
+  assertEqual(L12.computeTotals(ents2, D).expense, 1160, "v12 galla: the linked payment is one expense (profit counts it once)");
+  const upiOnly = L12.gallaFigures(ents, D, { opening: 0, kadanPay: L12.addKadanPayment(ents, [], { name: "Suresh", amount: 100, method: "upi", date: D }).payments });
+  assertEqual(upiOnly.kadanCash, 0, "v12 galla: UPI kadan repayment never enters the cash box");
+  assertEqual(L12.gallaFigures(ents, "2026-11-21", { opening: 0, kadanPay: kp }).kadanCash, 0, "v12 galla: kadan paid on another day does not appear today");
+
+  // partial payments
+  const ca = (o) => ({ type: "income", payMode: "credit", item: "tea", createdAt: "2026-11-10T05:00:00.000Z", ...o });
+  const anu = [ca({ id: "a1", customerName: "Anu", amount: 500, date: "2026-11-10" })];
+  let pr = L12.addKadanPayment(anu, [], { name: "anu ", amount: 200, method: "cash", date: D });
+  assert(pr.ok && pr.remaining === 300, "v12 partial: ₹200 of ₹500 leaves ₹300 (name matched case-insensitively)");
+  let book = L12.kadanBook(anu, pr.payments);
+  assert(book.length === 1 && book[0].owed === 300 && book[0].paid === 200 && book[0].credited === 500, "v12 partial: book shows owed 300, paid 200 of 500");
+  assertEqual(L12.syncCreditFlags(anu, pr.payments).changed, false, "v12 partial: a partly paid sale stays open");
+  const over = L12.addKadanPayment(anu, pr.payments, { name: "Anu", amount: 400, method: "cash", date: D });
+  assert(!over.ok && over.errors[0] === "over" && over.owed === 300, "v12 partial: cannot pay more than is owed");
+  assert(!L12.addKadanPayment(anu, pr.payments, { name: "Anu", amount: 0, method: "cash" }).ok, "v12 partial: zero amount rejected");
+  const fin = L12.addKadanPayment(anu, pr.payments, { name: "Anu", amount: 300, method: "upi", date: D });
+  assert(fin.ok && fin.remaining === 0, "v12 partial: the balance closes at exactly 0");
+  assertEqual(L12.kadanBook(anu, fin.payments).length, 0, "v12 partial: a settled customer leaves the book");
+  const sy = L12.syncCreditFlags(anu, fin.payments);
+  assert(sy.changed && sy.entries[0].creditPaid === true && sy.entries[0].creditPaidVia === "upi", "v12 partial: the sale is flagged paid once fully covered");
+  assertEqual(L12.syncCreditFlags(sy.entries, fin.payments).changed, false, "v12 partial: sync is idempotent");
+  const back = L12.syncCreditFlags(sy.entries, L12.removeKadanPayment(fin.payments, fin.rec.id).payments);
+  assert(back.changed && back.entries[0].creditPaid === false, "v12 partial: deleting the last payment re-opens the sale");
+  const two = [ca({ id: "b1", customerName: "Bala", amount: 500, date: "2026-11-10" }), ca({ id: "b2", customerName: "Bala", amount: 300, date: "2026-11-12" })];
+  const p600 = L12.addKadanPayment(two, [], { name: "Bala", amount: 600, method: "cash", date: D });
+  const s600 = L12.syncCreditFlags(two, p600.payments);
+  assert(s600.entries[0].creditPaid === true && !s600.entries[1].creditPaid, "v12 partial: oldest sale is settled first");
+  const b600 = L12.kadanBook(two, p600.payments);
+  assert(b600[0].owed === 200 && b600[0].count === 1 && b600[0].paid === 600, "v12 partial: ₹600 of ₹800 → owed 200, one open sale");
+  const hist = L12.kadanBalances(two, L12.addKadanPayment(two, p600.payments, { name: "Bala", amount: 100, method: "upi", date: D }).payments)[0];
+  assert(hist.payments.length === 2 && hist.owed === 100 && hist.payments[0].method !== undefined, "v12 partial: payment history is kept per customer");
+  // supplier partial payments close at 0
+  let st2 = L12.addSupplierTx([], { supplierId: "m", type: "bill", amount: 3000, date: "2026-11-10" }).tx;
+  st2 = L12.addSupplierTx(st2, { supplierId: "m", type: "payment", amount: 1000, date: D, method: "cash" }).tx;
+  assertEqual(L12.supplierBalances([{ id: "m", name: "Milk" }], st2)[0].balance, 2000, "v12 supplier partial: ₹1000 of ₹3000 leaves ₹2000");
+  st2 = L12.addSupplierTx(st2, { supplierId: "m", type: "payment", amount: 2000, date: D, method: "upi" }).tx;
+  const mb = L12.supplierBalances([{ id: "m", name: "Milk" }], st2)[0];
+  assert(mb.balance === 0 && mb.paid === 3000, "v12 supplier partial: closes at 0");
+  assertEqual(L12.supplierTotalDue([{ id: "m", name: "Milk" }], st2), 0, "v12 supplier partial: nothing due");
+
+  // migration of old 'paid' flags
+  const t1 = "2026-11-25T08:00:00.000Z";
+  const t2 = "2026-11-26T09:00:00.000Z";
+  const oldBook = [
+    ca({ id: "r1", customerName: "Ramesh", amount: 100, date: "2026-11-20", creditPaid: true, creditPaidAt: t1, creditPaidVia: "cash" }),
+    ca({ id: "r2", customerName: "Ramesh", amount: 80, date: "2026-11-21", creditPaid: true, creditPaidAt: t1, creditPaidVia: "cash" }),
+    ca({ id: "m1", customerName: "Meena", amount: 50, date: "2026-11-22", creditPaid: true, creditPaidAt: t2, creditPaidVia: "upi" }),
+    ca({ id: "m2", customerName: "Meena", amount: 40, date: "2026-11-22", creditPaid: true, creditPaidAt: t2 }),
+    ca({ id: "z1", customerName: "Sita", amount: 70, date: "2026-11-23" })
+  ];
+  const mig = L12.migrateKadanPay({}, oldBook);
+  assert(Array.isArray(mig.kadanPay) && mig.kadanPay.length === 3, "v12 migration: one payment per customer / moment / method (3)", JSON.stringify(mig.kadanPay));
+  assertEqual(mig.kadanPay.filter((p) => p.name === "Ramesh")[0].amount, 180, "v12 migration: Ramesh's two paid sales become one ₹180 payment");
+  assert(mig.kadanPay.some((p) => p.name === "Meena" && p.amount === 50 && p.method === "upi") && mig.kadanPay.some((p) => p.name === "Meena" && p.amount === 40 && p.method === "cash"), "v12 migration: UPI / cash kept apart");
+  const mbook = L12.kadanBook(oldBook, mig.kadanPay);
+  assert(mbook.length === 1 && mbook[0].name === "Sita" && mbook[0].owed === 70, "v12 migration: only Sita still owes (70)");
+  assertEqual(L12.syncCreditFlags(oldBook, mig.kadanPay).changed, false, "v12 migration: flags already agree with the payments");
+  assertEqual(L12.migrateKadanPay(mig, oldBook).kadanPay.length, 3, "v12 migration: running twice changes nothing");
+  assertEqual(L12.gallaFigures(oldBook, L12.todayISO(Date.parse(t1)), { opening: 0, kadanPay: mig.kadanPay }).kadanCash, 180, "v12 migration: the old cash repayment still lands on its own galla day");
+  assertEqual(L12.migrateV12({}, []).dayCutoffHour, 3, "v12 migration: cutoff defaults to 3 AM");
+  assertEqual(L12.migrateV12({ dayCutoffHour: 0 }, []).dayCutoffHour, 0, "v12 migration: an explicit midnight cutoff is kept");
+  assertEqual(L12.migrateV12({ dayCutoffHour: 9 }, []).dayCutoffHour, 3, "v12 migration: nonsense cutoff reset");
+
+  // storage meter
+  const u0 = L12.storageUsage([["a", "bb"]]);
+  assertEqual(u0.bytes, 6, "v12 storage: 2 bytes per character, key + value");
+  const u50 = L12.storageUsage([["k", "x".repeat(1310719)]]);
+  assertEqual(u50.bytes, 2621440, "v12 storage: exact bytes");
+  assertEqual(u50.pct, 50, "v12 storage: 2.5 MB of 5 MB is 50%");
+  assertEqual(L12.storageLevel(74.9), "ok", "v12 storage: 74.9% is fine");
+  assertEqual(L12.storageLevel(75), "warn", "v12 storage: warn from 75%");
+  assertEqual(L12.storageLevel(89.9), "warn", "v12 storage: still warn below 90%");
+  assertEqual(L12.storageLevel(90), "full", "v12 storage: nearly full from 90%");
+  assertEqual(L12.formatBytes(1536), "1.5 KB", "v12 storage: KB text");
+  assertEqual(L12.formatBytes(2621440), "2.5 MB", "v12 storage: MB text");
+  const bigAudit = Array.from({ length: 400 }, (_, i) => ({ id: "a" + i, at: "2026-01-01T00:00:00Z" }));
+  const mvs = [
+    { id: "m1", itemId: "maavu", type: "in", qty: 1, date: "2025-01-01" },
+    { id: "m2", itemId: "maavu", type: "in", qty: 1, date: "2026-11-01" },
+    { id: "m3", itemId: "maavu", type: "out", qty: 1, date: "2025-01-02", entryId: "e1", auto: true }
+  ];
+  const cp = L12.compactSettings({ auditLog: bigAudit, stockMoves: mvs }, { today: "2026-11-29" });
+  assert(cp.settings.auditLog.length === 200 && cp.removed.audit === 200, "v12 compact: edit log trimmed to the newest 200");
+  assert(cp.settings.stockMoves.length === 2 && cp.removed.moves === 1 && cp.settings.stockMoves.some((m) => m.id === "m3") && !cp.settings.stockMoves.some((m) => m.id === "m1"), "v12 compact: old MANUAL stock history dropped, automatic sale moves kept");
+
+  // archive
+  assertEqual(L12.archiveCutoff("2026-11-29", 6), "2026-05-01", "v12 archive: 6 months older than Nov 2026 = before 1 May 2026");
+  assertEqual(L12.archiveCutoff("2026-11-29", 12), "2025-11-01", "v12 archive: 12 months");
+  assertEqual(L12.archiveCutoff("2026-02-10", 3), "2025-11-01", "v12 archive: crosses the year");
+  const menu = [{ id: "idli", nameTa: "இட்லி", nameEn: "Idli", price: 10, unit: "எண்ணிக்கை" }];
+  const stock = [{ id: "maavu", nameTa: "மாவு", nameEn: "Flour", unit: "கிலோ", qty: 20, minAlert: 2 }];
+  const recipes = { idli: { since: "2026-01-01", lines: [{ stockId: "maavu", qty: 0.05 }] } };
+  const base = { menu, stock, stockMoves: [], recipes, autoStockSince: "2026-01-01" };
+  const mk2 = (o) => ({ type: "income", payMode: "cash", createdAt: o.date + "T05:00:00.000Z", updatedAt: o.date + "T05:00:00.000Z", ...o });
+  let aEnts = [
+    mk2({ id: "o1", date: "2026-03-10", item: "இட்லி", qty: 10, unit: "எண்ணிக்கை", unitPrice: 10, amount: 100 }),
+    mk2({ id: "o2", date: "2026-03-11", item: "tea", amount: 40 }),
+    mk2({ id: "oz", date: "2026-03-05", item: "tea", amount: 100, payMode: "credit", customerName: "Zed" }),
+    mk2({ id: "oy", date: "2026-03-01", item: "tea", amount: 50, payMode: "credit", customerName: "Yan", creditPaid: true }),
+    mk2({ id: "ow1", date: "2026-03-02", item: "tea", amount: 30, payMode: "credit", customerName: "Wes", creditPaid: true }),
+    mk2({ id: "ow2", date: "2026-11-02", item: "tea", amount: 20, payMode: "credit", customerName: "Wes" }),
+    mk2({ id: "n1", date: "2026-11-20", item: "tea", amount: 10 })
+  ];
+  let aPay = [
+    { id: "py", name: "Yan", amount: 50, method: "cash", date: "2026-03-02", at: "2026-03-02T05:00:00.000Z" },
+    { id: "pw", name: "Wes", amount: 30, method: "upi", date: "2026-03-03", at: "2026-03-03T05:00:00.000Z" }
+  ];
+  const sy0 = L12.syncAutoStock(aEnts, { ...base, kadanPay: aPay });
+  const stockBefore = sy0.stock.find((s) => s.id === "maavu").qty;
+  assertEqual(stockBefore, 19.5, "v12 archive: setup — 10 idli used 0.5 kg");
+  const setA = { ...base, stock: sy0.stock, stockMoves: sy0.stockMoves.concat([{ id: "man", itemId: "maavu", type: "in", qty: 5, date: "2026-02-01" }]), kadanPay: aPay, auditLog: [{ id: "l1", date: "2026-03-10" }, { id: "l2", date: "2026-11-10" }] };
+  const ar = L12.archiveBefore(aEnts, setA, "2026-05-01");
+  const aIds = ar.archived.map((x) => x.id).sort().join(",");
+  assertEqual(aIds, "o1,o2,oy", "v12 archive: old cash sales and a fully settled old customer go; an open debtor (Zed) and a customer with recent credit (Wes) stay");
+  assertEqual(ar.kept.map((x) => x.id).sort().join(","), "n1,ow1,ow2,oz", "v12 archive: kept list");
+  assertEqual(ar.settings.kadanPay.map((p) => p.id).join(","), "pw", "v12 archive: the archived customer's payments leave with them, Wes keeps his");
+  assertEqual(L12.kadanBook(ar.kept, ar.settings.kadanPay).map((g) => g.name + g.owed).join(","), "Zed100,Wes20", "v12 archive: balances unchanged (Zed 100 + Wes 20)");
+  assert(!ar.settings.stockMoves.some((m) => m.entryId === "o1") && !ar.settings.stockMoves.some((m) => m.id === "man"), "v12 archive: stock moves of archived entries (and old manual history) are removed");
+  const sy1 = L12.syncAutoStock(ar.kept, ar.settings);
+  assertEqual(sy1.changed, false, "v12 archive: stock sync afterwards changes nothing");
+  assertEqual((sy1.stock || ar.settings.stock).find((s) => s.id === "maavu").qty, stockBefore, "v12 archive: stock count is NOT given back or taken again (19.5 kg)");
+  assertEqual(ar.settings.auditLog.length, 1, "v12 archive: old audit lines go with the old entries");
+  const bp = L12.buildBackupPayload({}, ar.archived, Date.now());
+  assert(L12.parseBackupText(JSON.stringify(bp)).entries.length === 3, "v12 archive: the export is a normal backup file (restorable with Merge)");
+
+  // merge restore
+  const T1 = "2026-11-20T10:00:00.000Z", T2 = "2026-11-21T10:00:00.000Z", T0 = "2026-11-19T10:00:00.000Z";
+  const me = (o) => ({ type: "income", payMode: "cash", date: "2026-11-20", item: "tea", createdAt: T0, ...o });
+  const phoneA = {
+    entries: [me({ id: "e1", amount: 10, updatedAt: T1 }), me({ id: "e2", amount: 20, updatedAt: T2 })],
+    settings: { pin: { hash: "AAA" }, menu: [{ id: "idli", price: 10 }], recipes: { idli: { lines: [] } }, deviceName: "A", stock: [{ id: "maavu", qty: 5, minAlert: 2 }], stockMoves: [{ id: "sm1", itemId: "maavu", type: "in", qty: 5, date: "2026-11-01" }, { id: "auto1", itemId: "maavu", type: "out", qty: 1, entryId: "e1", auto: true }], suppliers: [{ id: "s1", name: "Milk man" }], supplierTx: [{ id: "t1", supplierId: "s1", type: "bill", amount: 100, date: "2026-11-10" }], kadanPay: [], auditLog: [{ id: "u1", at: "2026-11-20T01:00:00Z" }], galla: { "2026-11-20": { opening: 100 } } }
+  };
+  const phoneB = {
+    entries: [me({ id: "e1", amount: 15, updatedAt: T2 }), me({ id: "e2", amount: 99, updatedAt: T0 }), me({ id: "e3", amount: 30, updatedAt: T1 })],
+    settings: { pin: { hash: "BBB" }, menu: [{ id: "idli", price: 12 }, { id: "vada", price: 15 }], recipes: { vada: { lines: [] } }, deviceName: "B", stock: [{ id: "maavu", qty: 9, minAlert: 1 }, { id: "oil", qty: 3 }], stockMoves: [{ id: "sm9", itemId: "maavu", type: "in", qty: 3, date: "2026-11-15" }, { id: "auto9", itemId: "maavu", type: "out", qty: 2, entryId: "e3", auto: true }, { id: "sm1", itemId: "maavu", type: "in", qty: 5, date: "2026-11-01" }], suppliers: [{ id: "s9", name: "milk MAN" }], supplierTx: [{ id: "t9", supplierId: "s9", type: "payment", amount: 40, date: "2026-11-11", method: "cash" }], kadanPay: [{ id: "k9", name: "Ravi", amount: 10, method: "cash", date: "2026-11-12", at: T0 }], auditLog: [{ id: "u9", at: "2026-11-21T01:00:00Z" }], galla: { "2026-11-20": { opening: 50, actual: 400 }, "2026-11-21": { opening: 7 } } }
+  };
+  const mg = L12.mergeBackups(phoneA, phoneB);
+  assertEqual(mg.entries.length, 3, "v12 merge: union of both phones' entries (e1, e2, e3)");
+  assertEqual(mg.entries.find((x) => x.id === "e1").amount, 15, "v12 merge: the newer edit of the same entry wins (e1 15)");
+  assertEqual(mg.entries.find((x) => x.id === "e2").amount, 20, "v12 merge: this phone's newer version is kept (e2 20)");
+  assertEqual(mg.stats.added + "/" + mg.stats.updated + "/" + mg.stats.kept, "1/1/1", "v12 merge: stats added/updated/kept");
+  const mg2 = L12.mergeBackups({ entries: mg.entries, settings: mg.settings }, phoneB);
+  assertEqual(mg2.entries.length, 3, "v12 merge: merging the same file again adds no duplicates");
+  assertEqual(mg2.stats.added, 0, "v12 merge: second merge adds nothing");
+  assertEqual(mg.settings.pin.hash, "AAA", "v12 merge: this phone's PIN stays");
+  assertEqual(mg.settings.menu.find((m) => m.id === "idli").price, 10, "v12 merge: this phone's menu prices stay");
+  assert(mg.settings.menu.some((m) => m.id === "vada") && mg.settings.recipes.vada && mg.settings.recipes.idli, "v12 merge: missing menu items / recipes are added");
+  assertEqual(mg.settings.deviceName, "A", "v12 merge: device name stays");
+  assertEqual(mg.settings.suppliers.length, 1, "v12 merge: the same supplier (same name) is one supplier");
+  assert(mg.settings.supplierTx.length === 2 && mg.settings.supplierTx.every((t) => t.supplierId === "s1"), "v12 merge: supplier transactions united and re-pointed");
+  assertEqual(mg.settings.kadanPay.length, 1, "v12 merge: kadan payments united");
+  assertEqual(mg.settings.auditLog.map((x) => x.id).join(","), "u9,u1", "v12 merge: edit logs united, newest first");
+  assertEqual(mg.settings.stock.find((s) => s.id === "maavu").qty, 8, "v12 merge: stock = this phone 5 + the other phone's manual stock-in 3");
+  assert(mg.settings.stock.some((s) => s.id === "oil") && !mg.settings.stockMoves.some((m) => m.id === "auto9") && mg.settings.stockMoves.filter((m) => m.id === "sm1").length === 1, "v12 merge: new stock items added, automatic moves not copied, no duplicate moves");
+  assert(mg.settings.galla["2026-11-20"].opening === 100 && mg.settings.galla["2026-11-20"].actual === 400 && mg.settings.galla["2026-11-21"].opening === 7, "v12 merge: galla gaps filled, this phone's values kept");
+  // a v11 backup (paid flags, no payment records) merged into a v12 phone must not re-open settled credit
+  const v11File = { entries: [{ id: "q1", type: "income", payMode: "credit", customerName: "Old", amount: 90, date: "2026-11-01", createdAt: T0, updatedAt: T0, creditPaid: true, creditPaidAt: T1, creditPaidVia: "upi" }], settings: { pin: null } };
+  const mv = L12.mergeBackups({ entries: [], settings: { kadanPay: [] } }, v11File);
+  assert(mv.entries[0].creditPaid === true && mv.settings.kadanPay.length === 1 && mv.settings.kadanPay[0].method === "upi" && L12.kadanBook(mv.entries, mv.settings.kadanPay).length === 0, "v12 merge: a v11 backup's settled credit stays settled (flags become payment records)");
+  assert(L12.parseBackupText('{"entries":[{"id":"a"}]}').entries.length === 1 && L12.parseBackupText('[{"id":"a"}]').entries.length === 1 && L12.parseBackupText("nope") === null && L12.parseBackupText('{"x":1}') === null, "v12 merge: backup file parser (object / array / junk)");
 }
 
 // ---- v10: built PWA files (index.html / sw.js / manifest.webmanifest agree with each other) ----

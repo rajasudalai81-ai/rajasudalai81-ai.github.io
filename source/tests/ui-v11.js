@@ -239,10 +239,10 @@ module.exports.run = async function run(ctx) {
   // credit repaid in cash joins; repaid by UPI does not
   await goto(p, "Kadan");
   await click(p, "[data-paid]");
-  await p.waitForSelector("#modal:not([hidden])");
-  assert(await visible(p, "#paidViaSeg"), "v11 galla: mark-paid asks Cash or UPI");
-  await click(p, '#paidViaSeg [data-paidvia="cash"]');
-  await click(p, "#confirmDelete");
+  await p.waitForSelector("#dlg:not([hidden])");
+  assert(await visible(p, "#payViaSeg"), "v11 galla: receiving credit asks Cash or UPI");
+  await click(p, '#payViaSeg [data-payvia="cash"]');
+  await click(p, '#dlgActions [data-dlgact="1"]');
   await sleep(150);
   await hideToast(p);
   await goto(p, "Summary");
