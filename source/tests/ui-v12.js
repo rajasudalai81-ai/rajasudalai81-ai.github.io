@@ -324,7 +324,7 @@ module.exports.run = async function run(ctx) {
     assert(/couldn.t save|Could not save|could not save|can.t save/i.test(await text(p, "#storageBanner")) && (await visible(p, "#storBackup")), "v12 storage: banner says it could not save and offers Back up now: " + (await text(p, "#storageBanner")));
     assert((await getEntries(p)).length === 1, "v12 storage: only the earlier entry is on disk (the new one lives in memory until backed up)");
     await p.evaluate(() => { window.__fail = false; });
-    await quickAdd(p, "bonda 20 rupees");
+    await quickAdd(p, "bonda 20 rupees podu");
     assert((await getEntries(p)).length === 3 && !(await p.$eval("#storageBanner", (e) => e.classList.contains("err"))), "v12 storage: once space is free, the next save writes everything and clears the error");
     await bctx.close();
   }

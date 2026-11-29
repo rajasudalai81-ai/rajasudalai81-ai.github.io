@@ -56,7 +56,7 @@ module.exports.run = async function run(ctx) {
   await quickAdd(p, "tea 20 glass 10 rupees");
   const yest = await p.evaluate(() => { const d = new Date(Date.now() + 5.5 * 3600000 - 86400000); return d.toISOString().slice(0, 10); });
   await p.evaluate((d) => { const i = document.getElementById("dateInput"); i.value = d; i.dispatchEvent(new Event("change", { bubbles: true })); }, yest);
-  await quickAdd(p, "500 vandi");
+  await quickAdd(p, "500 vandi podu");
   await click(p, "#todayBtn");
   const n0 = (await getEntries(p)).length;
   assert(n0 >= 3, "v10 pin: entries added: " + n0);
