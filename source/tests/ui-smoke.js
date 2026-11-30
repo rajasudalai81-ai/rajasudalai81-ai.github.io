@@ -69,13 +69,16 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v16")) { // quick loop while developing v16
+    await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v16 only: passed"); return;
+  }
   if (process.argv.includes("--only-v15")) { // quick loop while developing v15
     await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v15 only: passed"); return;
   }
   if (process.argv.includes("--only-v14")) { // quick loop while developing v14
     await require("./ui-v14").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
-  await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v14 only: passed"); return;
   }
   if (process.argv.includes("--only-v13")) { // quick loop while developing v13
@@ -941,6 +944,8 @@ const server = http.createServer((req, res) => {
   await require("./ui-v12").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v13").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v14").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

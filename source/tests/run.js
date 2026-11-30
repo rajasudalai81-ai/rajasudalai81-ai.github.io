@@ -2318,6 +2318,116 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
 }
 
+// ---------- v16: Tamil spoken amounts, multi-amount sentences, > ₹50,000 guard ----------
+{
+  const L16 = require("../logic.js");
+  const num = (t) => L16.parseTamilNumber(t);
+  // 1. every compound thousand form (and the words around it)
+  const NUMS = {
+    "ஆயிரம்": 1000, "ஒராயிரம்": 1000, "ஓராயிரம்": 1000, "ஒரு ஆயிரம்": 1000, "ஆயிரத்து ஐநூறு": 1500,
+    "இரண்டாயிரம்": 2000, "ரெண்டாயிரம்": 2000, "ரண்டாயிரம்": 2000, "இரண்டு ஆயிரம்": 2000, "ரெண்டு ஆயிரம்": 2000, "இருதாயிரம்": 2000,
+    "மூவாயிரம்": 3000, "மூணாயிரம்": 3000, "மூன்றாயிரம்": 3000, "நாலாயிரம்": 4000, "நான்காயிரம்": 4000, "நாங்காயிரம்": 4000, "நாலு ஆயிரம்": 4000,
+    "ஐயாயிரம்": 5000, "அஞ்சாயிரம்": 5000, "ஐந்தாயிரம்": 5000, "அஞ்சு ஆயிரம்": 5000, "ஆறாயிரம்": 6000, "ஏழாயிரம்": 7000, "எட்டாயிரம்": 8000,
+    "ஒன்பதாயிரம்": 9000, "ஒம்பதாயிரம்": 9000, "பத்தாயிரம்": 10000, "பத்தாயிரத்து": 10000, "பத்து ஆயிரம்": 10000, "பதினொராயிரம்": 11000,
+    "பன்னிரண்டாயிரம்": 12000, "பதினைந்தாயிரம்": 15000, "பதினஞ்சாயிரம்": 15000, "இருபதாயிரம்": 20000, "இருபத்தைந்தாயிரம்": 25000,
+    "இருபத்து ஐந்தாயிரம்": 25000, "இருபத்தைந்து ஆயிரம்": 25000, "இருபத்திரண்டாயிரம்": 22000, "முப்பதாயிரம்": 30000, "நாற்பதாயிரம்": 40000,
+    "நாப்பதாயிரம்": 40000, "ஐம்பதாயிரம்": 50000, "அம்பதாயிரம்": 50000, "அறுபதாயிரம்": 60000, "எழுபதாயிரம்": 70000, "எண்பதாயிரம்": 80000,
+    "பத்தாயிரத்து ஐநூறு": 10500, "ஐயாயிரத்து இருநூறு": 5200, "இரண்டாயிரத்து முந்நூறு": 2300,
+    "நூறு": 100, "இருநூறு": 200, "முந்நூறு": 300, "முன்னூறு": 300, "நானூறு": 400, "ஐநூறு": 500, "அஞ்சு நூறு": 500, "அஞ்சுநூறு": 500, "அறுநூறு": 600,
+    "எழுநூறு": 700, "எண்ணூறு": 800, "தொள்ளாயிரம்": 900, "ரெண்டு நூறு": 200, "நூறு ரூவா": 100, "ஐநூறு ரூபாய்": 500, "அஞ்சாயிரம் ரூபாய்": 5000, "பத்தாயிரம் ரூவா": 10000,
+    "இருபத்தைந்து": 25, "இருபத்தொன்று": 21, "இருபத்திரண்டு": 22, "முப்பத்தைந்து": 35, "நாற்பத்தெட்டு": 48, "ஐம்பத்தைந்து": 55, "அறுபத்தாறு": 66, "எழுபத்தேழு": 77, "எண்பத்தொன்பது": 89, "தொண்ணூற்றைந்து": 95,
+    "ஒரு லட்சம்": 100000, "பத்து லட்சம்": 1000000,
+    "10 ஆயிரம்": 10000, "10ஆயிரம்": 10000, "10000": 10000, "10,000": 10000, "1,00,000": 100000, "10 000": 10000, "1 00 000": 100000, "௧௦,௦௦௦": 10000, "₹10,000": 10000, "ரூ.10,000": 10000,
+    "10000 ரூபாய்": 10000, "10000 ஆயிரம்": 10000, "10 hajaar": 10000,
+    "ten thousand": 10000, "two thousand": 2000, "five thousand": 5000, "10 thousand": 10000,
+    "pathu aayiram": 10000, "paththaayiram": 10000, "pathaayiram": 10000, "rendu aayiram": 2000, "rendaayiram": 2000, "randaayiram": 2000, "moonu aayiram": 3000,
+    "naalu aayiram": 4000, "anju aayiram": 5000, "anjaayiram": 5000, "ainthaayiram": 5000, "aaru aayiram": 6000, "ezhu aayiram": 7000, "ettu aayiram": 8000,
+    "onbathu aayiram": 9000, "irubathu aayiram": 20000, "irupathaayiram": 20000, "aimbathu aayiram": 50000, "aayiram": 1000, "oru aayiram": 1000,
+    "onbathu": 9, "ombathu": 9, "irandu": 2, "pathinaindhu": 15, "pathinainthu": 15, "naarpathu": 40, "naalpathu": 40, "arubathu": 60, "enbathu": 80, "aranooru": 600, "ettunooru": 800, "ainooru": 500, "irunooru": 200,
+    "दस हजार": 10000, "पांच हजार": 5000, "दो हजार": 2000, "पंद्रह हजार": 15000, "दहा हजार": 10000, "पाच हजार": 5000, "दोन हजार": 2000
+  };
+  for (const k of Object.keys(NUMS)) assertEqual(num(k), NUMS[k], "v16 number: '" + k + "'");
+  // 2. a digit amount is never multiplied again, and Tamil words never come out ×10
+  assertEqual(num("பத்தாயிரம்"), 10000, "v16 root cause: பத்தாயிரம் is ₹10,000, not 1,00,000");
+  assert(num("10000 ஆயிரம்") === 10000 && num("1,00,000 லட்சம்") === 100000, "v16: '10000 ஆயிரம்' / '1,00,000 லட்சம்' are not multiplied twice");
+  assertEqual(num("ரெண்டாயிரம்"), 2000, "v16: ரெண்டாயிரம்");
+  // 3. the same forms through the whole command parser (typed or heard)
+  const amt = (t) => { const r = L16.parseCommand(t, {}); return r.entries && r.entries.length ? r.entries.map((e) => e.amount).join("+") : "ERR:" + r.error; };
+  for (const [w, v] of [["பத்தாயிரம்", 10000], ["10,000", 10000], ["1,00,000", 100000], ["10 000", 10000], ["10 ஆயிரம்", 10000], ["10000 ரூபாய்", 10000], ["பத்து ஆயிரம்", 10000], ["pathu aayiram", 10000], ["rendu aayiram", 2000], ["ஐயாயிரம்", 5000], ["அஞ்சாயிரம்", 5000], ["இருபதாயிரம்", 20000], ["ten thousand", 10000]]) {
+    assertEqual(amt("கர்ணனுக்கு " + w + " கொடுத்தேன்"), String(v), "v16 command: கர்ணனுக்கு " + w + " கொடுத்தேன்");
+    assertEqual(amt(w + " போடு"), String(v), "v16 command: " + w + " போடு");
+  }
+  assertEqual(amt("கர்ணன் பத்தாயிரம் கடன்"), "10000", "v16: a name before a Tamil amount is not swallowed by the number");
+  assert(L16.parseCommand("கர்ணன் பத்தாயிரம் கடன்", {}).entries[0].customerName === "கர்ணன்", "v16: …and stays the customer name");
+  // 4. the multi-amount sentence from Raja
+  {
+    const r = L16.parseCommand("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit", {});
+    assertEqual(r.entries.length, 3, "v16 sentence: three entries");
+    const e = r.entries;
+    assert(e[0].amount === 5000 && e[0].type === "expense" && e[0].customerName === "கர்ணன்", "v16 sentence: 5000 given to கர்ணன்");
+    assert(e[1].amount === 2000 && e[1].type === "expense" && e[1].customerName === "" && /இவனுக்கு/.test(e[1].note) && e[1].needsCheck && e[1].uncertain.customer, "v16 sentence: 2000 to 'இவன்' → no name, note, flagged to ask");
+    assert(e[2].amount === 100 && e[2].type === "income" && e[2].item === "லாபம்", "v16 sentence: 100 profit is income (லாபம்)");
+    assert(!e.some((x) => x.amount === 7100 || x.amount === 100000), "v16 sentence: no summed / ×10 amount");
+    // without commas (speech often gives none) and with "அப்புறம்" variants
+    for (const t of [
+      "கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன் ரெண்டாயிரம் இவனுக்கு கொடுத்தேன் நூறு ரூவா எனக்கு profit",
+      "கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன் அதுக்கு அப்புறம் இவனுக்கு ரெண்டாயிரம் கொடுத்தேன் அதுக்கு அப்புறம் நூறு ரூபாய் லாபம்",
+      "கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன் அப்புறம் இவனுக்கு ரெண்டாயிரம் கொடுத்தேன் மற்றும் நூறு ரூவா profit",
+      "கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன் அதுக்கப்புறம் ரெண்டாயிரம் இவனுக்கு கொடுத்தேன் பிறகு நூறு ரூவா எனக்கு லாபம்"
+    ]) {
+      const rr = L16.parseCommand(t, {});
+      assertEqual(rr.entries.map((x) => x.amount).join(","), "5000,2000,100", "v16 split: " + t.slice(0, 60));
+    }
+  }
+  // 5. more splitting cases (commas, அப்புறம், மற்றும், and, each verb)
+  const amts = (t) => { const r = L16.parseCommand(t, {}); return (r.entries || []).map((e) => e.amount).join(","); };
+  assertEqual(amts("ரவிக்கு பத்தாயிரம் கொடுத்தேன் மற்றும் முருகனுக்கு ஐயாயிரம் கொடுத்தேன்"), "10000,5000", "v16 split: மற்றும்");
+  assertEqual(amts("ரவிக்கு பத்தாயிரம் கொடுத்தேன் and முருகனுக்கு ஐயாயிரம் கொடுத்தேன்"), "10000,5000", "v16 split: and");
+  assertEqual(amts("பத்தாயிரம் கொடுத்தேன் இரண்டாயிரம் கொடுத்தேன்"), "10000,2000", "v16 split: each கொடுத்தேன், no names");
+  assertEqual(amts("500 வந்தது 200 வந்தது"), "500,200", "v16 split: each வந்தது");
+  assertEqual(amts("5000 வாங்கினேன் 2000 வாங்கினேன்"), "5000,2000", "v16 split: each வாங்கினேன்");
+  assertEqual(amts("பத்தாயிரம் வந்தது ஐயாயிரம் செலவு"), "10000,5000", "v16 split: income word + expense word");
+  assertEqual(amts("Karnan ku 5000 koduthen, Murugan ku 2000 koduthen"), "5000,2000", "v16 split: Tanglish names with 'ku'");
+  assertEqual(amts("10 ஆயிரம் கொடுத்தேன் 5 ஆயிரம் கொடுத்தேன்"), "10000,5000", "v16 split: digits + ஆயிரம்");
+  {
+    const r = L16.parseCommand("ரவிக்கு பத்தாயிரம் கொடுத்தேன், முருகன் இரண்டாயிரம் கொடுத்தான்", {});
+    assert(r.entries.length === 2 && r.entries[0].type === "expense" && r.entries[1].type === "income" && r.entries[1].customerName === "முருகன்", "v16 split: gave vs he-gave in one sentence");
+    const t = L16.parseCommand("இன்னிக்கு டீ 200 வந்தது அப்புறம் பால் 500 செலவு", {});
+    assert(t.entries.length === 2 && t.entries[0].type === "income" && t.entries[1].type === "expense", "v16 split: income then expense item");
+  }
+  // 6. older behaviour kept
+  assertEqual(amts("ரவிக்கு 2000, முருகனுக்கு 350 கொடுத்தேன்"), "2000,350", "v16 kept: one verb for two people");
+  assertEqual(amts("200 plus 300 podu"), "500", "v16 kept: spoken math with a verb is still one entry");
+  assertEqual(amts("30 ரூவா கழி 50 ரூவா வருது"), "30,50", "v16 kept: spend/earn pair stays a pair");
+  assert(L16.parseCommand("30 ரூவா கழி 50 ரூவா வருது", {}).paired === true, "v16 kept: pair flagged paired");
+  assertEqual(amts("100 டீ போடு, 50 வடை போடு"), "100,50", "v16 kept: two items two verbs");
+  assertEqual(amts("ஐயாயிரம் கொடுத்தேன்"), "5000", "v16 kept: one amount");
+  // 7. the guard + alternatives
+  assertEqual(L16.VOICE_CONFIRM_ABOVE, 50000, "v16 guard: the confirm threshold is ₹50,000");
+  {
+    const pick = L16.pickBestAlternative([{ transcript: "ஒரு லட்சம் போடு", confidence: 0.6 }, { transcript: "பத்தாயிரம் போடு", confidence: 0.6 }], {});
+    assertEqual(pick, 1, "v16 alternatives: ₹10,000 is preferred to ₹1,00,000 when the phone is equally sure");
+    const pick2 = L16.pickBestAlternative([{ transcript: "பத்தாயிரம் போடு", confidence: 0.9 }, { transcript: "ஒரு லட்சம் போடு", confidence: 0.5 }], {});
+    assertEqual(pick2, 0, "v16 alternatives: the confident reading still wins");
+  }
+  // 8. wiring + i18n + help
+  const fs16 = require("fs");
+  const app16 = fs16.readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8");
+  const html16 = fs16.readFileSync(require("path").join(__dirname, "..", "index.src.html"), "utf8");
+  assert(/openVoiceReview\(split\.ready/.test(app16) && /L\.VOICE_CONFIRM_ABOVE/.test(app16) && /function commitParsed/.test(app16), "v16 wiring: runCommand opens the voice review for several voice entries / one big amount");
+  assert(/id="voiceReview"/.test(html16) && /id="vrHeard"/.test(html16) && /id="vrSaveAll"/.test(html16) && /id="vrRows"/.test(html16), "v16 wiring: the review card exists (heard text, rows, Save all)");
+  const D16 = require("../i18n.js").DICT;
+  for (const k of ["Check what was heard", "Save all", "Correct?", "Yes, correct", "Who?", "Confirm the large amount first", "Check the amount", "Switch income / expense"]) assert(D16[k] && D16[k].hi && D16[k].mr, "v16 i18n: " + k);
+  {
+    const H16 = require("../help-core.js");
+    const faq = H16.SECTIONS.find((x) => x.id === "faq");
+    for (const lang of ["ta", "en", "hi", "mr"]) {
+      const txt = JSON.stringify(faq.qa.map((q) => [q.q[lang], q.a[lang]]));
+      assert(/50,000|50000/.test(txt) && /🎤/.test(txt), "v16 help (" + lang + "): FAQ explains the voice tips, the review screen and the ₹50,000 check");
+    }
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
