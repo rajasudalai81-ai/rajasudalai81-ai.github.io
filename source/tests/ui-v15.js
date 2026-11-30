@@ -341,4 +341,5 @@ module.exports.run = async function run(ctx) {
     }
   }
   assert(errs.length === 0, "v15: no page errors: " + errs.join(" | "));
+  console.log("v15 UI checks passed");
 };
