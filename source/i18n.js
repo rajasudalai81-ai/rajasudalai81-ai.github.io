@@ -5,6 +5,15 @@
   "use strict";
   const T = (hi, mr) => ({ hi, mr });
   const DICT = {
+    "Check what was heard": T("जो सुना उसे जाँचें", "जे ऐकले ते तपासा"),
+    "Save all": T("सब सेव करें", "सर्व जतन करा"),
+    "Correct?": T("सही है?", "बरोबर आहे?"),
+    "Yes, correct": T("हाँ, सही", "हो, बरोबर"),
+    "Who?": T("किसको?", "कोणाला?"),
+    "Confirm the large amount first": T("पहले बड़ी रकम पक्की करें", "आधी मोठी रक्कम पक्की करा"),
+    "Check the amount": T("रकम जाँचें", "रक्कम तपासा"),
+    "Switch income / expense": T("आय / खर्च बदलें", "जमा / खर्च बदला"),
+    "❓ Not sure who this is — type a name or leave it blank": T("❓ पता नहीं यह कौन है — नाम लिखें या खाली छोड़ें", "❓ हे कोण ते माहीत नाही — नाव लिहा किंवा रिकामे ठेवा"),
     "Income · Varavu": T("आय · वरवु", "जमा · वरवु"),
     "Expense · Selavu": T("खर्च · सेलवु", "खर्च · सेलवु"),
     "Do not save": T("सेव न करें", "जतन करू नका"),

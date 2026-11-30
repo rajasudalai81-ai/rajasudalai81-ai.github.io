@@ -137,6 +137,7 @@
     personFilter: "",
     pendingCalc: null,
     pendingKinds: [],
+    voiceReview: null,
     finalAlts: [],
     holding: false,
     audio: null,
@@ -1190,6 +1191,21 @@
       openConfirmation(raw);
       return false;
     }
+    // v15: an item that is not in the menu / known words and has no podu / kazhi: ask, don't guess income
+    const split = L.splitUnknownItems(result.entries, state.settings.itemKinds);
+    // v16: a spoken sentence with several amounts, or one huge amount: show what was heard and let the person check first
+    if (opts.source === "voice" && !opts.reviewed && split.ready.length && (split.ready.length >= 2 || split.ready.some((p) => Math.abs(Number(p.amount) || 0) > L.VOICE_CONFIRM_ABOVE))) {
+      hideCalc();
+      openVoiceReview(split.ready, split.pending, result, raw, opts);
+      return true;
+    }
+    return commitParsed(split.ready, split.pending, result, raw, opts);
+  }
+
+  /** Save parsed entries (from a typed line, a one-entry voice line, or the voice review list). */
+  function commitParsed(ready, pending, result, raw, opts) {
+    opts = opts || {};
+    const q = document.getElementById("quickEntry");
     const led = ledger();
     const ids = [];
     const wageIds = [];
@@ -1197,8 +1213,7 @@
     const staffLines = [];
     const skipped = (result.failed || []).map((f) => f.raw).filter(Boolean);
     const known = knownNames();
-    // v15: an item that is not in the menu / known words and has no podu / kazhi: ask, don't guess income
-    const split = L.splitUnknownItems(result.entries, state.settings.itemKinds);
+    const split = { ready, pending: pending || [] };
     let last = null;
     for (const parsed of split.ready) {
       if (parsed.customerName) {
@@ -3868,6 +3883,160 @@
       <button type="button" class="ghost" data-kforget="${escapeHtml(k)}">${H("மறந்துவிடு", "Forget")}</button></div>`).join("");
   }
 
+
+  /* ---------- v16: voice review — what was heard, one editable line per entry, one Save All ---------- */
+  let vrSeq = 0;
+  function openVoiceReview(ready, pending, result, raw, opts) {
+    state.voiceReview = {
+      raw,
+      result,
+      opts: Object.assign({}, opts, { reviewed: true }),
+      pending: pending || [],
+      rows: ready.map((p) => {
+        const hasName = !!p.customerName || (p.uncertain && p.uncertain.customer);
+        const text0 = hasName ? p.customerName || "" : (p.itemEn && curLang() === "en" ? p.itemEn : itemName(p.item));
+        return { id: "v" + (++vrSeq), parsed: p, type: p.type === "income" ? "income" : "expense", amount: Math.abs(Number(p.amount) || 0), isName: hasName, text0, text: text0, removed: false, okBig: false };
+      })
+    };
+    if (state.voiceReview.pending.length) queueKinds(state.voiceReview.pending, state.date, raw);
+    renderVoiceReview();
+    const c = document.getElementById("voiceReview");
+    if (c && c.scrollIntoView) setTimeout(() => { try { c.scrollIntoView({ block: "nearest" }); } catch (e) { /* ignore */ } }, 50);
+  }
+  function vrIsBig(r) { return !r.removed && r.amount > L.VOICE_CONFIRM_ABOVE && !r.okBig; }
+  function vrRowHtml(r) {
+    const inc = r.type === "income";
+    const amtWarn = r.amount > L.VOICE_CONFIRM_ABOVE;
+    const unclear = r.isName && !String(r.text || "").trim();
+    return `<div class="vr-row${amtWarn && !r.okBig ? " big" : ""}${unclear ? " unclear" : ""}" data-vid="${escapeHtml(r.id)}">
+      <button type="button" class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
+      <input class="vr-amt" type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.amount))}" data-vamt="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("தொகை", "Amount"))}">
+      <input class="vr-name" type="text" value="${escapeHtml(r.text)}" data-vname="${escapeHtml(r.id)}" placeholder="${escapeHtml(r.isName ? S("யாருக்கு?", "Who?") : S("பொருள்", "Item"))}" aria-label="${escapeHtml(r.isName ? S("பெயர்", "Name") : S("பொருள்", "Item"))}">
+      <button type="button" class="vr-del" data-vdel="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("நீக்கு", "Remove"))}">✕</button>
+      <div class="vr-bigmsg" data-vbig="${escapeHtml(r.id)}"${amtWarn && !r.okBig ? "" : " hidden"}><span class="vr-bigq">⚠ ${escapeHtml(formatMoney(r.amount))} ${H("சரியா?", "Correct?")}</span> <button type="button" class="ok" data-vbigok="${escapeHtml(r.id)}">${H("ஆம், சரி", "Yes, correct")}</button></div>
+      ${unclear ? `<div class="vr-note">${H("❓ யாருக்கு என்று தெரியவில்லை — பெயரைப் போடலாம் அல்லது அப்படியே விடலாம்", "❓ Not sure who this is — type a name or leave it blank")}</div>` : ""}
+    </div>`;
+  }
+  function renderVoiceReview() {
+    const card = document.getElementById("voiceReview");
+    if (!card) return;
+    const v = state.voiceReview;
+    card.hidden = !v;
+    if (!v) { document.getElementById("vrRows").innerHTML = ""; return; }
+    document.getElementById("vrHeard").textContent = v.raw;
+    document.getElementById("vrRows").innerHTML = v.rows.filter((r) => !r.removed).map(vrRowHtml).join("");
+    syncVoiceReviewActions();
+  }
+  function syncVoiceReviewActions() {
+    const v = state.voiceReview;
+    if (!v) return;
+    const live = v.rows.filter((r) => !r.removed);
+    const btn = document.getElementById("vrSaveAll");
+    const blocked = live.some(vrIsBig);
+    const bad = live.some((r) => !(r.amount > 0));
+    btn.disabled = !live.length || blocked || bad;
+    const hint = document.getElementById("vrHint");
+    hint.hidden = !(blocked || bad);
+    hint.innerHTML = blocked ? H("பெரிய தொகையை முதலில் உறுதி செய்யுங்கள்", "Confirm the large amount first") : bad ? H("தொகையைச் சரிபாருங்கள்", "Check the amount") : "";
+    const n = live.length;
+    document.getElementById("vrSaveLabel").innerHTML = H("அனைத்தையும் சேமி", "Save all") + " (" + n + ")";
+  }
+  function closeVoiceReview(toastMsg) {
+    state.voiceReview = null;
+    renderVoiceReview();
+    if (toastMsg) toast(toastMsg);
+  }
+  function saveVoiceReview() {
+    const v = state.voiceReview;
+    if (!v) return;
+    const live = v.rows.filter((r) => !r.removed);
+    if (!live.length || live.some(vrIsBig) || live.some((r) => !(r.amount > 0))) { syncVoiceReviewActions(); return; }
+    const list = live.map((r) => {
+      const p = Object.assign({}, r.parsed);
+      const flipped = r.type !== (p.type === "income" ? "income" : "expense");
+      p.type = r.type;
+      p.direction = r.type;
+      if (flipped) {
+        if (p.category === "paid-to") p.category = "received-from";
+        else if (p.category === "received-from") p.category = "paid-to";
+        else if (p.category === "wage") { p.category = ""; p.wageKind = ""; p.staffHint = false; }
+        if (p.item === "கொடுத்தது") { p.item = "பெற்றது"; p.itemEn = "Received from"; }
+        else if (p.item === "பெற்றது") { p.item = "கொடுத்தது"; p.itemEn = "Paid to"; }
+        else if (p.item === "வரவு" || p.item === "செலவு") { p.item = r.type === "income" ? "வரவு" : "செலவு"; p.itemEn = r.type === "income" ? "Income" : "Expense"; }
+      }
+      if (Math.abs(Number(p.amount) || 0) !== r.amount) {
+        p.amount = r.amount;
+        if (p.qty != null && Number(p.qty) > 0) p.unitPrice = L.roundMoney(r.amount / Number(p.qty));
+        p.calc = "";
+      }
+      const txt = String(r.text || "").trim();
+      if (r.isName) {
+        p.customerName = txt;
+        if (txt && p.uncertain && p.uncertain.customer) {
+          p.uncertain = Object.assign({}, p.uncertain);
+          delete p.uncertain.customer;
+          p.uncertaintyReasons = (p.uncertaintyReasons || []).filter((x) => x !== "person-unclear");
+          p.needsCheck = (p.uncertaintyReasons || []).length > 0;
+          p.note = "";
+        }
+      } else if (txt && txt !== r.text0) {
+        p.item = txt;
+        p.itemEn = "";
+      }
+      return p;
+    });
+    const pending = []; // already queued when the review opened
+    const result = v.result;
+    const raw = v.raw;
+    const opts = v.opts;
+    state.voiceReview = null;
+    renderVoiceReview();
+    commitParsed(list, pending, result, raw, opts);
+  }
+  function bindV16() {
+    const card = document.getElementById("voiceReview");
+    if (!card) return;
+    card.addEventListener("click", (e) => {
+      const v = state.voiceReview;
+      if (!v) return;
+      const row = (id) => v.rows.find((r) => r.id === id);
+      const t = e.target.closest("[data-vtype]");
+      if (t) { const r = row(t.getAttribute("data-vtype")); if (r) { r.type = r.type === "income" ? "expense" : "income"; renderVoiceReview(); } return; }
+      const d = e.target.closest("[data-vdel]");
+      if (d) { const r = row(d.getAttribute("data-vdel")); if (r) { r.removed = true; if (!v.rows.some((x) => !x.removed)) closeVoiceReview(S("சேமிக்கவில்லை", "Not saved")); else renderVoiceReview(); } return; }
+      const ok = e.target.closest("[data-vbigok]");
+      if (ok) { const r = row(ok.getAttribute("data-vbigok")); if (r) { r.okBig = true; renderVoiceReview(); } }
+    });
+    card.addEventListener("input", (e) => {
+      const v = state.voiceReview;
+      if (!v) return;
+      const row = (id) => v.rows.find((r) => r.id === id);
+      const a = e.target.closest("[data-vamt]");
+      if (a) {
+        const r = row(a.getAttribute("data-vamt"));
+        if (!r) return;
+        const n = Number(String(a.value).replace(/,/g, ""));
+        r.amount = Number.isFinite(n) ? Math.abs(n) : 0;
+        r.okBig = false;
+        const rowEl = a.closest(".vr-row");
+        const big = r.amount > L.VOICE_CONFIRM_ABOVE;
+        if (rowEl) {
+          rowEl.classList.toggle("big", big);
+          const msg = rowEl.querySelector("[data-vbig]");
+          if (msg) { msg.hidden = !big; const q = msg.querySelector(".vr-bigq"); if (q) q.innerHTML = "⚠ " + escapeHtml(formatMoney(r.amount)) + " " + H("சரியா?", "Correct?"); }
+        }
+        syncVoiceReviewActions();
+        return;
+      }
+      const nm = e.target.closest("[data-vname]");
+      if (nm) { const r = row(nm.getAttribute("data-vname")); if (r) { r.text = nm.value; const rowEl = nm.closest(".vr-row"); if (rowEl) rowEl.classList.toggle("unclear", r.isName && !String(r.text).trim()); } }
+    });
+    document.getElementById("vrSaveAll").addEventListener("click", saveVoiceReview);
+    const cancel = () => closeVoiceReview(S("சேமிக்கவில்லை", "Not saved"));
+    document.getElementById("vrCancel").addEventListener("click", cancel);
+    document.getElementById("vrClose").addEventListener("click", cancel);
+  }
+
   /* ---------- v15: people — same person in many spellings; merge by hand (PIN), unmerge ---------- */
   function personOptionLabel(p) {
     const also = (p.names || []).filter((n) => n !== p.name);
@@ -3985,6 +4154,7 @@
 
   function bindV12() {
     bindV15();
+    bindV16();
     bindDlg();
     bindHelp();
     bindTheme();

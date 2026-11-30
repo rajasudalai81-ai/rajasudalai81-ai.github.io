@@ -631,6 +631,32 @@
     .calc-btns button { min-height: 52px; border-radius: 14px; border: 0; font-weight: 700; }
     .calc-btns .ok { background: var(--green, #0A6B3C); color: #fff; }
     .calc-btns .danger { background: #B91C1C; color: #fff; }
+    .vr-card { background: var(--b-FFF8E6); border: 2px solid var(--saffron); border-radius: 18px; padding: 10px 12px; margin: 10px 0; }
+    .vr-heard { font-size: 16px; margin: 4px 0 8px; padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1.5px solid var(--line); word-break: break-word; }
+    .vr-heard b { font-weight: 700; }
+    .vr-heard .bi { display: inline-flex; vertical-align: top; margin-right: 4px; }
+    #vrSaveLabel { display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .vr-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 8px; padding: 8px 0; border-top: 1px dashed var(--line); align-items: center; }
+    .vr-row:first-of-type { border-top: 0; }
+    .vr-type { min-height: 52px; border-radius: 14px; border: 0; font-weight: 800; font-size: 16px; padding: 4px 6px; color: #fff; }
+    .vr-type.inc { background: var(--green, #0A6B3C); }
+    .vr-type.exp { background: #B91C1C; }
+    .vr-amt, .vr-name { min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: inherit; padding: 4px 10px; font-size: 18px; font-weight: 700; width: 100%; box-sizing: border-box; }
+    .vr-name { grid-column: 1 / 3; font-weight: 600; }
+    .vr-del { min-height: 52px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-size: 18px; font-weight: 800; }
+    .vr-bigmsg { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; background: #FEE2E2; color: #7F1D1D; border-radius: 12px; padding: 8px 10px; font-weight: 800; }
+    .vr-bigmsg[hidden] { display: none; }
+    .vr-bigmsg button { min-height: 48px; border-radius: 12px; border: 0; background: #7F1D1D; color: #fff; font-weight: 800; padding: 4px 14px; }
+    .vr-row.big .vr-amt { border-color: #B91C1C; }
+    .vr-note { grid-column: 1 / -1; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .vr-row:not(.unclear) .vr-note { display: none; }
+    .vr-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 8px; }
+    .vr-actions button { min-height: 60px; border-radius: 16px; border: 0; font-weight: 800; font-size: 17px; }
+    .vr-actions .ok { background: var(--green, #0A6B3C); color: #fff; }
+    .vr-actions .ok:disabled { background: #5B6470; color: #fff; }
+    .vr-actions .ghost { background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); }
+    .vr-hint { margin-top: 6px; font-size: 14px; font-weight: 800; color: #7F1D1D; background: #FEE2E2; border-radius: 12px; padding: 8px 10px; }
+    .vr-hint[hidden] { display: none; }
     .kind-card { background: var(--b-FFF8E6); border: 2px solid var(--saffron); border-radius: 18px; padding: 10px 12px; margin: 10px 0; }
     .kind-row { padding: 8px 0; border-top: 1px dashed var(--line); }
     .kind-row:first-of-type { border-top: 0; }
@@ -898,6 +924,20 @@
         <div class="calc-btns">
           <button type="button" class="ok" id="calcIncome"><span class="bi" style="align-items:center"><span class="ta">வரவாக சேமி</span><span class="en">Save as income</span></span></button>
           <button type="button" class="danger" id="calcExpense"><span class="bi" style="align-items:center"><span class="ta">செலவாக சேமி</span><span class="en">Save as expense</span></span></button>
+        </div>
+      </div>
+
+      <div class="vr-card" id="voiceReview" hidden role="group" aria-live="polite">
+        <div class="calc-top">
+          <span class="bi"><span class="ta">கேட்டதைச் சரிபாருங்கள்</span><span class="en">Check what was heard</span></span>
+          <button type="button" class="x" id="vrClose" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+        </div>
+        <div class="vr-heard"><span class="bi"><span class="ta">கேட்டது</span><span class="en">Heard</span></span>: <b id="vrHeard"></b></div>
+        <div id="vrRows"></div>
+        <div class="vr-hint" id="vrHint" hidden></div>
+        <div class="vr-actions">
+          <button type="button" class="ghost" id="vrCancel"><span class="bi" style="align-items:center"><span class="ta">வேண்டாம்</span><span class="en">Cancel</span></span></button>
+          <button type="button" class="ok" id="vrSaveAll"><span id="vrSaveLabel"></span></button>
         </div>
       </div>
 

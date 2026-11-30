@@ -417,7 +417,165 @@
     s = s.replace(/[=]/g, " ");
     s = s.replace(/[()]/g, " ");
     s = s.replace(/\s+/g, " ").trim();
+    s = groupDigits(s);
+    s = expandThousandForms(s);
     return s;
+  }
+
+  // v16: "10 000" / "1 00 000" (space as thousands separator) is ONE number, not "10" and "000".
+  function groupDigits(s) {
+    return String(s)
+      .replace(/(^|[^\d.])(\d{1,3})((?: 000)+)(?![\d])/g, (m, pre, a, rest) => pre + a + rest.replace(/ /g, ""))
+      .replace(/(^|[^\d.])(\d{1,2})((?: \d{2})+ \d{3})(?![\d])/g, (m, pre, a, rest) => pre + a + rest.replace(/ /g, ""));
+  }
+
+  // v16: Tamil "N + ஆயிரம்" sandhi stems: பத்தாயிரம் = பத்த+ாயிரம், ஐயாயிரம் = ஐய+ாயிரம், ரெண்டாயிரம் = ரெண்ட+ாயிரம் …
+  const TA_THOUSAND_STEMS = {};
+  (function () {
+    const add = (n, list) => list.split(" ").forEach((w) => { TA_THOUSAND_STEMS[w] = n; });
+    add(1, "ஒர ஓர ஒன்றா ஒன்ற ஒண்ணா");
+    add(2, "இரண்ட ரெண்ட ரண்ட இரெண்ட இருண்ட இரண்டு இரு இருத ரெண்டு இர");
+    add(3, "மூவ மூண மூன்ற மூன மூணு மூன்று முவ முன்ற மூ");
+    add(4, "நால நான்க நாங்க நாலு நாண்க நால்வ நாக நாற்");
+    add(5, "ஐய ஐந்த ஐஞ்ச அஞ்ச ஐம்ப அய்ய ஐ ஐந்து அஞ்சு ஐஞ்சு");
+    add(6, "ஆற அற ஆறு ஆர");
+    add(7, "ஏழ எழ ஏழு ஏலு");
+    add(8, "எட்ட எட்டு எடு");
+    add(9, "ஒன்பத ஒம்பத ஒன்பது ஒம்பது ஒண்பத தொம்பத");
+    add(10, "பத்த பத பத்து");
+    add(11, "பதினொர பதினொன்ற பதினொண்ற");
+    add(12, "பன்னிரண்ட பனிரண்ட பன்னிரெண்ட பன்னெண்ட பன்னிரண்டு");
+    add(13, "பதின்மூன்ற பதிமூன்ற பதிமூண பதின்மூண பதிமூன");
+    add(14, "பதினான்க பதினால பதிநால பதினாங்க");
+    add(15, "பதினைந்த பதினஞ்ச பதினைஞ்ச பதினைந்து");
+    add(16, "பதினாற பதினாற");
+    add(17, "பதினேழ பதினேழு");
+    add(18, "பதினெட்ட பதினெட்டு");
+    add(19, "பத்தொன்பத பத்தொம்பத");
+    add(20, "இருப இருவ இருபத இருவத இருபது");
+    add(25, "இருபத்தைந்த இருபத்தஞ்ச இருபத்தைஞ்ச");
+    add(30, "முப்ப முப்பத முப்பது");
+    add(35, "முப்பத்தைந்த முப்பத்தஞ்ச");
+    add(40, "நாற்ப நாற்பத நாப்பத நாற்பது நாப்பது நாப்ப");
+    add(45, "நாற்பத்தைந்த நாப்பத்தஞ்ச");
+    add(50, "ஐம்பத அம்பத ஐம்பது அம்பது");
+    add(60, "அறுபத அறுவத அறுபது");
+    add(70, "எழுபத எழுவத எழுபது");
+    add(80, "எண்பத எண்பது");
+    add(90, "தொண்ணூற்ற தொண்ணூறு");
+  })();
+  const LA_THOUSAND_STEMS = {};
+  (function () {
+    const add = (n, list) => list.split(" ").forEach((w) => { LA_THOUSAND_STEMS[w] = n; });
+    // canonical: lower-case, no "h", doubled letters collapsed, d→t, b→p, final vowel dropped, aa→a …
+    add(1, "or on");
+    add(2, "rent irant irent rant");
+    add(3, "mon mun mu moond");
+    add(4, "nal nang nank nan");
+    add(5, "anj ainj aint aim ay aiy anc");
+    add(6, "ar");
+    add(7, "ez yez");
+    add(8, "et");
+    add(9, "onpat ompat onpet ombot");
+    add(10, "pat pet");
+    add(15, "patinaint patinanj patinainj");
+    add(20, "irupat iruvat");
+    add(30, "muppat");
+    add(40, "narpat nappat napat");
+    add(50, "ampat aimpat");
+    add(60, "arupat");
+    add(70, "ezupat");
+    add(80, "enpat empat");
+  })();
+  function canonLatinStem(w) {
+    let c = String(w).toLowerCase().replace(/h/g, "").replace(/d/g, "t").replace(/b/g, "p").replace(/w/g, "v");
+    c = c.replace(/(.)\1+/g, "$1").replace(/[aeiou]+$/g, "");
+    return c;
+  }
+  const TA_TENS = { "இருப": 20, "இருவ": 20, "முப்ப": 30, "நாற்ப": 40, "நாப்ப": 40, "ஐம்ப": 50, "அம்ப": 50, "அறுப": 60, "அறுவ": 60, "எழுப": 70, "எண்ப": 80, "தொண்ணூற்": 90 };
+  const TA_ONES_WORD = { 1: "தொன்று தொண்ணு தொன்னு", 2: "திரண்டு திரெண்டு தெண்டு தெரண்டு", 3: "துமூன்று துமூணு தமூணு தமூன்று", 4: "துநான்கு துநாலு தினான்கு துநான்கு", 5: "தைந்து தஞ்சு தைஞ்சு", 6: "தாறு தாரு", 7: "தேழு தெழு", 8: "தெட்டு", 9: "தொன்பது தொம்பது தொண்பது" };
+  const TA_ONES_STEM = { 1: "தொன்ற", 2: "திரண்ட திரெண்ட தெண்ட", 3: "துமூவ துமூண துமூன்ற தமூவ தமூன்ற", 4: "துநால துநான்க தினான்க", 5: "தைந்த தஞ்ச தைஞ்ச", 6: "தாற", 7: "தேழ", 8: "தெட்ட", 9: "தொன்பத தொம்பத" };
+  const TA_COMPOUND = {}; // "இருபத்திரண்டு" → 22
+  const TA_COMPOUND_STEM = {}; // "இருபத்திரண்ட" → 22 (before "ாயிரம்")
+  (function () {
+    Object.keys(TA_TENS).forEach((t) => {
+      const tn = TA_TENS[t];
+      const stemEnd = t === "தொண்ணூற்" ? "" : "த்";
+      for (let o = 1; o <= 9; o++) {
+        TA_ONES_WORD[o].split(" ").forEach((w) => { TA_COMPOUND[t + stemEnd + w] = tn + o; });
+        TA_ONES_STEM[o].split(" ").forEach((w) => { TA_COMPOUND_STEM[t + stemEnd + w] = tn + o; });
+      }
+    });
+    // தொண்ணூற்றொன்று … (90 + n)
+    const nin = { 1: "றொன்று", 2: "றிரண்டு", 3: "றுமூன்று", 4: "றுநான்கு", 5: "றைந்து", 6: "றாறு", 7: "றேழு", 8: "றெட்டு", 9: "றொன்பது" };
+    for (let o = 1; o <= 9; o++) TA_COMPOUND["தொண்ணூற்" + nin[o].replace(/^ற/, "ற")] = 90 + o;
+  })();
+  function expandTamilCompounds(t) {
+    if (!/[\u0B80-\u0BFF]/.test(t)) return t;
+    return t.replace(/[\u0B80-\u0BFF]+/g, (w) => (TA_COMPOUND[w] ? " " + TA_COMPOUND[w] + " " : w));
+  }
+  // Tanglish number words: any spelling that sounds the same ("pathinaindhu" = "pathinainthu" = 15)
+  const LA_NUM_CANON = {};
+  (function () {
+    const add = (n, kind, list) => list.split(" ").forEach((w) => { LA_NUM_CANON[w] = [n, kind]; });
+    add(1, "ones", "oru onu ontru ontu");
+    add(2, "ones", "rentu irantu irentu rantu irantu");
+    add(3, "ones", "monu munu montru muntru montu");
+    add(4, "ones", "nalu nangu nanku nangu");
+    add(5, "ones", "anju ainju aintu anchu");
+    add(6, "ones", "aru");
+    add(7, "ones", "ezu yezu elu");
+    add(8, "ones", "etu");
+    add(9, "ones", "onpatu ompatu onpotu ompotu tompatu tonpatu");
+    add(10, "ones", "patu");
+    add(11, "ones", "patinonu patinontu");
+    add(12, "ones", "panirantu panirentu panentu panirentu panrentu");
+    add(13, "ones", "patimonu patinmonu patimontu");
+    add(14, "ones", "patinalu patinangu patinanku");
+    add(15, "ones", "patinaintu patinanju patinainju patinanchu");
+    add(16, "ones", "patinaru");
+    add(17, "ones", "patinezu");
+    add(18, "ones", "patinetu");
+    add(19, "ones", "patonpatu patompatu");
+    add(20, "ones", "irupatu iruvatu");
+    add(30, "ones", "mupatu");
+    add(40, "ones", "narpatu nalpatu napatu nanpatu");
+    add(50, "ones", "aimpatu ampatu");
+    add(60, "ones", "arupatu aruvatu");
+    add(70, "ones", "ezupatu");
+    add(80, "ones", "enpatu empatu");
+    add(90, "ones", "tonoru tonuru tonnuru");
+    add(100, "hundred", "noru nuru");
+    add(200, "hundred", "irunoru irunuru");
+    add(300, "hundred", "munoru munnoru munuru");
+    add(400, "hundred", "nanoru nanuru");
+    add(500, "hundred", "ainoru ainuru ainoru anjunoru");
+    add(600, "hundred", "aranoru aranuru");
+    add(700, "hundred", "ezunoru ezunuru");
+    add(800, "hundred", "etunoru enoru etunuru");
+    add(900, "hundred", "tolayiram");
+  })();
+  function laNumCanon(w) {
+    return String(w).toLowerCase().replace(/h/g, "").replace(/d/g, "t").replace(/b/g, "p").replace(/w/g, "v").replace(/(.)\1+/g, "$1");
+  }
+  const TA_THOUSAND_RE = /([\u0B80-\u0BFF]*?)ாயிர(?:ம்|த்து|த்தி|மும்|ம)(?![\u0B80-\u0BFF])/g;
+  const LA_THOUSAND_RE = /\b([A-Za-z]+?)a?(?:aayir|ayir|aayur|ayur)(?:am|um|athu|u|a)?\b/gi;
+  function expandThousandForms(s) {
+    let t = String(s);
+    if (/[\u0B80-\u0BFF]/.test(t) && t.indexOf("ாயிர") !== -1) {
+      t = t.replace(TA_THOUSAND_RE, (m, stem) => {
+        const n = stem ? (TA_THOUSAND_STEMS[stem] || TA_COMPOUND_STEM[stem]) : null;
+        return n ? " " + n + " ஆயிரம் " : m;
+      });
+    }
+    t = expandTamilCompounds(t);
+    if (/aa?yi?[ru]/i.test(t)) {
+      t = t.replace(LA_THOUSAND_RE, (m, stem) => {
+        const n = LA_THOUSAND_STEMS[canonLatinStem(stem)];
+        return n ? " " + n + " thousand " : m;
+      });
+    }
+    return t.replace(/\s+/g, " ").trim();
   }
 
   const DEVA_SUFFIXES = new Set(["ला", "चा", "ची", "चे", "च्या", "ने", "ही", "मध्ये", "वर", "नी", "को", "का", "की", "के", "से", "में"]);
@@ -454,6 +612,18 @@
         if (!Number.isNaN(n) && num !== ".") {
           tokens.push({ kind: "num", value: n, raw: num });
           i = j;
+          continue;
+        }
+      }
+      // v16: a whole Latin word that sounds like a Tamil number word ("pathinaindhu", "naarpathu", "ettunooru")
+      if (/[A-Za-z]/.test(ch) && (i === 0 || !/[A-Za-z]/.test(lower[i - 1]))) {
+        let e = i;
+        while (e < lower.length && /[A-Za-z]/.test(lower[e])) e += 1;
+        const hit = LA_NUM_CANON[laNumCanon(lower.slice(i, e))];
+        if (hit && e - i >= 3) {
+          tokens.push({ kind: hit[1], value: hit[0], raw: lower.slice(i, e) });
+          i = e;
+          lastEnd = e;
           continue;
         }
       }
@@ -697,7 +867,8 @@
         continue;
       }
       if (tok.kind === "lakh") {
-        const n = takeCurrentOrOne();
+        let n = takeCurrentOrOne();
+        if (n >= tok.value) { group += n; n = 0; total += group; group = 0; saw = true; continue; }
         total += (group + n) * tok.value;
         group = 0;
         saw = true;
@@ -709,14 +880,15 @@
         if (tok.value > 1000 && current === 0) {
           group += tok.value;
         } else if (tok.value > 1000 && current !== 0) {
-          // unusual
-          group += current;
+          // "இருபத்து ஐந்தாயிரம்": tens + ones-thousand = 25 × 1000
+          if (current < 100) group += (current + tok.value / 1000) * 1000;
+          else { group += current; group += tok.value; }
           current = 0;
-          group += tok.value;
         } else {
+          // v16: a digit number that is already thousands ("10000 ஆயிரம்") is not multiplied again
           const n = current === 0 ? 1 : current;
           current = 0;
-          group += n * 1000;
+          group += n >= 1000 ? n : n * 1000;
         }
         saw = true;
         continue;
@@ -1434,7 +1606,8 @@
           if (w) {
             const toks = tokenize(stripNoise(w[1]));
             if (toks.length === 1 && /^(hundred|thousand|lakh|crore)$/.test(toks[0].kind) && toks[0].value <= 1e7 && [100, 1000, 1e5, 1e7].indexOf(toks[0].value) !== -1) {
-              n = n * toks[0].value;
+              // v16: "10000 ஆயிரம்" — digits that are already that big are not multiplied again
+              if (n < toks[0].value) n = n * toks[0].value;
               end = j + w[0].length;
             }
           }
@@ -1447,6 +1620,13 @@
       let j = i;
       // consume letters (latin or tamil)
       while (j < s.length && /[A-Za-z\u0B80-\u0BFF\u0900-\u097F]/.test(s[j])) j += 1;
+      // v16: a non-number word never starts a number phrase ("கர்ணன் பத்தாயிரம்" must not swallow the name)
+      if (j > i && parseTamilNumber(s.slice(i, j)) == null) {
+        const nx = s.slice(j).match(/^\s+([A-Za-z\u0B80-\u0BFF\u0900-\u097F]+)/);
+        const joined = nx ? parseTamilNumber(s.slice(i, j) + " " + nx[1]) : null;
+        // "do sau" (two hundred) is one phrase; "கர்ணன் பத்தாயிரம்" is a name, then a number
+        if (!nx || joined == null || joined === parseTamilNumber(nx[1])) { i = j; continue; }
+      }
       // extend over following number words (nooru aimbadhu)
       let end = j;
       let k = j;
@@ -2026,6 +2206,7 @@
     return { ok: !!one.ok, raw, entries: one.ok ? [one] : [], first: one, needsCheck: !!(one && one.needsCheck), error: one.ok ? undefined : one.error };
   }
 
+  const VOICE_CONFIRM_ABOVE = 50000;
   const VOICE = {
     INITIAL_TIMEOUT_MS: 5500,
     SILENCE_MS: 2000,
@@ -2727,7 +2908,7 @@
   const CMD_INCOME_WORDS = [
     // Tamil (prefix match on a word)
     "போட", "போடு", "சேர்", "கூட்டு", "கூட்டி", "வரவு", "வந்தது", "வந்துச்சு", "வந்திருக்கு", "வருது", "வருகிறது",
-    "கிடைச்சது", "கிடைத்தது", "வித்தேன்", "வித்தது", "விற்றேன்", "விற்றது", "பிளஸ்",
+    "லாபம்", "லாபமா", "profit", "கிடைச்சது", "கிடைத்தது", "வித்தேன்", "வித்தது", "விற்றேன்", "விற்றது", "பிளஸ்",
     // Tanglish
     "podu", "poadu", "pottu", "podunga", "podungo", "podanum", "podu.", "ser", "serthu", "serththu", "serthuko", "kootu", "koottu", "kootti",
     "varavu", "vandhadhu", "vanthathu", "vandhuchu", "vanthuchu", "varudhu", "varuthu", "kidaichadhu", "kidaichathu", "vithadhu", "viththen", "vithen",
@@ -2782,7 +2963,7 @@
   const WEAK_NAME_MARKERS = ["ka", "ki", "ke", "ko", "का", "की", "के", "को"];
   const MARATHI_POSSESSIVE_RE = /(च्या|चे|चा|ची)$/;
   const SEPARATOR_WORDS = [
-    "and", "um", "உம்", "அப்புறம்", "அப்றம்", "அப்பறம்", "அப்புறமா", "அடுத்து", "மேலும்", "appuram", "apram", "approm", "aprom", "aduthu",
+    "and", "um", "உம்", "மற்றும்", "மற்றும", "பிறகு", "பின்னர்", "அதோடு", "அப்புறமும்", "அப்புறம", "matrum", "piragu", "pirgu", "appuram", "அப்புறம்", "அப்றம்", "அப்பறம்", "அப்புறமா", "அடுத்து", "மேலும்", "appuram", "apram", "approm", "aprom", "aduthu",
     "then", "also", "next", "aur", "और", "ani", "aani", "आणि", "व", "phir", "fir", "फिर", "मग", "mag", "तसेच"
   ];
   const LEFTOVER_STOP = new Set([
@@ -2791,6 +2972,7 @@
     "it", "this", "that", "today", "now", "total", "only", "ku", "kku", "ah", "la", "le", "inniki", "innikku", "ippo", "naa", "nga", "anna", "akka", "sari", "seri",
     "chya", "cha", "chi", "che", "sathi", "zale", "kela", "kele", "karo", "kar", "do", "de", "dena", "bhi", "ye", "yeh", "wo", "vo", "rupay", "ruva", "ruvaa", "ruwa", "rupiya",
     "pls", "aa", "o", "ae", "ennaku", "enakku", "unakku", "please.", "with",
+    "எனக்கு", "எனக்கும்", "நமக்கு", "ஆனது", "ஆச்சு", "ஆச்சி", "ஆகுது", "aanadhu", "aanathu", "aachu", "aagudhu",
     "க்கு", "கு", "இன்னிக்கு", "இன்று", "இப்போ", "இப்ப", "சரி", "அண்ணா", "அண்ணே", "அக்கா", "மொத்தம்", "ஆ", "தான்", "இந்த", "அந்த", "ரூவா", "ரூபாய்", "ரூபா", "ருபாய்", "ஓகே", "சார்",
     "का", "की", "के", "को", "ने", "से", "में", "है", "हैं", "था", "थे", "लिए", "वाला", "वाली", "पैसे", "पैसा", "रुपये", "रुपए", "रुपया", "रूपये", "आज", "कल", "अभी", "भाई", "भैया", "जी",
     "हां", "हा", "यह", "ये", "वो", "कुल", "सिर्फ", "करो", "कर", "दे", "दो", "देना", "भी",
@@ -2880,7 +3062,7 @@
   }
 
   function normalizeCommandText(raw) {
-    let s = normalizeDeva(normalizeDigits(String(raw || "")));
+    let s = groupDigits(normalizeDeva(normalizeDigits(String(raw || ""))));
     s = s.replace(/[।॥]/g, ", ").replace(/[\u200B-\u200D\uFEFF]/g, "");
     s = s.replace(/[“”"]/g, " ").replace(/\s+/g, " ").trim();
     return s;
@@ -3399,6 +3581,9 @@
       if (leftover) note = leftover;
     } else if (leftover) {
       item = leftover;
+    } else if (type === "income" && /profit|லாபம்/i.test(String(dirWord || ctx.dirWord || "") + " " + raw)) {
+      item = "லாபம்";
+      itemEn = "Profit";
     } else {
       item = type === "income" ? "வரவு" : "செலவு";
       itemEn = type === "income" ? "Income" : "Expense";
@@ -3445,6 +3630,46 @@
     });
   }
 
+  let VERB_CACHE = null;
+  function verbWords() { return VERB_CACHE || (VERB_CACHE = GIVE_OUT_WORDS.concat(GIVE_IN_WORDS, CMD_INCOME_WORDS, CMD_EXPENSE_WORDS)); }
+  /**
+   * v16: cut a spoken sentence after each verb when more amounts follow; return the pieces only when EVERY
+   * piece that has an amount also has its own verb (otherwise the older single-verb logic keeps the sentence).
+   */
+  function splitByVerbs(segs, menu) {
+    const pieces = [];
+    let cut = false;
+    for (const seg of segs) {
+      const words = cmdWords(seg);
+      const nums = extractNumbersInOrder(seg);
+      if (nums.length < 2) { pieces.push(seg); continue; }
+      const pair = parsePairDeal(seg.replace(/§V\d+§/g, " "), { menu });
+      if (pair && pair.ok) { pieces.push(seg); continue; }
+      if (applySpokenMath(seg).calcs.length) { pieces.push(seg); continue; } // "200 plus 300 podu" is math, not two entries
+      const hits = findPhraseHits(words, verbWords(), "v", true);
+      let from = 0;
+      for (let k = 0; k < hits.length - 1; k++) {
+        const end = hits[k].end;
+        // adjacent verbs ("போட்டு கொடுத்தேன்") belong together
+        if (words.some((w) => w.start >= end && w.end <= hits[k + 1].start) === false) continue;
+        const before = extractNumbersInOrder(seg.slice(from, end));
+        const after = extractNumbersInOrder(seg.slice(end));
+        if (!before.length || !after.length) continue;
+        pieces.push(seg.slice(from, end).trim());
+        from = end;
+        cut = true;
+      }
+      pieces.push(seg.slice(from).trim());
+    }
+    const all = pieces.filter(Boolean);
+    if (all.length < 2) return null;
+    const withNum = all.filter((p) => extractNumbersInOrder(p.replace(/§V\d+§/g, " ")).length > 0);
+    if (withNum.length < 2) return null;
+    const ok = withNum.every((p) => findPhraseHits(cmdWords(p), verbWords(), "v", true).length > 0);
+    if (!ok) return null;
+    return withNum;
+  }
+
   /** Parse one clause: name / verb / payment found once, then split per item. */
   function parseCommandClause(text, ctx, menu, options) {
     const out = [];
@@ -3479,7 +3704,9 @@
     const menu = (options && options.menu) || defaultMenu();
     let norm = normalizeCommandText(raw);
     // v8: speech often splits the Tanglish dative: "murugan ukku" → "muruganukku"
-    norm = norm.replace(/([A-Za-z]{2,})\s+(ukku|kku)(?=\s|$)/gi, "$1$2");
+    norm = norm.replace(/([A-Za-z]{2,})\s+(ukku|kku|uku|ku)(?=\s|$)/gi, "$1$2");
+    // v16: "அதுக்கு அப்புறம்" / "அதுக்கப்புறம்" / "அதுக்கு பிறகு" = "then"
+    norm = norm.replace(/(?:அதுக்கு|அதற்கு)\s*(?:அப்புறம்|அப்பறம்|அப்றம்|பிறகு|அப்புறமா)|அதுக்கப்புறம்|அதுக்கப்றம்|அதுக்குப்\s*பிறகு/g, " அப்புறம் ");
     // v8: misheard item words → nearest menu / purchase word
     let fixes = [];
     if (!options || options.fuzzy !== false) {
@@ -3500,6 +3727,24 @@
       if (n.length === 1 && !findAllItemHits(sg, menu).length && findUnitRate(sg, n) && unitAtStart(segs[i - 1].slice((extractNumbersInOrder(segs[i - 1]).pop() || { end: 0 }).end))) {
         segs[i - 1] = segs[i - 1] + " " + sg;
         segs.splice(i, 1);
+      }
+    }
+    // v16: several amounts, each with its own verb ("5000 கொடுத்தேன், 2000 கொடுத்தேன், 100 profit") → one entry each
+    if (!(options && options._noMulti)) {
+      const multi = splitByVerbs(segs, menu);
+      if (multi) {
+        const entries = [];
+        const failed = [];
+        let okAll = true;
+        for (const sg of multi) {
+          const one = parseCommand(sg.replace(/§V(\d+)§/g, (m0, i) => prot.vehicles[Number(i)] || ""), Object.assign({}, options, { fuzzy: false, _noMulti: true }));
+          (one.entries || []).forEach((e) => entries.push(e));
+          (one.failed || []).forEach((e) => failed.push(e));
+          if (!one.ok) okAll = false;
+        }
+        if (entries.length >= 2) {
+          return { fixes, ok: true, raw, entries, failed, paired: false, margin: null, needsSheet: false, needsCheck: entries.some((e) => e.needsCheck), voiceSplit: true, partsOk: okAll, first: entries[0] };
+        }
       }
     }
     // v8: spoken arithmetic inside each piece — but a spend/earn pair ("30 kazhi 50 varudhu") is never math
@@ -3889,6 +4134,8 @@
     if (m && m[1].length >= 3) return m[1];
     return "";
   }
+  // v16: "இவனுக்கு கொடுத்தேன்" — a pronoun, not a name: save the money, leave the name empty and ask
+  const UNCLEAR_PERSON = new Set(["இவன்", "அவன்", "இவர்", "அவர்", "இவள்", "அவள்", "இவங்க", "அவங்க", "இவரு", "அவரு", "ivan", "avan", "ivar", "avar", "ival", "aval", "ivanga", "avanga", "ivaru", "avaru"]);
   const GENERIC_PERSON = new Set(["ஒருத்தன்", "ஒருத்தர்", "ஒருத்தி", "ஒருவர்", "ஒருவன்", "ஆள்", "oruthan", "oruthar", "oruthi", "koi", "कोई", "ekala", "एकाला"]);
   function isPersonWord(w, menu) {
     if (!w) return false;
@@ -4054,6 +4301,7 @@
       const calc = calcs.find((c) => !c.used && Math.abs(c.result - amount) < 1e-9);
       if (calc) calc.used = true;
       const item = wage ? (advance ? "முன்பணம்" : "கூலி") : isOut ? "கொடுத்தது" : "பெற்றது";
+      const unclear = UNCLEAR_PERSON.has(gr.p.name) || UNCLEAR_PERSON.has(String(gr.p.name).toLowerCase());
       entries.push({
         ok: true,
         raw: segText.trim(),
@@ -4067,18 +4315,19 @@
         vehicleNo: "",
         note: "",
         payMode: payUpi ? "upi" : "cash",
-        customerName: gr.p.name,
+        customerName: unclear ? "" : gr.p.name,
         negative: false,
         direction: isOut ? "expense" : "income",
         category: wage ? "wage" : isOut ? "paid-to" : "received-from",
         wageKind: wage ? (advance ? "advance" : "daily") : "",
         staffHint: wage || isWorker,
         calc: calc ? calc.text : "",
-        confidence: "high",
-        uncertain: {},
-        uncertaintyReasons: [],
-        needsCheck: false
+        confidence: unclear ? "medium" : "high",
+        uncertain: unclear ? { customer: true } : {},
+        uncertaintyReasons: unclear ? ["person-unclear"] : [],
+        needsCheck: !!unclear
       });
+      if (unclear) entries[entries.length - 1].note = (String(s).slice(gr.p.start, gr.p.end).trim() || gr.p.name);
     }
     return entries.length ? entries : null;
   }
@@ -4186,6 +4435,8 @@
       let score = 0;
       if (r.ok) score += 10 + r.entries.length * 2 - r.entries.filter((e) => e.needsCheck).length * 2;
       if (r.mathOnly) score += 8;
+      // v16: a huge single amount is far more likely a mis-heard number than a real one
+      if (r.ok) score -= r.entries.filter((e) => Math.abs(Number(e.amount) || 0) > VOICE_CONFIRM_ABOVE).length * 4;
       score -= (r.failed || []).length * 3;
       if (r.failed && r.failed.some((f) => f.qty != null)) score += 3;
       const conf = a && a.confidence != null ? Number(a.confidence) : 0;
@@ -5509,6 +5760,7 @@
     supplierTotalDue, supplierPaymentExpense, setMinAlert, isLowStock, estimateUnitCost, wasteStock, wasteMoves, removeWasteMove,
     COMBO_MAX, normalizeCombos, comboTotal, migrateV11,
     parseTamilNumber,
+    VOICE_CONFIRM_ABOVE,
     parseUtterance,
     parseUtterances,
     parsePairDeal,
