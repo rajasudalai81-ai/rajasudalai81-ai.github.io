@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Nov 29, 2026) — v15 (one person in many spellings + hand merge; unknown items ask Varavu / Selavu; builds on v14 themes and v13 manual)
+# Kadai Tracker – Project Handoff (Nov 30, 2026) — v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -11,14 +11,14 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - `build.js` — inlines `i18n.js`, `logic.js` and `app.js` into `index.src.html` and writes `index.html`; **v10:** also writes `sw.js` (from `sw.src.js`) and `manifest.webmanifest` (from `manifest.src.json`), stamps one 8-hex build id into all of them and inlines the icons as `data:` URIs. Uses string slice (not `String.replace`) so `$&` inside `logic.js` is not corrupted.
 - `index.html` — the full app in ONE file. Open it in Chrome; nothing else needed. Do not edit the inlined scripts by hand.
 - `tests/` — unit tests (`node tests/run.js`) and a headless Chrome UI smoke test (`node tests/ui-smoke.js`, which also runs `tests/ui-v10.js` and `tests/ui-v11.js`; `node tests/ui-smoke.js --only-v11` runs just the v11 checks).
-- `tests/run.js` (unit), `tests/ui-smoke.js` + `ui-v10.js`, `ui-v11.js`, `ui-v12.js`, `ui-v13.js`, `ui-v14.js`, `ui-v15.js` + `contrast-fn.js` (browser; need `puppeteer-core` and Chrome). `node tests/ui-smoke.js --only-v13` runs just the manual checks (`--only-v14`, `--only-v15` likewise).
+- `tests/run.js` (unit), `tests/ui-smoke.js` + `ui-v10.js`, `ui-v11.js`, `ui-v12.js`, `ui-v13.js`, `ui-v14.js`, `ui-v15.js`, `ui-v16.js` + `contrast-fn.js` (browser; need `puppeteer-core` and Chrome). `node tests/ui-smoke.js --only-v13` runs just the manual checks (`--only-v14`, `--only-v15`, `--only-v16` likewise).
 - **v13 manual:** `help-core.js` (all manual text in ta/en/hi/mr, the Read renderer, the Watch player, the practice-shop seed data — one source for read view, captions, narration and screenshot numbering), `help.html` (stand-alone printable/shareable manual), `help-img-ta.js / -en.js / -hi.js / -mr.js` (generated: one annotated WebP screenshot per section as a base64 text file, lazy-loaded), `tools/make-help-shots.js` (regenerates those bundles from the practice shop with headless Chrome; run `node build.js` after).
 - `sw.src.js`, `manifest.src.json`, `icons/*.png`, `tools/make-icons.py` — v10 PWA sources (`python3 tools/make-icons.py` regenerates the PNG icons; needs Pillow).
 - `kadai-tracker-full.zip` — project zip (Python `zipfile`; the `zip` CLI is not available). Does not include `DEPLOY.json` (claim tokens) or `shot-*.png` (sample-data screenshots only, not shipped).
 - Data stays compatible with localStorage key `kadai-tracker-v3` (settings: `kadai-tracker-settings-v3`). Older entries without `payMode` still load as cash. Shop data (stock, staff, wages, stock moves, menu `costPrice`) is stored inside settings. If this phone already ran Raja’s Phase 2 HTML, stock/staff are migrated from `kadai-tracker-stock-v2` / `kadai-tracker-staff-v2`.
 
-## Live link (permanent, v15)
-**https://rajasudalai81-ai.github.io/** — GitHub Pages, repo `rajasudalai81-ai/rajasudalai81-ai.github.io`, branch `main`, root files `index.html`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, `README.md` + `source/`. **v15 (people matching + unknown-item prompt) pushed 29 Nov 2026 (IST)**, v14 (themes + food pictures) the same day, v13 (user manual) the same day, v12 the same day, v11 (28 Nov) and v10 before it — live files byte-identical to the local build (`cmp`), smoke test passed against the live URL (see the GitHub commit list for SHAs). To update: `node build.js`, then push `index.html`, `sw.js`, `manifest.webmanifest` (and `source/` copies) with the GitHub connector `push_files`; the build id changes automatically so phones get the update banner. **v9 (voice fix) pushed 23 Nov 2026, 9:48 AM IST (commit `4ccdc99`)**; live file byte-identical to the local build (`cmp`), UI smoke test passed against the live URL. v8 pushed 19 Nov 2026 (commit `4bbe488`)**; the live file was byte-identical to the local build (`cmp`) and the UI smoke test passed against the live URL. v7 was pushed 18 Nov 2026 (commit `e94768e`); the live file was byte-identical to the local build (`cmp`) and the UI smoke test passed against the live URL. To update: `node build.js`, then push `index.html` to that repo (GitHub connector `push_files`).
+## Live link (permanent, v16)
+**https://rajasudalai81-ai.github.io/** — GitHub Pages, repo `rajasudalai81-ai/rajasudalai81-ai.github.io`, branch `main`, root files `index.html`, `sw.js`, `manifest.webmanifest`, `.nojekyll`, `README.md` + `source/`. **v16 (voice amounts + review screen) pushed 30 Nov 2026 (IST)**, v15 (people matching + unknown-item prompt) 29 Nov 2026, v14 (themes + food pictures) the same day, v13 (user manual) the same day, v12 the same day, v11 (28 Nov) and v10 before it — live files byte-identical to the local build (`cmp`), smoke test passed against the live URL (see the GitHub commit list for SHAs). To update: `node build.js`, then push `index.html`, `sw.js`, `manifest.webmanifest` (and `source/` copies) with the GitHub connector `push_files`; the build id changes automatically so phones get the update banner. **v9 (voice fix) pushed 23 Nov 2026, 9:48 AM IST (commit `4ccdc99`)**; live file byte-identical to the local build (`cmp`), UI smoke test passed against the live URL. v8 pushed 19 Nov 2026 (commit `4bbe488`)**; the live file was byte-identical to the local build (`cmp`) and the UI smoke test passed against the live URL. v7 was pushed 18 Nov 2026 (commit `e94768e`); the live file was byte-identical to the local build (`cmp`) and the UI smoke test passed against the live URL. To update: `node build.js`, then push `index.html` to that repo (GitHub connector `push_files`).
 
 ## Older live links (ship.page, temporary hosting)
 - v1: https://utopian-house-l98o3.ship.place/ (claimed on Raja's ship.page account, older version). Updating this same slug needs a ship.page API key (`sp_...`); without it, POST `/deploy/utopian-house-l98o3` returns HTTP 401 `auth_required`.
@@ -29,7 +29,8 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - v5 font-fix drop: https://cotton-option-jyemt.ship.place/ — deployed 18 Nov 2026, 12:05 PM IST. Expires 25 Nov 2026, 12:05 PM IST (Asia/Calcutta) unless claimed.
 - **v6 (latest — paired spend/earn phrases, minimized Today UI, inline SVG tiles):** https://lacy-taurus-haq94.ship.place/ — deployed 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Expires **25 Nov 2026, 12:29 PM IST (Asia/Calcutta)** unless claimed. New anonymous drop because no ship.page API key was available (same-slug update of the claimed v1 still returns 401).
 
-Claim URL: (removed from the published copy — kept by Raja only)
+Claim URL (Raja only — anyone with this link can claim the page):
+https://ship.page/claim?slug=lacy-taurus-haq94&token=REDACTED&via=api
 
 ## Screenshots (v6, 390×844, sample data only — not in the zip)
 Taken 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Sample entries and stock quantities were seeded only in the headless browser; they are not shipped in `index.html`. Tamil is clean and readable (weights ≤ 700, no Oi blobs). Menu and tab icons are inline SVGs, not emoji.
@@ -37,6 +38,39 @@ Taken 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Sample entries and stock quanti
 - Voice confirmation for a paired deal `30 kazhi 50 varudhu`, showing செலவு ₹30, வரவு ₹50, **லாபம் ₹20**, and the big green ✓ சேமி button: `/workspace/kadai-tracker/shot-voice-confirm.png`
 - Shop tab (Stock / Margins / Staff, stock list with மாவு 12 and பால் 6): `/workspace/kadai-tracker/shot-shop.png`
 
+
+## v16 (Nov 30, 2026) — Tamil voice amounts, several amounts per sentence, review screen, ₹50,000 check
+Bug from Raja (voice, Tamil): "பத்தாயிரம்" came out as 1,00,000; "இரண்டாயிரம்/ரெண்டாயிரம்/ஐயாயிரம்" unreliable; a long sentence with several amounts was not split ("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit" gave 2 wrong entries and lost the 5000).
+
+### Root cause (what the code did, reproduced with tests)
+- The number parser itself already read "பத்தாயிரம்" = 10,000 (and 10,000 / 10000 / 10 ஆயிரம்). **We could not reproduce 1,00,000 from any text the parser is given; the most likely source is the phone's speech engine writing a different number** (e.g. "1,00,000" / "ஒரு லட்சம்" for what was said). Our side now (a) prefers the ₹10,000 reading when the phone's alternatives differ only by size (`pickBestAlternative`: −4 score per entry above ₹50,000) and (b) asks "₹1,00,000 சரியா?" before saving any single voice amount above ₹50,000.
+- Real parser bugs found and fixed: "10 000" (space as separator) read as 0; "10000 ஆயிரம்" ×1000; Tanglish "paththaayiram" = 1000, "randaayiram" = 1000, "onbathu aayiram" = 1000; "naarpathu" = 10 (not 40), "pathinaindhu" = 5 (not 15), "aranooru" = 100; Tamil tens+ones ("இருபத்திரண்டு" = 20, "எண்பத்தொன்பது" = 19); "இருதாயிரம்", "அஞ்சாயிரம்", "ஒராயிரம்", "மூணாயிரம்" gave nothing; "இருபத்து ஐந்தாயிரம்" = 5020; a name before a Tamil amount ("கர்ணன் பத்தாயிரம் கடன்") was swallowed by the number.
+- Sentence bugs: several persons with the amount in different positions ("X-க்கு 5000 கொடுத்தேன், 2000 Y-க்கு கொடுத்தேன்") dropped / merged entries (one even summed 5000+2000+100=7100); "profit" was not an income word; "Karnan ku 5000" (separate "ku") lost the person.
+
+### What changed (`logic.js`)
+- `groupDigits`, `expandThousandForms`, `expandTamilCompounds`, `laNumCanon` (all inside `stripNoise` / `tokenize`): Tamil "N + ாயிரம்" sandhi stems (ஒரா, இரண்டா, ரெண்டா, மூவா, மூணா, நாலா, நான்கா, ஐயா, அஞ்சா, ஆறா, ஏழா, எட்டா, ஒன்பதா, பத்தா, பதினைந்தா, இருபதா … எண்பதா, இருபத்தைந்தா …) → digits + ஆயிரம்; Tamil tens+ones compounds (21–99); Tanglish number words matched by sound ("pathinaindhu" = "pathinainthu"); "10 000" / "1 00 000"; a digit amount already ≥ the scale is not multiplied again (10000 ஆயிரம் = 10000; 1,00,000 லட்சம் = 1,00,000); "இருபத்து ஐந்தாயிரம்" = 25,000. லட்சம்/கோடி only count when said.
+- `extractNumbersInOrder`: a non-number word never starts a number phrase.
+- `splitByVerbs` (called from `parseCommand`): sentences are cut at commas, அப்புறம் / அதுக்கு அப்புறம் / மற்றும் / பிறகு / and … and after each verb (கொடுத்தேன், கொடுத்தான், வாங்கினேன், வந்தது, போடு, கழி, profit …) when more amounts follow. **Only when every piece that has an amount also has its own verb** are the pieces parsed one by one (result has `voiceSplit: true`); otherwise the older single-verb logic runs unchanged (so "ரவிக்கு 2000, முருகனுக்கு 350 கொடுத்தேன்", spoken math "200 plus 300 podu" and spend/earn pairs "30 கழி 50 வருது" behave as before).
+- "profit" / "லாபம்" = income word (item லாபம்); "எனக்கு", "ஆனது/ஆச்சு" are filler. "இவனுக்கு / அவனுக்கு / இவர் …" (`UNCLEAR_PERSON`) = no name: the amount is saved, `customerName` empty, `note` = the word, flagged `person-unclear` (the review line asks "Who?"). "Karnan ku" (separate "ku") joins like "Karnanukku".
+- `VOICE_CONFIRM_ABOVE = 50000`.
+
+### What changed (app)
+- `runCommand`: for **voice** input, if the sentence has ≥ 2 ready entries or any amount > ₹50,000 it does NOT save; `openVoiceReview` shows the **கேட்டதைச் சரிபாருங்கள் / Check what was heard** card: the heard text on top, one line per entry (big Income/Expense toggle, amount box, name/item box, ✕), one **அனைத்தையும் சேமி / Save all (n)** button, **Cancel**. Lines above ₹50,000 show "⚠ ₹1,00,000 சரியா? [ஆம், சரி]" and Save all stays disabled until confirmed or edited. Unknown items still go to the v15 Varavu/Selavu prompt and do not block the review. Saving goes through `commitParsed` (same code as before: Undo toast, staff wages, name matching). Typed lines are unchanged (saved at once).
+- `bindV16`, `renderVoiceReview`, `saveVoiceReview`; 8 new hi/mr strings; Help: voice tip + a new FAQ entry (ta/en/hi/mr).
+
+### Tests (v16)
+- `tests/run.js` v16 block (~230 asserts): ~130 number forms (Tamil, Tanglish, Hindi, Marathi, digits, grouping, Tamil digits), command-level amounts, Raja's sentence in 4 phrasings, splitting cases, older behaviour kept, alternatives, wiring, i18n, FAQ in 4 languages.
+- `tests/ui-v16.js` (also run by `ui-smoke.js`; `--only-v16`): the long sentence → review with heard text, 3 lines, nothing saved yet, edit/remove/flip/cancel, Save all; ₹1,00,000 guard (disabled → edit → confirm); normal Tamil amounts saved straight away; typed multi-entry unchanged; Tanglish two-person sentence; contrast scans (dark ×4 colours, light) in ta/en/hi/mr.
+- NOTE: until v16 the full `ui-smoke.js` did not call `ui-v15.js` (the call had landed inside the `--only-v14` block). Fixed: the full smoke now runs v10 … v16.
+
+### Screenshots (v16, 390×844)
+`shot-v16-voice-review.png`, `shot-v16-voice-review-dark.png`.
+
+### v16 limits (honest)
+- What Chrome's speech engine writes (digits vs words, "1,00,000" for "பத்தாயிரம்") is outside our control; the ₹50,000 check and the editable review are the safety net. Unusual spellings the table does not know (e.g. a very rare sandhi) fall back to the old reading — type or edit the amount.
+- Sentences where a verb is shared ("ரவிக்கு 2000, முருகனுக்கு 350 கொடுத்தேன்") use the older logic; a verb-less piece in a multi-verb sentence also falls back to it.
+- "இவன்" style pronouns are saved with no name (the person must be typed in the review or the entry edited later).
+- Review is for voice only; typed text never shows it.
 
 ## v15 (Nov 29, 2026) — one person in many spellings, hand merge, unknown items ask Varavu / Selavu
 Asked by Raja ("do all of it"). Existing data is **never rewritten**: every match is computed when reading.

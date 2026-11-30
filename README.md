@@ -105,6 +105,12 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
 
+## Voice amounts and the review screen (v16)
+- **Tamil amounts** — பத்தாயிரம், ரெண்டாயிரம், ஐயாயிரம், அஞ்சாயிரம், இருபத்தைந்தாயிரம், நூறு/இருநூறு/ஐநூறு …, Tanglish ("pathu aayiram"), Hindi/Marathi, digits ("10,000", "10 000", "1,00,000") all read correctly; லட்சம் only when you say it.
+- **Several amounts in one sentence** ("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit") become one entry each.
+- **Voice review:** several spoken entries (or one amount above ₹50,000) are not saved at once; a **Check what was heard** screen shows the heard text and one editable line per entry with **Save all**. Above ₹50,000 it asks "₹1,00,000 சரியா?". Typed lines save immediately as before.
+- Tests: `node tests/ui-smoke.js --only-v16`.
+
 ## People and unknown items (v15)
 - **One person, many spellings:** Ravi / ரவி / रवि / Ravii count as one person in the credit book, payments, by-person lists, staff wages and summaries (first-used name is shown). Nothing stored is rewritten. If two names did not join, ⚙ Settings → **👥 People** → pick the two → **Merge** (PIN when set); **Unmerge** undoes it.
 - **Unknown items:** typing or saying an item that is not on the menu / known expense words and has no *podu* / *kazhi* (e.g. "banana 50") asks **Varavu / Selavu** instead of guessing income, and remembers the answer (⚙ Settings → 🧠 Remembered items → Forget). In a multi-item line the known items are saved at once.
