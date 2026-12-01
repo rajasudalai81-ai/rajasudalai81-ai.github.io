@@ -337,7 +337,7 @@
 
     .quick { display: flex; gap: 8px; margin: 0 0 12px; }
     .quick input {
-      flex: 1; border: 1.5px solid var(--line); border-radius: 16px;
+      flex: 1; min-width: 0; border: 1.5px solid var(--line); border-radius: 16px;
       padding: 12px 14px; min-height: 56px; background: var(--paper);
     }
     .quick button, .save, .go, .ghost, .danger, .ok {
@@ -604,6 +604,28 @@
     }
     .stock-alert .ta, .stock-alert .en {
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    /* v16.1: narrow phones (360px) — buttons a little tighter, the shop name may take two lines instead of "இட்லி தோ…" */
+    @media (max-width: 420px) {
+      header.top { padding: 8px 8px 8px 12px; }
+      .head-btns { gap: 4px; }
+      .head-btns .icon-btn { width: 42px; height: 44px; font-size: 24px; border-radius: 14px; }
+      .head-btns #btnTheme { font-size: 20px; }
+      .head-row { gap: 6px; align-items: center; }
+      header.top h1 { font-size: 17px; line-height: 1.25; white-space: normal; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+    }
+    @media (max-width: 380px) {
+      header.top { padding: 8px 6px 8px 10px; }
+      .head-row { gap: 4px; }
+      .head-btns { gap: 3px; }
+      .head-btns .icon-btn { width: 38px; }
+      header.top h1 { font-size: 16px; }
+    }
+    @media (max-width: 340px) {
+      .head-btns { gap: 2px; }
+      .head-btns .icon-btn { width: 34px; font-size: 22px; }
+      header.top { padding: 8px 4px 8px 8px; }
+      header.top h1 { font-size: 15px; }
     }
     @media (max-width: 420px) {
       header.top .kicker, header.top .sub { display: none; }

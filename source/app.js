@@ -452,6 +452,7 @@
     L.setPersonMerges(state.settings.peopleMerges);
     applyStaticLang();
     document.getElementById("shopName").textContent = shopTitle();
+    document.getElementById("shopName").title = shopTitle();
     document.getElementById("dateLabel").textContent = formatDateTa(state.date);
     document.getElementById("dateInput").value = state.date;
     document.getElementById("todayBtn").hidden = isToday(state.date);
