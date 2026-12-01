@@ -105,6 +105,9 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
 
+## Header on narrow phones (v16.1)
+- On 360px-wide phones the shop name now has room next to the ? / theme / 🔒 / ⚙ buttons (two lines if needed; full name on long-press), and the page no longer scrolls sideways. Test: `node tests/ui-smoke.js --only-v16`.
+
 ## Voice amounts and the review screen (v16)
 - **Tamil amounts** — பத்தாயிரம், ரெண்டாயிரம், ஐயாயிரம், அஞ்சாயிரம், இருபத்தைந்தாயிரம், நூறு/இருநூறு/ஐநூறு …, Tanglish ("pathu aayiram"), Hindi/Marathi, digits ("10,000", "10 000", "1,00,000") all read correctly; லட்சம் only when you say it.
 - **Several amounts in one sentence** ("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit") become one entry each.

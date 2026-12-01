@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Nov 30, 2026) — v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
+# Kadai Tracker – Project Handoff (Dec 1, 2026) — v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -38,6 +38,12 @@ Taken 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Sample entries and stock quanti
 - Voice confirmation for a paired deal `30 kazhi 50 varudhu`, showing செலவு ₹30, வரவு ₹50, **லாபம் ₹20**, and the big green ✓ சேமி button: `/workspace/kadai-tracker/shot-voice-confirm.png`
 - Shop tab (Stock / Margins / Staff, stock list with மாவு 12 and பால் 6): `/workspace/kadai-tracker/shot-shop.png`
 
+
+## v16.1 (Dec 1, 2026) — header fits on 360px phones with the 🔒 button
+Known issue: with the PIN 🔒 button visible the shop name was cut ("இட்லி தோ…") on narrow phones, and the page was ~29px wider than a 360px screen (the quick-entry box had no `min-width: 0`, so the Save button and the bottom tabs were pushed off).
+- `index.src.html` only (CSS) + `shopName.title` in `app.js`: `.quick input { min-width: 0 }` (no sideways scroll); at ≤420px the header is tighter (padding, button gap), the shop name may use **two lines** (clamped at 2, full name in the tooltip/`title`), at ≤380px buttons are 38px wide (44px tall) and the name 16px, at ≤340px 34px wide and 15px. Wider screens are unchanged except the small ≤420px tweaks. Header stays ≈60px tall (light and dark).
+- Test: `tests/ui-v16.js` section 5 — at 360px (ta/en/hi/mr, light + dark, with and without 🔒), 320px and 390px: the shop name is not clipped (`scrollWidth ≤ clientWidth`, `scrollHeight ≤ clientHeight`), header buttons stay inside, page not wider than the screen, header ≤72px, buttons ≥44px tall. Screenshots: `shot-header-fix.png`, `shot-header-fix-dark.png` (360px, 🔒 shown).
+- Limit: a very long shop name (about 30+ characters) still ends with "…" after two lines; the tooltip has the full name. Buttons are 38px wide on ≤380px screens (still 44px tall).
 
 ## v16 (Nov 30, 2026) — Tamil voice amounts, several amounts per sentence, review screen, ₹50,000 check
 Bug from Raja (voice, Tamil): "பத்தாயிரம்" came out as 1,00,000; "இரண்டாயிரம்/ரெண்டாயிரம்/ஐயாயிரம்" unreliable; a long sentence with several amounts was not split ("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit" gave 2 wrong entries and lost the 5000).
