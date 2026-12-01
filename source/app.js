@@ -45,6 +45,13 @@
     if (curLang() === "en" || p === en) return '<span class="tl"><span class="ta">' + p + "</span></span>";
     return '<span class="tl"><span class="ta">' + p + '</span><span class="en">' + en + "</span></span>";
   }
+  /** H() with a suffix inside both lines (keeps "(3)" next to the title instead of wrapping alone). */
+  function HS(ta, en, suf, pre) {
+    const p = P(ta, en);
+    pre = pre || "";
+    if (curLang() === "en" || p === en) return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + "</span></span>";
+    return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + '</span><span class="en">' + en + suf + "</span></span>";
+  }
   function S(ta, en) {
     const p = P(ta, en);
     if (curLang() === "en" || p === en) return en;
@@ -213,14 +220,17 @@
       lastArchive: parsed && parsed.lastArchive,
       peopleMerges: parsed && parsed.peopleMerges,
       peopleNotSame: parsed && parsed.peopleNotSame,
-      itemKinds: parsed && parsed.itemKinds
+      itemKinds: parsed && parsed.itemKinds,
+      owes: parsed && parsed.owes,
+      reminders: parsed && parsed.reminders,
+      peoplePhones: parsed && parsed.peoplePhones
     };
     if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
     if (!parsed || !parsed.galla || !parsed.suppliers) state.settingsMigrated = true;
     if (parsed && !parsed.voiceFixV9) state.settingsMigrated = true;
     // v10: fill in recipes / auto-stock start day / backup fields / PIN (never touches entries)
     if (!parsed || !parsed.autoStockSince || !parsed.recipes) state.settingsMigrated = true;
-    state.settings = L.migrateV15(L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries));
+    state.settings = L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries)));
     L.setPersonMerges(state.settings.peopleMerges);
     L.setDayCutoff(state.settings.dayCutoffHour);
   }
@@ -376,6 +386,14 @@
       if (action.wageIds && action.wageIds.length) {
         state.settings.wages = (state.settings.wages || []).filter((w) => action.wageIds.indexOf(w.id) === -1);
       }
+      if (action.before) { state.settings.owes = action.before.owes; state.settings.reminders = action.before.reminders; if (!result) result = { ok: true, entries: state.entries }; }
+      if (action.payIds && action.payIds.length) {
+        state.settings.kadanPay = L.normalizeKadanPay(state.settings.kadanPay).filter((p) => action.payIds.indexOf(p.id) === -1);
+        if (!result) result = { ok: true, entries: state.entries };
+      }
+    } else if (action.kind === "settings") {
+      Object.keys(action.prev || {}).forEach((k) => { state.settings[k] = action.prev[k]; });
+      result = { ok: true, entries: state.entries };
     } else if (action.kind === "multi") {
       const led = ledger();
       result = { ok: true };
@@ -505,6 +523,8 @@
     renderMenu();
     renderList();
     renderKadan();
+    renderDueStrip();
+    renderPledger();
     renderSummary();
     renderBanners();
     renderBackupSettings();
@@ -1125,10 +1145,10 @@
   function entryLine(e) {
     const sign = e.type === "income" ? "+" : "−";
     const amt = formatMoney(Math.abs(Number(e.amount)));
-    let label = itemName(e.item) || "";
+    let label = L.clipText(itemName(e.item) || "", 28); // v17: a long item / sentence never fills the toast
     if (e.qty != null && e.unit && e.unit !== "எண்ணிக்கை" && e.unit !== "கிளாஸ்" && e.item) label = label + " " + L.qtyUnitLabel(e, curLang());
     else if (e.qty != null && e.unitPrice != null && e.item) label = label + " ×" + e.qty;
-    const who = e.customerName ? " · 👤 " + e.customerName : "";
+    const who = e.customerName ? " · 👤 " + L.clipText(e.customerName, 18) : "";
     const pm = L.payModeOf(e);
     const pay = pm !== "cash" ? " · " + payLabel(pm) : "";
     return sign + amt + " " + label + who + pay;
@@ -1144,6 +1164,7 @@
     (state.settings.staff || []).forEach((m) => { if (m && m.name) put(m.name); });
     (state.entries || []).slice().sort((a, b) => String(a.date || "").localeCompare(String(b.date || "")) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""))).forEach((e) => put(String(e.customerName || "").trim()));
     L.normalizeKadanPay(state.settings.kadanPay).forEach((p) => put(p.name));
+    L.normalizeOwes(state.settings.owes).forEach((o) => put(o.name));
     return Array.from(set.values());
   }
   /** Same person already in use (any script / spelling) → that name; else what was typed. */
@@ -1216,10 +1237,28 @@
     const known = knownNames();
     const split = { ready, pending: pending || [] };
     let last = null;
+    // v17: "I have to give" (payables) and due-date words are not ledger entries: they go to settings.owes / settings.reminders
+    const before = { owes: state.settings.owes, reminders: state.settings.reminders };
+    const oweLines = [];
+    const remLines = [];
+    let oweCount = 0;
     for (const parsed of split.ready) {
       if (parsed.customerName) {
         const canon = L.matchKnownName(parsed.customerName, known);
         if (canon) parsed.customerName = canon;
+      }
+      if (parsed.ledgerKind === "owe") {
+        const ro = L.addOwe(state.settings.owes, { name: parsed.customerName, amount: parsed.amount, date: state.date, note: parsed.note || "" });
+        if (ro.ok) {
+          state.settings.owes = ro.owes;
+          oweCount += 1;
+          oweLines.push("📝 " + L.clipText(ro.rec.name, 18) + " — " + S("நான் கொடுக்கணும்", "I owe") + " " + formatMoney(ro.rec.amount));
+          if (parsed.dueHint) {
+            const rr = L.addReminder(state.settings.reminders, { name: ro.rec.name, due: parsed.dueHint, today: L.todayISO() });
+            if (rr.ok) { state.settings.reminders = rr.reminders; remLines.push("⏰ " + L.clipText(rr.rec.name, 18) + " — " + fmtDMY(rr.rec.due)); }
+          }
+        } else skipped.push(parsed.raw || parsed.item || "");
+        continue;
       }
       let data = L.parsedToEntry(parsed, state.date);
       const member = staffFor(parsed);
@@ -1244,41 +1283,51 @@
         ids.push(res.entry.id);
         saved.push(res.entry);
         last = res;
+        if (parsed.dueHint && res.entry.customerName) {
+          const rr = L.addReminder(state.settings.reminders, { name: res.entry.customerName, due: parsed.dueHint, today: L.todayISO() });
+          if (rr.ok) { state.settings.reminders = rr.reminders; remLines.push("⏰ " + L.clipText(rr.rec.name, 18) + " — " + fmtDMY(rr.rec.due)); }
+        }
       } else {
         skipped.push(parsed.raw || parsed.item || "");
       }
     }
-    if (!ids.length && split.pending.length) {
+    if (!ids.length && !oweCount && split.pending.length) {
       queueKinds(split.pending, state.date, raw);
       if (q && opts.source !== "voice") q.value = "";
       hideCalc();
       return true;
     }
-    if (!ids.length) {
+    if (!ids.length && !oweCount) {
       openConfirmation(raw);
       return false;
     }
     state.undoEntry = null;
-    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds };
+    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds, before: (oweCount || remLines.length) ? before : null };
     state.lastSavedIds = ids.slice();
-    state.entries = last.entries;
+    if (last) state.entries = last.entries;
     saveStore();
     render();
     if (q && opts.source !== "voice") q.value = "";
     hideCalc();
-    const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
+    const nSaved = saved.length + oweCount;
+    const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
-    html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(e.calc) + "</span>" : "")).join("");
-    staffLines.forEach((l) => { html += '<span class="t-line">' + escapeHtml(l) + "</span>"; });
+    // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
+    const lines = saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(L.clipText(e.calc, 40)) + "</span>" : ""));
+    oweLines.forEach((l) => lines.push('<span class="t-line">' + escapeHtml(l) + "</span>"));
+    remLines.forEach((l) => lines.push('<span class="t-line">' + escapeHtml(l) + "</span>"));
+    html += lines.slice(0, 3).join("");
+    if (lines.length > 3) html += '<span class="t-line">' + escapeHtml("+" + (lines.length - 3) + " " + S("மேலும்", "more")) + "</span>";
+    staffLines.forEach((l) => { html += '<span class="t-line">' + escapeHtml(L.clipText(l, 50)) + "</span>"; });
     if (split.pending.length) {
       queueKinds(split.pending, state.date, raw);
-      html += '<span class="t-warn">' + escapeHtml("❓ " + split.pending.map((p) => itemName(p.item) + " " + formatMoney(p.amount)).join(" · ") + " — " + S("வரவா, செலவா? கீழே தேர்வு செய்யவும்", "income or expense? choose below")) + "</span>";
+      html += '<span class="t-warn">' + escapeHtml("❓ " + split.pending.map((p) => L.clipText(itemName(p.item), 18) + " " + formatMoney(p.amount)).join(" · ") + " — " + S("வரவா, செலவா? கீழே தேர்வு செய்யவும்", "income or expense? choose below")) + "</span>";
     }
     if (result.paired && result.margin != null) {
       html += '<span class="t-line">' + escapeHtml(S(Number(result.margin) < 0 ? "நஷ்டம்" : "லாபம்", Number(result.margin) < 0 ? "Loss" : "Profit")) + " " + formatMoney(result.margin) + "</span>";
     }
     if (skipped.length) {
-      html += '<span class="t-warn">' + escapeHtml(S("புரியவில்லை, சேமிக்கவில்லை", "Not understood, not saved")) + ": " + escapeHtml(skipped.join(" · ")) + "</span>";
+      html += '<span class="t-warn">' + escapeHtml(S("புரியவில்லை, சேமிக்கவில்லை", "Not understood, not saved")) + ": " + escapeHtml(L.clipText(skipped.join(" · "), 50)) + "</span>";
     }
     toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });
     return true;
@@ -3276,6 +3325,7 @@
     if (open("modal")) { closeModal(); resetDeleteButtons(); return true; }
     if (open("sheet")) { closeForm(); return true; }
     if (open("settings")) { closeSettings(); return true; }
+    if (open("pledger")) { closePledger(); return true; }
     if (open("qtyPick")) { hideQtyPick(); return true; }
     if (open("addMenu")) { setAddMenuOpen(false); return true; }
     if (state.listening) { stopListen("back"); return true; }
@@ -3371,6 +3421,7 @@
       <button type="button" class="btn-del" data-paydel="${esc(p.id)}" aria-label="${esc(S("நீக்கு", "Delete"))}">🗑️</button></div>`).join("");
   }
   function renderKadan() {
+    renderTwoWay();
     const book = L.kadanBook(state.entries, state.settings.kadanPay);
     const box = document.getElementById("kadanList");
     let html = "";
@@ -3662,7 +3713,7 @@
         { html: H("இணை (பரிந்துரை)", "Merge (recommended)"), cls: "ok", fn: () => {
           takeSafetyCopy();
           state.entries = mg.entries;
-          state.settings = L.migrateV15(L.migrateV12(L.migrateV11(mg.settings), mg.entries));
+          state.settings = L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(mg.settings), mg.entries)));
           L.setPersonMerges(state.settings.peopleMerges);
           audit("restore-merge", null, null, { count: st.added, note: st.updated + " updated", date: L.todayISO() });
           saveStore();
@@ -3817,8 +3868,9 @@
   function kindRowHtml(r) {
     const p = r.parsed;
     const qty = p.qty != null && p.qty !== "" ? ` <span class="kind-q">× ${escapeHtml(String(p.qty))}${p.unit && p.unit !== "எண்ணிக்கை" ? " " + escapeHtml(unitName(p.unit)) : ""}</span>` : "";
+    const note = p.longItem && p.note ? `<div class="kind-note">${escapeHtml(L.clipText(p.note, 60))}</div>` : "";
     return `<div class="kind-row" data-kid="${escapeHtml(r.id)}">
-      <div class="kind-it"><strong>${escapeHtml(p.item)}</strong>${qty} <span class="kind-amt">${formatMoney(p.amount)}</span></div>
+      <div class="kind-it"><strong>${escapeHtml(L.clipText(p.item, 30))}</strong>${qty} <span class="kind-amt">${formatMoney(p.amount)}</span></div>${note}
       <div class="kind-btns">
         <button type="button" class="ok" data-kind="income" data-kid="${escapeHtml(r.id)}">${H("வரவு", "Income · Varavu")}</button>
         <button type="button" class="danger" data-kind="expense" data-kid="${escapeHtml(r.id)}">${H("செலவு", "Expense · Selavu")}</button>
@@ -3833,12 +3885,19 @@
     card.hidden = !rows.length;
     if (!rows.length) { document.getElementById("kindRows").innerHTML = ""; return; }
     document.getElementById("kindRows").innerHTML = rows.map(kindRowHtml).join("");
+    // v17: "Remember this item" only for short item names — never for a spoken sentence
+    const anyShort = rows.some((r) => !r.parsed.longItem && !L.isSentenceItem(r.parsed.item));
+    const lab = document.getElementById("kindRemLabel");
+    const cb = document.getElementById("kindRemember");
+    if (lab) lab.hidden = !anyShort;
+    if (cb) { if (!anyShort) cb.checked = false; else if (state._kindNoRem) cb.checked = true; }
+    state._kindNoRem = !anyShort;
   }
   function answerKind(id, kind) {
     const idx = state.pendingKinds.findIndex((r) => r.id === id);
     if (idx < 0) return;
     const row = state.pendingKinds[idx];
-    const remember = document.getElementById("kindRemember").checked;
+    const remember = document.getElementById("kindRemember").checked && !row.parsed.longItem && !L.isSentenceItem(row.parsed.item);
     const word = L.itemWordKey(row.parsed.item);
     let batch = [row];
     if (remember) {
@@ -3866,7 +3925,7 @@
     if (!saved.length) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
     let html = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
     html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>").join("");
-    if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + row.parsed.item + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
+    if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + L.clipText(row.parsed.item, 24) + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
     toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });
   }
   function skipKind(id) {
@@ -3910,7 +3969,8 @@
     const amtWarn = r.amount > L.VOICE_CONFIRM_ABOVE;
     const unclear = r.isName && !String(r.text || "").trim();
     return `<div class="vr-row${amtWarn && !r.okBig ? " big" : ""}${unclear ? " unclear" : ""}" data-vid="${escapeHtml(r.id)}">
-      <button type="button" class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
+      ${r.parsed && r.parsed.ledgerKind === "owe" ? `<span class="vr-type exp" style="display:grid;place-items:center">${H("நான் கொடுக்கணும்", "I owe")}</span>` : ""}
+      <button type="button" ${r.parsed && r.parsed.ledgerKind === "owe" ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
       <input class="vr-amt" type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.amount))}" data-vamt="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("தொகை", "Amount"))}">
       <input class="vr-name" type="text" value="${escapeHtml(r.text)}" data-vname="${escapeHtml(r.id)}" placeholder="${escapeHtml(r.isName ? S("யாருக்கு?", "Who?") : S("பொருள்", "Item"))}" aria-label="${escapeHtml(r.isName ? S("பெயர்", "Name") : S("பொருள்", "Item"))}">
       <button type="button" class="vr-del" data-vdel="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("நீக்கு", "Remove"))}">✕</button>
@@ -4153,9 +4213,442 @@
     });
   }
 
+  /* =====================================================================
+   * v17: people ledger (GPay style) · 2-way kadan · reminders on Today
+   * ===================================================================== */
+  const AV_COLORS = ["#5A3822", "#1F4D2E", "#1E3A6B", "#6B1D2A", "#6B4F00", "#4B2C6B", "#0F5A5A", "#8A3A00"];
+  function avColor(key) { let h = 0; for (const c of String(key || "")) h = (h * 31 + c.codePointAt(0)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
+  function avHtml(name, key) { const ch = (Array.from(String(name || "?").trim())[0] || "?").toUpperCase(); return '<span class="av" aria-hidden="true" style="background:' + avColor(key || name) + '">' + escapeHtml(ch) + "</span>"; }
+  function fmtDMY(iso) { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "-" + p[1] + "-" + p[0] : String(iso || ""); }
+  function peopleList() { return L.personBalances(state.entries, state.settings); }
+  function dayHeading(iso) {
+    const today = L.todayISO();
+    if (iso === today) return S("இன்று", "Today");
+    if (iso === L.addDaysISO(today, -1)) return S("நேற்று", "Yesterday");
+    return formatDateTa(iso);
+  }
+  function modeBadge(mode) {
+    const label = mode === "upi" ? "UPI" : mode === "credit" ? P("கடன்", "Credit") : mode === "owe" ? P("கொடுக்கணும்", "To pay") : P("ரொக்கம்", "Cash");
+    return '<span class="mode-badge ' + escapeHtml(mode) + '">' + escapeHtml(label) + "</span>";
+  }
+  function txKindLabel(t) {
+    if (t.kind === "credit") return P("கடன் விற்பனை", "Credit sale");
+    if (t.kind === "paid-to") return P("கொடுத்தது", "Gave");
+    if (t.kind === "received-from") return P("வந்தது", "Got");
+    if (t.kind === "kadan-pay") return P("கடன் வசூல்", "Payment received");
+    return P("நான் கொடுக்கணும்", "I owe");
+  }
+  function txAmountText(t) { return (t.dir === "gave" ? "−" : "+") + formatMoney(t.amount); }
+  function balWord(p) { return p.owedToMe > 0 ? P("தரணும்", "owes me") : p.iOwe > 0 ? P("கொடுக்கணும்", "I owe") : P("தீர்ந்தது", "settled"); }
+
+  function renderTwoWay() {
+    const box = document.getElementById("twoWay");
+    if (!box) return;
+    const people = peopleList();
+    const t = L.twoWayTotals(people);
+    const f = state.kfilter || "all";
+    const v = state.kview || "book";
+    const pill = (id, label, n) => '<button type="button" data-kfilter="' + id + '" class="' + (f === id ? "on" : "") + '" aria-pressed="' + (f === id) + '">' + label + " (" + n + ")</button>";
+    const vbtn = (id, ico, label) => '<button type="button" data-kview="' + id + '" class="' + (v === id ? "on" : "") + '" aria-pressed="' + (v === id) + '"><span aria-hidden="true">' + ico + "</span> " + label + "</button>";
+    box.innerHTML =
+      '<div class="tw-tiles">' +
+      '<button type="button" class="tw-tile rec' + (f === "owe-me" ? " sel" : "") + '" data-kfilter="owe-me" id="twRecTile"><span class="tw-lab">' + H("அவர்கள் தரணும்", "They owe me") + '</span><span class="tw-amt" id="twRec">' + escapeHtml(formatMoney(t.receivable)) + '</span><span class="tw-sub">' + t.receivableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
+      '<button type="button" class="tw-tile pay' + (f === "i-owe" ? " sel" : "") + '" data-kfilter="i-owe" id="twPayTile"><span class="tw-lab">' + H("நான் கொடுக்கணும்", "I owe them") + '</span><span class="tw-amt" id="twPay">' + escapeHtml(formatMoney(t.payable)) + '</span><span class="tw-sub">' + t.payableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
+      "</div>" +
+      '<div class="tw-views" id="twViews">' + vbtn("book", "📒", H("கடன் புத்தகம்", "Credit book")) + vbtn("people", "👥", H("மக்கள்", "People")) + vbtn("timeline", "🕒", H("பரிவர்த்தனை", "Timeline")) + "</div>" +
+      '<div class="tw-pills" id="twPills"' + (v === "book" ? " hidden" : "") + ">" + pill("all", H("எல்லோரும்", "All"), t.all) + pill("owe-me", H("அவர்கள் தரணும்", "They owe me"), t.receivableCount) + pill("i-owe", H("நான் கொடுக்கணும்", "I owe them"), t.payableCount) + "</div>";
+    const setH = (id, h) => { const el = document.getElementById(id); if (el) el.hidden = h; };
+    setH("kadanBookWrap", v !== "book");
+    setH("peopleView", v !== "people");
+    setH("timelineView", v !== "timeline");
+    if (v === "people") renderPeopleView();
+    else if (v === "timeline") renderTimelineView();
+  }
+  function moveButtonsHtml() {
+    return '<div class="tw-add">' +
+      '<button type="button" data-mv="gave">＋ ' + H("கொடுத்தேன்", "Gave") + "</button>" +
+      '<button type="button" data-mv="got">＋ ' + H("வந்தது", "Got") + "</button>" +
+      '<button type="button" data-mv="owe">＋ ' + H("கொடுக்கணும்", "I owe") + "</button></div>";
+  }
+  function renderPeopleView() {
+    const box = document.getElementById("peopleView");
+    if (!box) return;
+    const list = L.filterPeople(peopleList(), state.kfilter || "all");
+    const rem = (key) => { const p = list.find((x) => x.key === key); return p ? L.openReminderFor(state.settings.reminders, p.name) : null; };
+    let html = moveButtonsHtml();
+    if (!list.length) html += '<div class="empty">' + H("இன்னும் யாரும் இல்லை.", "No one here yet.") + "</div>";
+    else {
+      html += '<div class="pp-list">' + list.map((p) => {
+        const r = rem(p.key);
+        const cls = p.owedToMe > 0 ? "rec" : p.iOwe > 0 ? "pay" : "ok";
+        const last = p.txs[0];
+        return '<button type="button" class="pp-row" data-person="' + escapeHtml(p.name) + '">' + avHtml(p.name, p.key) +
+          '<span class="pp-main"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(last ? fmtDMY(last.date) + " · " + p.count + " " + P("பதிவு", "entries") : "") + (r ? " · ⏰ " + escapeHtml(fmtDMY(r.due)) : "") + "</small></span>" +
+          '<span class="pp-amt ' + cls + '">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "<small>" + escapeHtml(balWord(p)) + "</small></span></button>";
+      }).join("") + "</div>";
+    }
+    box.innerHTML = html;
+  }
+  function renderTimelineView() {
+    const box = document.getElementById("timelineView");
+    if (!box) return;
+    const f = state.kfilter || "all";
+    const keep = new Set(L.filterPeople(peopleList(), f).map((p) => p.key));
+    const all = L.personTimeline(state.entries, state.settings).filter((t) => f === "all" || keep.has(t.key));
+    const limit = state.tlLimit || 60;
+    const txs = all.slice(0, limit);
+    let html = moveButtonsHtml();
+    if (!txs.length) html += '<div class="empty">' + H("இன்னும் பரிவர்த்தனை இல்லை.", "No transactions yet.") + "</div>";
+    else {
+      let day = "";
+      html += '<div class="tl-list" id="tlList">';
+      for (const t of txs) {
+        if (t.date !== day) { day = t.date; html += '<div class="tl-day">' + escapeHtml(dayHeading(day)) + "</div>"; }
+        html += '<button type="button" class="tl-row" data-person="' + escapeHtml(t.name) + '" data-tx="' + escapeHtml(t.id) + '">' + avHtml(t.name, t.key) +
+          '<span class="tl-main"><strong>' + escapeHtml(t.name) + "</strong><small>" + escapeHtml(t.time) + " · " + escapeHtml(txKindLabel(t)) + (t.note ? " · " + escapeHtml(L.clipText(t.note, 30)) : "") + "</small>" +
+          "<span>" + modeBadge(t.mode) + "</span></span>" +
+          '<span class="tl-amt ' + t.dir + '">' + escapeHtml(txAmountText(t)) + "</span></button>";
+      }
+      html += "</div>";
+      if (all.length > limit) html += '<button type="button" class="tl-more" id="tlMore">' + H("மேலும் காட்டு", "Show more") + " (" + (all.length - limit) + ")</button>";
+    }
+    box.innerHTML = html;
+  }
+
+  // ---- one person's GPay-style ledger ----
+  function waHref(name, bal, due) {
+    const key = L.nameKey(name);
+    const phone = (state.settings.peoplePhones || {})[key] || "";
+    const text = L.reminderMessage(curLang(), { name, amount: Math.abs(bal), dir: bal < 0 ? "pay" : "receive", shop: shopTitle(), due: due || "" });
+    return L.whatsappUrl(phone, text);
+  }
+  function openPledger(name) {
+    state.ledgerName = String(name || "").trim();
+    state.ledgerKey = L.nameKey(state.ledgerName);
+    renderPledger(true);
+  }
+  function closePledger() {
+    state.ledgerKey = null;
+    state.ledgerName = "";
+    const el = document.getElementById("pledger");
+    if (el) { el.hidden = true; el.innerHTML = ""; }
+  }
+  function renderPledger(scrollEnd) {
+    const el = document.getElementById("pledger");
+    if (!el) return;
+    if (!state.ledgerKey) { el.hidden = true; return; }
+    const oldBody = document.getElementById("plBody");
+    const keepTop = oldBody && !el.hidden ? oldBody.scrollTop : null;
+    const p = L.personLedger(state.entries, state.settings, state.ledgerName);
+    const name = p.name || state.ledgerName;
+    const rem = L.openReminderFor(state.settings.reminders, name);
+    const cls = p.owedToMe > 0 ? "rec" : p.iOwe > 0 ? "pay" : "ok";
+    const label = p.owedToMe > 0 ? H("அவர்கள் தர வேண்டும்", "They owe me") : p.iOwe > 0 ? H("நான் கொடுக்க வேண்டும்", "I owe them") : H("கணக்கு தீர்ந்தது", "All settled");
+    const phone = (state.settings.peoplePhones || {})[p.key] || "";
+    const href = waHref(name, p.bal, rem && rem.due);
+    // chronological, oldest first, with the running balance after each line
+    const asc = p.txs.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)) || String(a.id).localeCompare(String(b.id)));
+    let run = 0;
+    let day = "";
+    let list = "";
+    for (const t of asc) {
+      run = L.roundMoney(run + t.effect);
+      if (t.date !== day) { day = t.date; list += '<div class="pl-day">' + escapeHtml(dayHeading(day)) + "</div>"; }
+      const runTxt = run > 0 ? P("தரணும்", "owes me") + " " + formatMoney(run) : run < 0 ? P("கொடுக்கணும்", "I owe") + " " + formatMoney(-run) : P("தீர்ந்தது", "settled");
+      list += '<div class="pl-tx ' + t.dir + '" data-tx="' + escapeHtml(t.id) + '">' +
+        '<div class="amt">' + escapeHtml(txAmountText(t)) + "</div>" +
+        '<div class="meta">' + modeBadge(t.mode) + "<span>" + escapeHtml(t.time) + " · " + escapeHtml(txKindLabel(t)) + "</span></div>" +
+        (t.note ? '<div class="note">' + escapeHtml(L.clipText(t.note, 80)) + "</div>" : "") +
+        '<div class="run">' + escapeHtml(runTxt) + "</div>" +
+        '<button type="button" class="btn-del" data-pldel="' + escapeHtml(t.id) + '" aria-label="' + escapeHtml(S("நீக்கு", "Delete")) + '">🗑️</button></div>';
+    }
+    if (!asc.length) list = '<div class="empty">' + H("இன்னும் பரிவர்த்தனை இல்லை.", "No transactions yet.") + "</div>";
+    el.innerHTML =
+      '<div class="pl-head"><button type="button" class="pl-back" id="plBack" aria-label="' + escapeHtml(S("பின்னால்", "Back")) + '">←</button>' + avHtml(name, p.key) +
+      '<div class="pl-who"><strong id="plName">' + escapeHtml(name) + "</strong><small>" + escapeHtml(phone ? "📱 " + phone : P("எண் இல்லை", "No number saved")) + "</small></div></div>" +
+      '<div class="pl-body" id="plBody">' +
+      '<div class="pl-bal ' + cls + '" id="plBal"><span class="pl-lab">' + label + '</span><span class="pl-amt" id="plAmt">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "</span></div>" +
+      (rem ? '<div class="pl-rem" id="plRem"><span>⏰ ' + escapeHtml(P("நினைவூட்டல்", "Reminder")) + ": " + escapeHtml(fmtDMY(rem.due)) + (rem.note ? " · " + escapeHtml(L.clipText(rem.note, 30)) : "") + '</span><button type="button" data-plremdel="' + escapeHtml(rem.id) + '" aria-label="' + escapeHtml(S("நீக்கு", "Delete")) + '">✕</button></div>' : "") +
+      '<div class="pl-actions">' +
+      '<button type="button" class="gave" data-plact="gave" id="plGave">＋ ' + H("கொடுத்தேன்", "Gave") + "</button>" +
+      '<button type="button" class="got" data-plact="got" id="plGot">＋ ' + H("வந்தது", "Got") + "</button>" +
+      '<button type="button" data-plact="remind" id="plRemind">⏰ ' + H("நினைவூட்டல்", "Reminder") + "</button>" +
+      '<a class="wa" id="plWa" href="' + escapeHtml(href) + '" target="_blank" rel="noopener">💬 ' + H("WhatsApp நினைவூட்டல்", "WhatsApp reminder") + "</a></div>" +
+      '<div class="pl-actions2"><button type="button" data-plact="owe" id="plOwe">＋ ' + H("நான் கொடுக்கணும்", "I owe") + '</button><button type="button" data-plact="phone" id="plPhone">📱 ' + H("எண்", "Number") + "</button></div>" +
+      '<div id="plList">' + list + "</div></div>";
+    el.hidden = false;
+    const nb = document.getElementById("plBody");
+    if (nb && keepTop != null && !scrollEnd) nb.scrollTop = keepTop;
+    if (scrollEnd && nb) setTimeout(() => { nb.scrollTop = nb.scrollHeight; }, 30);
+  }
+
+  // ---- Gave / Got / I owe dialog ----
+  function parseAmtField(id) {
+    const raw = String((document.getElementById(id) || {}).value || "").trim();
+    let v = L.parseTamilNumber(raw);
+    if (!(v > 0)) v = Number(raw.replace(/,/g, "."));
+    return v;
+  }
+  function openMove(kind, presetName) {
+    if (kind === "got" && gated("mark-paid", {}, () => openMove(kind, presetName), "paid")) return;
+    state.mv = { kind, via: "cash", name: String(presetName || "").trim() };
+    const title = kind === "gave" ? H("நீங்கள் கொடுத்தது", "You gave") : kind === "got" ? H("உங்களுக்கு வந்தது", "You got") : H("நான் கொடுக்க வேண்டியது", "I have to give");
+    const who = state.mv.name
+      ? '<div class="modal-q"><strong id="mvWho">' + escapeHtml(state.mv.name) + "</strong></div>"
+      : '<div class="dlg-field"><label class="lab" for="mvName">' + H("யார்?", "Who?") + '</label><input id="mvName" list="mvNames" autocomplete="off" maxlength="40"><datalist id="mvNames">' + knownNames().map((n) => '<option value="' + escapeHtml(n) + '"></option>').join("") + "</datalist></div>";
+    const body = '<div class="modal-q">' + title + "</div>" + who +
+      '<div class="dlg-field"><label class="lab" for="mvAmt">' + H("தொகை (₹)", "Amount (₹)") + '</label><input id="mvAmt" inputmode="decimal" autocomplete="off"></div>' +
+      (kind === "owe" ? "" : '<div class="seg" id="mvViaSeg"><button type="button" class="on" data-mvvia="cash">' + H("ரொக்கம்", "Cash") + '</button><button type="button" data-mvvia="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span></span></button></div>') +
+      '<div class="dlg-field"><input id="mvNote" maxlength="80" placeholder="' + escapeHtml(S("குறிப்பு (விரும்பினால்)", "Note (optional)")) + '"></div>' +
+      (kind === "owe" ? '<div class="mv-note">' + H("பணம் இன்னும் கொடுக்கவில்லை — நினைவுக்காக மட்டும் எழுதப்படும்.", "No cash moves yet — this only writes it down.") + "</div>" : "") +
+      '<div class="dlg-err" id="mvErr"></div>';
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("சேமி", "Save"), cls: "ok", id: "mvSave", fn: () => submitMove() }
+    ]);
+    setTimeout(() => { const a = document.getElementById(state.mv.name ? "mvAmt" : "mvName"); if (a) a.focus(); }, 60);
+  }
+  function submitMove() {
+    const mv = state.mv;
+    if (!mv) return false;
+    const err = document.getElementById("mvErr");
+    err.textContent = "";
+    const nameEl = document.getElementById("mvName");
+    const name = canonCustomer(mv.name || (nameEl ? nameEl.value : ""));
+    const amount = parseAmtField("mvAmt");
+    if (!name) { setMsg(err, S("பெயரைப் போடவும்", "Enter the name")); return false; }
+    if (!(amount > 0)) { setMsg(err, S("தொகையைப் போடவும்", "Enter the amount")); return false; }
+    const note = String(document.getElementById("mvNote").value || "").trim();
+    const via = mv.via === "upi" ? "upi" : "cash";
+    const today = L.todayISO();
+    const before = { owes: state.settings.owes, reminders: state.settings.reminders };
+    const ids = [];
+    const payIds = [];
+    let toastTxt = "";
+    if (mv.kind === "owe") {
+      const r = L.addOwe(state.settings.owes, { name, amount, note, date: today });
+      if (!r.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+      state.settings.owes = r.owes;
+      toastTxt = "📝 " + L.clipText(name, 18) + " — " + S("நான் கொடுக்கணும்", "I owe") + " " + formatMoney(amount);
+    } else if (mv.kind === "gave") {
+      const res = ledger().add({ type: "expense", item: "கொடுத்தது", amount, date: today, payMode: via, customerName: name, category: "paid-to", note });
+      if (!res.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+      state.entries = res.entries;
+      ids.push(res.entry.id);
+      audit("add", null, res.entry);
+      toastTxt = "−" + formatMoney(amount) + " · 👤 " + L.clipText(name, 18);
+    } else {
+      const g = kadanGroup(name);
+      const owed = g ? g.owed : 0;
+      const part = Math.min(amount, owed);
+      const rest = L.roundMoney(amount - part);
+      if (part > 0) {
+        const rp = L.addKadanPayment(state.entries, state.settings.kadanPay, { name: g.name, amount: part, method: via, note });
+        if (!rp.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+        state.settings.kadanPay = rp.payments;
+        payIds.push(rp.rec.id);
+        audit("paid", null, null, { name: g.name, amount: part, via, date: rp.rec.date, remaining: rp.remaining });
+      }
+      if (rest > 0) {
+        const res = ledger().add({ type: "income", item: "பெற்றது", amount: rest, date: today, payMode: via, customerName: name, category: "received-from", note });
+        if (!res.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+        state.entries = res.entries;
+        ids.push(res.entry.id);
+        audit("add", null, res.entry);
+      }
+      toastTxt = "+" + formatMoney(amount) + " · 👤 " + L.clipText(name, 18);
+    }
+    state.undoEntry = null;
+    state.undoAction = { kind: "removeMany", ids, wageIds: [], payIds, before: mv.kind === "owe" ? before : null };
+    state.lastSavedIds = [];
+    state.mv = null;
+    saveStore();
+    render();
+    toast(savedToast(toastTxt), { undo: true });
+    return true;
+  }
+  function deleteTx(id) {
+    const ref = String(id).slice(2);
+    if (id.indexOf("e:") === 0) { askDelete(ref); return; }
+    if (id.indexOf("p:") === 0) { deleteKadanPay(ref); return; }
+    if (id.indexOf("o:") === 0) {
+      withPin("mark-paid", {}, () => {
+        const r = L.removeOwe(state.settings.owes, ref);
+        if (!r.ok) return;
+        const prev = { owes: state.settings.owes };
+        state.settings.owes = r.owes;
+        saveStore();
+        render();
+        state.undoEntry = null;
+        state.undoAction = { kind: "settings", prev };
+        toast(S("அழிக்கப்பட்டது", "Deleted"), { undo: true });
+      }, "paid");
+    }
+  }
+
+  // ---- reminder (due date) dialog ----
+  function openReminderDlg(name) {
+    const open = L.openReminderFor(state.settings.reminders, name);
+    state.rem = { name, spec: "tomorrow" };
+    const today = L.todayISO();
+    const body = '<div class="modal-q">⏰ ' + H("நினைவூட்டல் தேதி", "Reminder date") + '</div><div class="modal-q"><strong>' + escapeHtml(name) + "</strong></div>" +
+      '<div class="mv-chips" id="remChips"><button type="button" data-remspec="today">' + H("இன்று", "Today") + '</button><button type="button" class="on" data-remspec="tomorrow">' + H("நாளை", "Tomorrow") + '</button><button type="button" data-remspec="d3">' + H("3 நாள்", "3 days") + '</button><button type="button" data-remspec="d7">' + H("1 வாரம்", "1 week") + "</button></div>" +
+      '<div class="dlg-field"><label class="lab" for="remDate">' + H("அல்லது தேதியைத் தேர்ந்தெடு", "Or pick a date") + '</label><input id="remDate" type="date" min="' + today + '" value="' + L.addDaysISO(today, 1) + '"></div>' +
+      '<div class="dlg-field"><input id="remNote" maxlength="80" placeholder="' + escapeHtml(S("குறிப்பு (விரும்பினால்)", "Note (optional)")) + '" value="' + escapeHtml(open ? open.note : "") + '"></div>' +
+      '<div class="dlg-err" id="remErr"></div>';
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("நினைவூட்டல் வை", "Set reminder"), cls: "ok", id: "remSave", fn: () => submitReminder() }
+    ]);
+  }
+  function submitReminder() {
+    const st = state.rem;
+    if (!st) return false;
+    const due = (document.getElementById("remDate") || {}).value || "";
+    const err = document.getElementById("remErr");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || due < L.todayISO()) { setMsg(err, S("சரியான தேதியைத் தேர்ந்தெடுக்கவும்", "Pick a valid date")); return false; }
+    const prev = { reminders: state.settings.reminders };
+    const r = L.addReminder(state.settings.reminders, { name: st.name, due, note: document.getElementById("remNote").value, today: L.todayISO() });
+    if (!r.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
+    state.settings.reminders = r.reminders;
+    state.rem = null;
+    state.undoEntry = null;
+    state.undoAction = { kind: "settings", prev };
+    state.lastSavedIds = [];
+    saveStore();
+    render();
+    toast(H("நினைவூட்டல் வைத்தாச்சு ✓", "Reminder set ✓") + '<span class="t-line">⏰ ' + escapeHtml(L.clipText(r.rec.name, 18) + " — " + fmtDMY(due)) + "</span>", { html: true, undo: true });
+    return true;
+  }
+  function openPhoneDlg(name) {
+    const key = L.nameKey(name);
+    const cur = (state.settings.peoplePhones || {})[key] || "";
+    state.phoneFor = { name, key };
+    const body = '<div class="modal-q">📱 ' + H("WhatsApp எண்", "WhatsApp number") + '</div><div class="modal-q"><strong>' + escapeHtml(name) + "</strong></div>" +
+      '<div class="dlg-field"><input id="phoneIn" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="98XXXXXXXX" value="' + escapeHtml(cur) + '"></div>' +
+      '<div class="mv-note">' + H("எண் இல்லாவிட்டால் WhatsApp திறந்ததும் நீங்களே தேர்ந்தெடுக்கலாம்.", "Without a number, WhatsApp opens and you pick the contact.") + "</div>";
+    openDlg(body, [
+      { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+      { html: H("சேமி", "Save"), cls: "ok", id: "phoneSave", fn: () => {
+        const d = String(document.getElementById("phoneIn").value || "").replace(/\D/g, "");
+        const phones = Object.assign({}, state.settings.peoplePhones || {});
+        if (d.length >= 10 && d.length <= 15) phones[key] = d; else delete phones[key];
+        state.settings.peoplePhones = phones;
+        saveStore();
+        render();
+        return true;
+      } }
+    ]);
+  }
+
+  // ---- Today: due reminders strip ----
+  function dueLabel(r) {
+    return r.status === "today" ? P("இன்று", "Today") : r.overdueDays + " " + P("நாள் தாமதம்", "days late");
+  }
+  function renderDueStrip() {
+    const box = document.getElementById("dueStrip");
+    if (!box) return;
+    const today = L.todayISO();
+    const due = L.dueReminders(state.settings.reminders, today, peopleList());
+    if (!due.length || state.dueHiddenFor === today || state.tab !== "Today") { box.hidden = true; box.innerHTML = ""; return; }
+    const show = state.dueAll ? due : due.slice(0, 3);
+    box.hidden = false;
+    box.innerHTML = '<div class="ds-top"><span class="ds-title">' + HS("இன்றைய நினைவூட்டல்", "Due reminders", " (" + due.length + ")", "⏰ ") + '</span><button type="button" class="ds-x" data-dsx="1" aria-label="' + escapeHtml(S("மூடு", "Close")) + '">✕</button></div>' +
+      show.map((r) => {
+        const href = waHref(r.name, r.dir === "pay" ? -r.amount : r.amount, r.due);
+        const cls = r.dir === "pay" ? "pay" : "rec";
+        const what = (r.dir === "pay" ? P("கொடுக்க வேண்டும்", "To pay") : P("வர வேண்டும்", "To receive")) + " " + formatMoney(r.amount);
+        return '<div class="ds-row" data-rid="' + escapeHtml(r.id) + '">' + avHtml(r.name, r.key) +
+          '<button type="button" class="ds-main" data-dsopen="' + escapeHtml(r.name) + '"><strong>' + escapeHtml(r.name) + '</strong><small class="' + cls + '">' + escapeHtml(what + " · " + dueLabel(r) + (r.note ? " · " + L.clipText(r.note, 24) : "")) + "</small></button>" +
+          '<button type="button" class="ds-done" data-dsdone="' + escapeHtml(r.id) + '" aria-label="' + escapeHtml(S("முடிந்தது", "Paid / Done")) + '" title="' + escapeHtml(S("முடிந்தது", "Paid / Done")) + '"><span aria-hidden="true">✓</span><small>' + escapeHtml(P("முடிந்தது", "Done")) + "</small></button>" +
+          '<a class="ds-wa" href="' + escapeHtml(href) + '" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a></div>';
+      }).join("") +
+      (due.length > 3 ? '<button type="button" class="ds-more" data-dsmore="1">' + (state.dueAll ? H("குறைவாகக் காட்டு", "Show less") : H("மேலும் காட்டு", "Show more") + " (" + (due.length - 3) + ")") + "</button>" : "");
+  }
+  function doneReminder(id) {
+    const prev = { reminders: state.settings.reminders };
+    const r = L.markReminderDone(state.settings.reminders, id);
+    if (!r.ok) return;
+    state.settings.reminders = r.reminders;
+    state.undoEntry = null;
+    state.undoAction = { kind: "settings", prev };
+    state.lastSavedIds = [];
+    saveStore();
+    render();
+    toast(H("நினைவூட்டல் முடிந்தது ✓", "Reminder done ✓") + '<span class="t-line">👤 ' + escapeHtml(L.clipText(r.rec.name, 18)) + "</span>", { html: true, undo: true });
+  }
+
+  function bindV17() {
+    const kad = document.getElementById("panelKadan");
+    kad.addEventListener("click", (e) => {
+      const f = e.target.closest("[data-kfilter]");
+      if (f) {
+        const id = f.getAttribute("data-kfilter");
+        state.kfilter = f.classList.contains("tw-tile") && state.kfilter === id ? "all" : id;
+        if (f.classList.contains("tw-tile") && (state.kview || "book") === "book") state.kview = "people";
+        state.tlLimit = 60;
+        render();
+        return;
+      }
+      const v = e.target.closest("[data-kview]");
+      if (v) { state.kview = v.getAttribute("data-kview"); state.tlLimit = 60; render(); return; }
+      const mv = e.target.closest("[data-mv]");
+      if (mv) { openMove(mv.getAttribute("data-mv"), ""); return; }
+      if (e.target.closest("#tlMore")) { state.tlLimit = (state.tlLimit || 60) + 60; render(); return; }
+      const pr = e.target.closest("[data-person]");
+      if (pr) openPledger(pr.getAttribute("data-person"));
+    });
+    document.getElementById("btnPeople").addEventListener("click", () => { state.kview = "timeline"; state.kfilter = "all"; setTab("Kadan"); });
+    const pl = document.getElementById("pledger");
+    pl.addEventListener("click", (e) => {
+      if (e.target.closest("#plBack")) { closePledger(); return; }
+      const name = state.ledgerName;
+      const a = e.target.closest("[data-plact]");
+      if (a) {
+        const k = a.getAttribute("data-plact");
+        if (k === "remind") openReminderDlg(name);
+        else if (k === "phone") openPhoneDlg(name);
+        else openMove(k, name);
+        return;
+      }
+      const rd = e.target.closest("[data-plremdel]");
+      if (rd) {
+        const prev = { reminders: state.settings.reminders };
+        const r = L.removeReminder(state.settings.reminders, rd.getAttribute("data-plremdel"));
+        if (r.ok) { state.settings.reminders = r.reminders; state.undoEntry = null; state.undoAction = { kind: "settings", prev }; saveStore(); render(); toast(S("அழிக்கப்பட்டது", "Deleted"), { undo: true }); }
+        return;
+      }
+      const d = e.target.closest("[data-pldel]");
+      if (d) deleteTx(d.getAttribute("data-pldel"));
+    });
+    const dueBox = document.getElementById("dueStrip");
+    dueBox.addEventListener("click", (e) => {
+      if (e.target.closest("[data-dsx]")) { state.dueHiddenFor = L.todayISO(); renderDueStrip(); return; }
+      if (e.target.closest("[data-dsmore]")) { state.dueAll = !state.dueAll; renderDueStrip(); return; }
+      const dn = e.target.closest("[data-dsdone]");
+      if (dn) { doneReminder(dn.getAttribute("data-dsdone")); return; }
+      const op = e.target.closest("[data-dsopen]");
+      if (op) openPledger(op.getAttribute("data-dsopen"));
+    });
+    document.getElementById("dlgBody").addEventListener("click", (e) => {
+      const v = e.target.closest("[data-mvvia]");
+      if (v && state.mv) { state.mv.via = v.getAttribute("data-mvvia"); document.querySelectorAll("#mvViaSeg [data-mvvia]").forEach((x) => x.classList.toggle("on", x === v)); return; }
+      const c = e.target.closest("[data-remspec]");
+      if (c) {
+        const spec = c.getAttribute("data-remspec");
+        const today = L.todayISO();
+        const days = spec === "today" ? 0 : spec === "tomorrow" ? 1 : spec === "d3" ? 3 : 7;
+        const inp = document.getElementById("remDate");
+        if (inp) inp.value = L.addDaysISO(today, days);
+        document.querySelectorAll("#remChips [data-remspec]").forEach((x) => x.classList.toggle("on", x === c));
+      }
+    });
+  }
+
   function bindV12() {
     bindV15();
     bindV16();
+    bindV17();
     bindDlg();
     bindHelp();
     bindTheme();

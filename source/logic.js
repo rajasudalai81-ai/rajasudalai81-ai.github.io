@@ -1296,6 +1296,8 @@
     if (obj && typeof obj === "object" && !Array.isArray(obj)) {
       for (const k of Object.keys(obj)) {
         const v = obj[k];
+        // v17: a remembered full sentence (saved by an older version) is dropped
+        if (isSentenceItem((v && v.word) || k)) continue;
         const kind = v && (v.kind || v.k) || (typeof v === "string" ? v : "");
         if (!k || (kind !== "income" && kind !== "expense")) continue;
         out[k] = { kind, word: String((v && v.word) || k), at: (v && v.at) || "" };
@@ -1322,7 +1324,7 @@
     const remembered = [];
     for (const e of entries || []) {
       if (!needsKindChoice(e)) { ready.push(e); continue; }
-      const hit = mem[itemWordKey(e.item)];
+      const hit = e.longItem ? null : mem[itemWordKey(e.item)];
       if (hit) { ready.push(applyKind(e, hit.kind)); remembered.push(e.item); } else pending.push(e);
     }
     return { ready, pending, remembered };
@@ -1335,6 +1337,7 @@
     delete u.type;
     delete u.item;
     const out = { ...e, type, direction: type, uncertain: u, uncertaintyReasons: reasons, needsCheck: reasons.length > 0, kindChosen: true };
+    if (e.longItem) { out.item = type === "expense" ? "செலவு" : "வரவு"; out.itemEn = type === "expense" ? "Expense" : "Income"; }
     if (type === "expense") {
       if (out.unit === "எண்ணிக்கை") out.unit = "";
     } else {
@@ -1344,6 +1347,7 @@
     return out;
   }
   function setItemKind(kinds, item, kind, now) {
+    if (isSentenceItem(item)) return { ...normalizeItemKinds(kinds) }; // v17: never remember a sentence
     const k = itemWordKey(item);
     const out = { ...normalizeItemKinds(kinds) };
     if (!k || (kind !== "income" && kind !== "expense")) return out;
@@ -2964,7 +2968,7 @@
   const MARATHI_POSSESSIVE_RE = /(च्या|चे|चा|ची)$/;
   const SEPARATOR_WORDS = [
     "and", "um", "உம்", "மற்றும்", "மற்றும", "பிறகு", "பின்னர்", "அதோடு", "அப்புறமும்", "அப்புறம", "matrum", "piragu", "pirgu", "appuram", "அப்புறம்", "அப்றம்", "அப்பறம்", "அப்புறமா", "அடுத்து", "மேலும்", "appuram", "apram", "approm", "aprom", "aduthu",
-    "then", "also", "next", "aur", "और", "ani", "aani", "आणि", "व", "phir", "fir", "फिर", "मग", "mag", "तसेच"
+    "வேற", "வேறே", "வேறு", "vera", "veraa", "then", "also", "next", "aur", "और", "ani", "aani", "आणि", "व", "phir", "fir", "फिर", "मग", "mag", "तसेच"
   ];
   const LEFTOVER_STOP = new Set([
     "ka", "ki", "ke", "ko", "ne", "se", "me", "mein", "main", "hai", "he", "tha", "liye", "wala", "wali", "paise", "paisa", "rupaye", "rupees", "rupee", "rs", "inr",
@@ -2972,6 +2976,7 @@
     "it", "this", "that", "today", "now", "total", "only", "ku", "kku", "ah", "la", "le", "inniki", "innikku", "ippo", "naa", "nga", "anna", "akka", "sari", "seri",
     "chya", "cha", "chi", "che", "sathi", "zale", "kela", "kele", "karo", "kar", "do", "de", "dena", "bhi", "ye", "yeh", "wo", "vo", "rupay", "ruva", "ruvaa", "ruwa", "rupiya",
     "pls", "aa", "o", "ae", "ennaku", "enakku", "unakku", "please.", "with",
+    "இன்னைக்கு", "இன்றைக்கு", "இன்னைக்கும்", "அதுல", "அதில்", "அதுலயும்", "காசு", "பணம்", "kaasu", "kasu", "panam", "வந்து", "இருக்கு", "இருக்கேன்", "இருக்காங்க", "இருக்கான்", "இருக்கார்", "நாளைக்கு", "நாளை", "money",
     "எனக்கு", "எனக்கும்", "நமக்கு", "ஆனது", "ஆச்சு", "ஆச்சி", "ஆகுது", "aanadhu", "aanathu", "aachu", "aagudhu",
     "க்கு", "கு", "இன்னிக்கு", "இன்று", "இப்போ", "இப்ப", "சரி", "அண்ணா", "அண்ணே", "அக்கா", "மொத்தம்", "ஆ", "தான்", "இந்த", "அந்த", "ரூவா", "ரூபாய்", "ரூபா", "ருபாய்", "ஓகே", "சார்",
     "का", "की", "के", "को", "ने", "से", "में", "है", "हैं", "था", "थे", "लिए", "वाला", "वाली", "पैसे", "पैसा", "रुपये", "रुपए", "रुपया", "रूपये", "आज", "कल", "अभी", "भाई", "भैया", "जी",
@@ -3439,6 +3444,7 @@
     let unitPrice = null;
     let amount = null;
     let qtyGuess = false;
+    let amountGuess = false;
     let calcText = "";
     let rateUnit = "";
     // v8: per-unit rate ("கிலோ 50 ரூபா", "50 rupay kilo", "₹50 per kg") multiplies the quantity
@@ -3460,6 +3466,11 @@
       if (others.length) {
         // a number right before a unit word is the quantity; the rupee number is the TOTAL
         const un = !menuRow ? (qtyUnitNums.find((n) => n !== cur) || null) : null;
+        if (!un && !menuRow && !hit && !qtyBeforeWord(s, others[0], cur.start > others[0].start ? cur : (nums.find((n) => n.start > others[0].start) || cur))) {
+          // v17: a bare second number is not a quantity ("× 100 ₹2,000") — keep the rupee number, flag it
+          amount = cur.value;
+          amountGuess = true;
+        } else {
         qty = (un || others[0]).value;
         if (!un && price && qty > 0 && Math.abs(cur.value - price) < Math.abs(cur.value - qty * price)) {
           unitPrice = cur.value;
@@ -3467,6 +3478,7 @@
         } else {
           amount = cur.value;
           unitPrice = qty ? roundMoney(amount / qty) : null;
+        }
         }
       } else {
         amount = cur.value;
@@ -3483,6 +3495,10 @@
         const other = nums.find((n) => n !== un);
         amount = other.value;
         unitPrice = qty ? roundMoney(amount / qty) : null;
+      } else if (!menuRow && !hit && !qtyBeforeWord(s, nums[0], nums[1])) {
+        // v17: two bare numbers and no quantity pattern: the LAST one is the rupee amount, never a quantity
+        amount = nums[nums.length - 1].value;
+        amountGuess = true;
       } else {
         qty = nums[0].value;
         if (menuRow && dir !== "expense") {
@@ -3569,6 +3585,13 @@
       leftover = "";
     }
 
+    // v17: a whole spoken sentence is never an item name — it goes into the note, the item stays generic
+    let longItem = false;
+    if (leftover && !hit && !negative && isSentenceItem(leftover)) {
+      longItem = true;
+      note = (note ? note + " " : "") + clipText(leftover, 80);
+      leftover = "";
+    }
     let item = "";
     let itemEn = "";
     if (negative) {
@@ -3578,7 +3601,7 @@
     } else if (hit) {
       item = hit.row.nameTa;
       itemEn = hit.row.nameEn;
-      if (leftover) note = leftover;
+      if (leftover) note = clipText(leftover, 80);
     } else if (leftover) {
       item = leftover;
     } else if (type === "income" && /profit|லாபம்/i.test(String(dirWord || ctx.dirWord || "") + " " + raw)) {
@@ -3606,7 +3629,8 @@
       payMode: payMode || "cash",
       customerName: name,
       negative,
-      direction: dir || null
+      direction: dir || null,
+      longItem
     };
     if (amount == null) {
       return Object.assign(base, { ok: false, error: "no-amount", needsCheck: true, uncertain: { amount: true }, uncertaintyReasons: ["missing-price"] });
@@ -3618,7 +3642,9 @@
     const reasons = [];
     if (typeGuessed) { uncertain.type = true; reasons.push("type-unstated"); }
     if (!hit && !negative && leftover) { uncertain.item = true; reasons.push("unknown-item"); }
+    if (longItem && typeGuessed) { uncertain.item = true; reasons.push("unknown-item"); }
     if (qtyGuess) { uncertain.qty = true; reasons.push("number-ambiguous"); }
+    if (amountGuess) { uncertain.amount = true; reasons.push("number-ambiguous"); }
     const sc = options && options.speechConfidence;
     if (sc != null && sc > 0 && sc < 0.7) { uncertain.speech = true; reasons.push("low-speech-confidence"); }
     return Object.assign(base, {
@@ -3630,8 +3656,100 @@
     });
   }
 
+  /* =====================================================================
+   * v17: real-phone fixes — two-word spoken verbs, "வேற", long sentences, quantity guess, due-date words
+   * ===================================================================== */
+  // Canonical Tamil vowel signs (some keyboards / engines write ொ as ெ + ா)
+  function tamilCompose(t) {
+    return String(t || "").replace(/\u0BC6\u0BBE/g, "\u0BCA").replace(/\u0BC7\u0BBE/g, "\u0BCB").replace(/\u0BC6\u0BD7/g, "\u0BCC");
+  }
+  const TA_LINK = "(?:து\\s*இ|தி|துயி)"; // "…த்து இ" / "…த்தி" (spoken compound: கொடுத்து இருக்கேன் = கொடுத்திருக்கேன்)
+  const SPOKEN_COMPOUNDS = [
+    // I gave / they gave
+    [new RegExp("(?:கொடு|குடு)த்" + TA_LINK + "ருக்(?:கேன்|கிறேன்|கோம்|கிறோம்|கேனுங்க)", "g"), "கொடுத்தேன்"],
+    [new RegExp("(?:கொடு|குடு)த்" + TA_LINK + "ருக்(?:கான்|கார்|காரு|காங்க|காங்கே|கிறான்|கிறார்|கிறாங்க|கிறாள்|காள்)", "g"), "கொடுத்தான்"],
+    // came / arrived (money)
+    [new RegExp("வந்" + TA_LINK + "ருக்(?:கு|குது|கிறது|காங்க|காங்கே|கான்|கார்|காரு|காள்|கிறார்|கிறாங்க|கிறான்)", "g"), "வந்தது"],
+    // bought / put in / paid in
+    [/வாங்கி(?:\s*இ|யி)?ருக்(?:கேன்|கிறேன்|கோம்|கிறோம்)/g, "வாங்கினேன்"],
+    [/போட்(?:டு\s*இ|டி|டுயி)ருக்(?:கேன்|கிறேன்|கோம்)/g, "போட்டேன்"],
+    [/கட்டி(?:\s*இ|யி)?ருக்(?:கேன்|கிறேன்|கோம்|கிறோம்)/g, "கட்டினேன்"],
+    // Tanglish
+    [/\b(?:kodu|kudu)t{1,2}h?(?:u\s*)?irukk?(?:en|aen|om)\b/gi, "koduthen"],
+    [/\b(?:kodu|kudu)t{1,2}h?(?:u\s*)?irukk?(?:an|aan|aanga|ar|aar)\b/gi, "koduthan"],
+    [/\bvan(?:d|t)h?(?:u\s*)?irukk?(?:u|kudhu|kuthu|aanga|an|aan|ar)\b/gi, "vandhadhu"],
+    [/\bvaang(?:i|ee)\s*irukk?(?:en|aen)\b/gi, "vaanginen"],
+    [/\bpott?(?:u\s*)?irukk?(?:en|aen)\b/gi, "pottaen"],
+    [/\bkatt?(?:i\s*)?irukk?(?:en|aen)\b/gi, "kattinen"]
+  ];
+  // "I have to give / I owe" (a payable — no cash moves yet)
+  const OWE_FORMS = [
+    [/(?:கொடுக்க|குடுக்க|தர)\s*(?:ணும்|னும்|ணுமாம்|வேணும்|வேண்டும்|வேண்டியது|வேண்டி\s*இருக்கு|வேண்டியிருக்கு|ணும|னும|வேண்டி)/g, "கொடுக்கணும்"],
+    [/கடன்\s*(?:வாங்கினேன்|வாங்குனேன்|வாங்கிட்டேன்|வாங்கியிருக்கேன்|வாங்கி\s*இருக்கேன்|வாங்கிருக்கேன்)/g, " கடன்வாங்கினேன் "],
+    [/\b(?:kodukk?anum|kudukk?anum|tharanum|taranum|tharavendum)\b/gi, "கொடுக்கணும்"],
+    [/\bi\s+owe\b/gi, "owe"]
+  ];
+  const OWE_WORDS = ["கொடுக்கணும்", "கடன்வாங்கினேன்", "owe", "owes", "dena hai", "dena h", "denge", "देना है", "देना हैं", "देने हैं", "द्यायचे आहे", "द्यायचे आहेत", "द्यायचेत", "dyaycha ahe", "dyaychet"];
+  function normalizeSpokenVerbs(text) {
+    let t = tamilCompose(text);
+    for (const [re, to] of SPOKEN_COMPOUNDS) t = t.replace(re, (m0) => (to === "போட்டேன்" && /(?:^|\s)[\u0B80-\u0BFF]+(?:க்கு)(?=\s|$)|(?:ukku|kku)(?=\s|$)/i.test(t)) ? "கொடுத்தேன்" : to);
+    for (const [re, to] of OWE_FORMS) t = t.replace(re, to);
+    return t.replace(/\s+/g, " ").trim();
+  }
+  // "நாளைக்கு / tomorrow" — a due-date hint (taken out of the sentence so it never becomes an item name)
+  const DUE_RE = /(நாளை\s*மறுநாள்|நாளைக்கு\s*மறுநாள்|day\s+after\s+tomorrow|\bparso\b|परसों)|(நாளைக்கு|நாளைக்கே|நாளை(?![\u0B80-\u0BFF])|\bnaalaikku\b|\bnaalaiku\b|\bnaalai\b|\bnalaikku\b|\btomorrow\b|उद्या|\budya\b)/gi;
+  function extractDueHint(text) {
+    let hint = "";
+    const t = String(text || "").replace(DUE_RE, (m0, a) => { if (!hint || a) hint = a ? "day2" : "tomorrow"; return " "; }).replace(/\s+/g, " ").trim();
+    return { text: t, hint };
+  }
+  /** A whole spoken sentence is never an item name: more than 3 words, more than 25 characters, or a sentence verb. */
+  const SENTENCE_VERB_RE = /(இருக்கேன்|இருக்கு|இருக்காங்க|இருக்கான்|இருக்கார்|கொடுத்தேன்|கொடுத்தான்|கொடுத்தது|கொடுத்து|கொடுக்கணும்|வந்தது|வந்து|போச்சு|ஆச்சு|வித்தேன்|வாங்கினேன்|irukken|irukku|koduthen|vandhadhu|vanthathu|pochu|aachu|\bhai\b|\btha\b|\bgave\b|\bpaid\b|\breceived\b)/i;
+  function isSentenceItem(text) {
+    const t = String(text || "").trim();
+    if (!t) return false;
+    return t.split(/\s+/).filter(Boolean).length > 3 || t.length > 25 || SENTENCE_VERB_RE.test(t);
+  }
+  /** Short, safe text for a toast / card: at most n characters, cut at a word and ended with "…". */
+  function clipText(text, n) {
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    n = n || 40;
+    if (t.length <= n) return t;
+    const cut = t.slice(0, n - 1);
+    const sp = cut.lastIndexOf(" ");
+    return (sp > n * 0.5 ? cut.slice(0, sp) : cut).trim() + "…";
+  }
+  /**
+   * Is the first of two numbers really a quantity ("5 banana 50", "banana 5 50", tomato 5 100)?
+   * A bare second rupee amount ("ரவிக்கு 100 … ரமேஷ்க்கு 2000") is not.
+   */
+  function qtyBeforeWord(s, first, second) {
+    if (!first || !second) return false;
+    const between = cmdWords(s.slice(first.end, second.start)).filter((w) => {
+      const t = w.t.replace(/^[^\w\u0B80-\u0BFF\u0900-\u097F]+|[^\w\u0B80-\u0BFF\u0900-\u097F]+$/g, "");
+      if (!t) return false;
+      return !LEFTOVER_STOP.has(t.toLowerCase()) && !isCurrencyWord(t) && SEPARATOR_WORDS.indexOf(t.toLowerCase()) === -1;
+    });
+    if (between.length > 2) return false;
+    if (between.some((w) => tamilDativeStem(w.t) || /^§V/.test(w.t))) return false;
+    if (between.length === 0) return cmdWords(s.slice(0, first.start)).some((w) => /[A-Za-z\u0B85-\u0BB9\u0905-\u0939]/.test(w.t) && !LEFTOVER_STOP.has(w.low));
+    return true;
+  }
+
+  function parseCommand(text, options) {
+    const original = String(text || "");
+    const due = extractDueHint(normalizeSpokenVerbs(original));
+    const res = parseCommandInner(due.text, options);
+    if (res && original.trim()) res.raw = original.trim();
+    if (res && due.hint) {
+      res.dueHint = due.hint;
+      (res.entries || []).concat(res.failed || []).forEach((e) => { e.dueHint = due.hint; });
+    }
+    return res;
+  }
+
   let VERB_CACHE = null;
-  function verbWords() { return VERB_CACHE || (VERB_CACHE = GIVE_OUT_WORDS.concat(GIVE_IN_WORDS, CMD_INCOME_WORDS, CMD_EXPENSE_WORDS)); }
+  function verbWords() { return VERB_CACHE || (VERB_CACHE = GIVE_OUT_WORDS.concat(GIVE_IN_WORDS, CMD_INCOME_WORDS, CMD_EXPENSE_WORDS, OWE_WORDS)); }
   /**
    * v16: cut a spoken sentence after each verb when more amounts follow; return the pieces only when EVERY
    * piece that has an amount also has its own verb (otherwise the older single-verb logic keeps the sentence).
@@ -3698,7 +3816,7 @@
    * Returns { ok, raw, entries, failed, paired, margin, needsSheet, error }.
    * needsSheet is true only when no amount could be read at all.
    */
-  function parseCommand(text, options) {
+  function parseCommandInner(text, options) {
     const raw = String(text || "").trim();
     if (!raw) return { ok: false, error: "empty", raw: "", entries: [], failed: [], needsSheet: true };
     const menu = (options && options.menu) || defaultMenu();
@@ -4160,7 +4278,10 @@
     if (!words.length) return null;
     const outHits = findPhraseHits(words, GIVE_OUT_WORDS, "out", true);
     const inHits = findPhraseHits(words, GIVE_IN_WORDS, "in", true).filter((h) => !outHits.some((o) => !(h.end <= o.start || h.start >= o.end)));
-    if (!outHits.length && !inHits.length) return null;
+    // v17: "சுரேஷுக்கு 500 கொடுக்கணும்" / "I owe Ravi 500" — a payable: nothing is paid today
+    const oweHits = findPhraseHits(words, OWE_WORDS, "owe", true).filter((h) => !outHits.some((o) => !(h.end <= o.start || h.start >= o.end)));
+    const isOwe = oweHits.length > 0 && !outHits.length && !inHits.length;
+    if (!outHits.length && !inHits.length && !oweHits.length) return null;
     // a menu item or a purchase item means this is an ordinary sale / purchase ("tea 50 diye")
     const persons = [];
     const usedWord = new Set();
@@ -4232,6 +4353,12 @@
         i += 1;
         continue;
       }
+      if (/^owe$/i.test(w.t) && next && /^[A-Za-z]/.test(next.t) && isPersonWord(next.t, menu) && !/^(to|for|the|you|him|her)$/i.test(next.t)) {
+        persons.push({ i: i + 1, name: personLabel(next.t), dir: "out", start: next.start, end: next.end });
+        usedWord.add(i + 1);
+        i += 1;
+        continue;
+      }
       if (/^(paid|gave|pay)$/i.test(w.t) && next && /^[A-Za-z]/.test(next.t) && isPersonWord(next.t, menu) && !/^(to|for|the)$/i.test(next.t)) {
         persons.push({ i: i + 1, name: personLabel(next.t), dir: "out", start: next.start, end: next.end });
         usedWord.add(i + 1);
@@ -4240,12 +4367,12 @@
       }
     }
     // Nominative + third-person verb: "ரவி 500 கொடுத்தான்", "Ravi gave 500"
-    if (!persons.length && inHits.length) {
-      const verbI = inHits[0].i;
+    if (!persons.length && (inHits.length || isOwe)) {
+      const verbI = (inHits[0] || oweHits[0]).i;
       for (let i = 0; i < words.length; i++) {
         if (i === verbI || usedWord.has(i)) continue;
         if (!/^[A-Za-z\u0B80-\u0BFF\u0900-\u097F]/.test(words[i].t)) continue;
-        if (findPhraseHits([words[i]], GIVE_IN_WORDS.concat(GIVE_OUT_WORDS), "v", true).length) continue;
+        if (findPhraseHits([words[i]], GIVE_IN_WORDS.concat(GIVE_OUT_WORDS, OWE_WORDS), "v", true).length) continue;
         if (/^(ரூவா|ரூபா|ரூபாய்)/.test(words[i].t)) continue;
         if (isPersonWord(words[i].t, menu) && !hasNumber(words[i].t) && (/[\u0B80-\u0BFF\u0900-\u097F]/.test(words[i].t) || /^[A-Z]/.test(words[i].t) || words.length <= 4)) {
           if (/^(gave|got|received)$/i.test(words[i].t)) continue;
@@ -4264,7 +4391,7 @@
     // Group: each person owns the numbers up to the next person (or before it, for "400 to Ravi").
     let blanked = s;
     persons.slice().sort((a, b) => b.start - a.start).forEach((p) => { blanked = blanked.slice(0, p.start) + " ".repeat(p.end - p.start) + blanked.slice(p.end); });
-    outHits.concat(inHits).forEach((h) => { blanked = blanked.slice(0, h.start) + " ".repeat(h.end - h.start) + blanked.slice(h.end); });
+    outHits.concat(inHits, oweHits).forEach((h) => { blanked = blanked.slice(0, h.start) + " ".repeat(h.end - h.start) + blanked.slice(h.end); });
     const nums = extractNumbersInOrder(blanked);
     if (!nums.length) return null;
     persons.sort((a, b) => a.start - b.start);
@@ -4294,6 +4421,19 @@
       let dir = gr.p.dir;
       if (gr.p.dir === "out" && verbDir === "in" && !outHits.length) dir = "out"; // "X-க்கு கொடுத்திருக்கான்": still paid to X
       const isOut = dir === "out";
+      if (isOwe) {
+        const amountO = roundMoney(Math.abs(n.value));
+        const calcO = calcs.find((c) => !c.used && Math.abs(c.result - amountO) < 1e-9);
+        if (calcO) calcO.used = true;
+        const unclearO = UNCLEAR_PERSON.has(gr.p.name) || UNCLEAR_PERSON.has(String(gr.p.name).toLowerCase());
+        entries.push({
+          ok: true, raw: segText.trim(), type: "expense", item: "கொடுக்கணும்", itemEn: "To pay", qty: null, unit: "", unitPrice: null, amount: amountO,
+          vehicleNo: "", note: "", payMode: "cash", customerName: unclearO ? "" : gr.p.name, negative: false, direction: "expense", category: "owe", ledgerKind: "owe",
+          wageKind: "", staffHint: false, calc: calcO ? calcO.text : "", confidence: unclearO ? "medium" : "high",
+          uncertain: unclearO ? { customer: true } : {}, uncertaintyReasons: unclearO ? ["person-unclear"] : [], needsCheck: !!unclearO
+        });
+        continue;
+      }
       const isWorker = WORKER_WORDS.some((x) => gr.p.name.toLowerCase().startsWith(x.toLowerCase()));
       const wage = isOut && (WAGE_WORDS_RE.test(segText) || isWorker);
       const advance = wage && ADVANCE_RE.test(segText);
@@ -4342,7 +4482,7 @@
       if (/^(ko|को|ne|ने|से|kitta|கிட்ட|எனக்கு|enakku|to|from)$/i.test(w.t)) return true;
       if (/[\u0900-\u097F]/.test(w.t) && /(ला|ने|कडून)$/.test(w.t) && !/^(मला)$/.test(w.t)) return true;
     }
-    return findPhraseHits(words, GIVE_OUT_WORDS.concat(GIVE_IN_WORDS), "v", true).length > 0 && !findAllItemHits(seg, menu).length;
+    return findPhraseHits(words, GIVE_OUT_WORDS.concat(GIVE_IN_WORDS, OWE_WORDS), "v", true).length > 0 && !findAllItemHits(seg, menu).length;
   }
 
   // ---------- fuzzy matching (noisy speech) ----------
@@ -5538,6 +5678,253 @@
     return s;
   }
 
+  /* =====================================================================
+   * v17: people ledger (GPay style), 2-way kadan (they owe me / I owe them), due-date reminders
+   *
+   * One signed balance per person (positive = they owe me, negative = I owe them):
+   *   + credit sale (kadan)            + money I gave (கொடுத்தது, category "paid-to")
+   *   − payment they made (kadan pay)  − money I got from them (பெற்றது, "received-from")
+   *   − "I have to give" record (settings.owes — nothing paid yet)
+   * Nothing here changes today's income / expense: it only READS the entries and the two small lists
+   * settings.owes and settings.reminders (plus settings.peoplePhones for the optional WhatsApp number).
+   * ===================================================================== */
+  function normalizeOwes(list) {
+    const out = [];
+    for (const o of Array.isArray(list) ? list : []) {
+      if (!o || !String(o.name || "").trim()) continue;
+      const amount = roundMoney(Number(o.amount));
+      if (!(amount > 0)) continue;
+      const at = o.at && !Number.isNaN(Date.parse(o.at)) ? new Date(o.at).toISOString() : new Date().toISOString();
+      out.push({ id: String(o.id || newId()), name: String(o.name).trim(), amount, date: o.date ? normalizeDate(o.date) : isoToLocalDay(at), at, note: String(o.note || "").trim().slice(0, 200) });
+    }
+    return out;
+  }
+  function addOwe(owes, input) {
+    input = input || {};
+    const name = String(input.name || "").trim();
+    const amount = roundMoney(Number(input.amount));
+    if (!name) return { ok: false, errors: ["name"] };
+    if (!(amount > 0)) return { ok: false, errors: ["amount"] };
+    const at = new Date(input.now || Date.now()).toISOString();
+    const rec = { id: newId(), name, amount, date: input.date ? normalizeDate(input.date) : todayISO(Date.parse(at)), at, note: String(input.note || "").trim().slice(0, 200) };
+    return { ok: true, rec, owes: normalizeOwes(owes).concat([rec]) };
+  }
+  function removeOwe(owes, id) {
+    const list = normalizeOwes(owes);
+    const rec = list.find((o) => o.id === id);
+    return rec ? { ok: true, rec, owes: list.filter((o) => o.id !== id) } : { ok: false, errors: ["not-found"] };
+  }
+  /** An entry that is a person-to-person money movement (not a sale, wage or ordinary expense). */
+  function personMoveKind(e) {
+    if (!e || e.deleted || !String(e.customerName || "").trim()) return "";
+    const amt = Number(e.amount);
+    if (Number.isNaN(amt) || amt <= 0) return "";
+    if (e.staffId || e.category === "wage") return "";
+    if (e.type === "income" && payModeOf(e) === "credit") return "credit";
+    if (e.type === "expense" && e.category === "paid-to") return "paid-to";
+    if (e.type === "income" && e.category === "received-from") return "received-from";
+    return "";
+  }
+  function localTimeHM(iso) {
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  /**
+   * Every money movement with a person, newest first: {id, ref, kind, key, name, effect (+ they owe me more / − less), amount,
+   * dir ("gave" red − | "got" green +), date, at, time, mode ("cash"|"upi"|"credit"|"owe"), note}.
+   */
+  function personTimeline(entries, settings) {
+    const st = settings || {};
+    const out = [];
+    for (const e of entries || []) {
+      const kind = personMoveKind(e);
+      if (!kind) continue;
+      const name = String(e.customerName).trim();
+      const amount = roundMoney(Number(e.amount));
+      const at = e.createdAt && !Number.isNaN(Date.parse(e.createdAt)) ? new Date(e.createdAt).toISOString() : (normalizeDate(e.date) + "T12:00:00.000Z");
+      const gave = kind !== "received-from";
+      const noteBits = [];
+      if (e.item && kind === "credit" && !/^(வரவு|Income)$/.test(String(e.item))) noteBits.push(itemLabel(e.item, "ta"));
+      if (e.note) noteBits.push(String(e.note));
+      out.push({
+        id: "e:" + e.id, ref: e.id, kind, key: nameKey(name), name, effect: gave ? amount : -amount, amount, dir: gave ? "gave" : "got",
+        date: normalizeDate(e.date), at, time: localTimeHM(at), mode: kind === "credit" ? "credit" : payModeOf(e) === "upi" ? "upi" : "cash",
+        note: noteBits.join(" · ").slice(0, 120)
+      });
+    }
+    for (const p of normalizeKadanPay(st.kadanPay)) {
+      out.push({
+        id: "p:" + p.id, ref: p.id, kind: "kadan-pay", key: nameKey(p.name), name: p.name, effect: -p.amount, amount: p.amount, dir: "got",
+        date: p.date, at: p.at, time: localTimeHM(p.at), mode: p.method === "upi" ? "upi" : "cash", note: p.note || ""
+      });
+    }
+    for (const o of normalizeOwes(st.owes)) {
+      out.push({
+        id: "o:" + o.id, ref: o.id, kind: "owe", key: nameKey(o.name), name: o.name, effect: -o.amount, amount: o.amount, dir: "owe",
+        date: o.date, at: o.at, time: localTimeHM(o.at), mode: "owe", note: o.note || ""
+      });
+    }
+    out.sort((a, b) => String(b.at).localeCompare(String(a.at)) || String(b.id).localeCompare(String(a.id)));
+    return out;
+  }
+  /** One row per person: {key, name, bal (+ they owe me / − I owe them), owedToMe, iOwe, count, lastAt, txs}. */
+  function personBalances(entries, settings) {
+    const groups = new Map();
+    for (const t of personTimeline(entries, settings)) {
+      const key = t.key || "—";
+      if (!groups.has(key)) groups.set(key, { key, name: t.name, bal: 0, count: 0, lastAt: "", txs: [], _ord: "" });
+      const g = groups.get(key);
+      noteFirst(g, t.name, firstOrd(t.date, t.at, t.id));
+      g.bal = roundMoney(g.bal + t.effect);
+      g.count += 1;
+      if (t.at > g.lastAt) g.lastAt = t.at;
+      g.txs.push(t);
+    }
+    const out = [];
+    for (const g of groups.values()) {
+      g.owedToMe = g.bal > 0.004 ? g.bal : 0;
+      g.iOwe = g.bal < -0.004 ? roundMoney(-g.bal) : 0;
+      g.settled = g.owedToMe === 0 && g.iOwe === 0;
+      cleanGroup(g);
+      out.push(g);
+    }
+    out.sort((a, b) => Math.abs(b.bal) - Math.abs(a.bal) || String(b.lastAt).localeCompare(String(a.lastAt)) || a.name.localeCompare(b.name));
+    return out;
+  }
+  /** Totals for the two-way header and the All / They owe me / I owe them pills. */
+  function twoWayTotals(people) {
+    let receivable = 0, payable = 0, nRec = 0, nPay = 0;
+    for (const p of people || []) {
+      if (p.owedToMe > 0) { receivable = roundMoney(receivable + p.owedToMe); nRec += 1; }
+      if (p.iOwe > 0) { payable = roundMoney(payable + p.iOwe); nPay += 1; }
+    }
+    return { receivable, payable, net: roundMoney(receivable - payable), receivableCount: nRec, payableCount: nPay, all: (people || []).length };
+  }
+  function filterPeople(people, filter) {
+    if (filter === "owe-me") return (people || []).filter((p) => p.owedToMe > 0);
+    if (filter === "i-owe") return (people || []).filter((p) => p.iOwe > 0);
+    return people || [];
+  }
+  function personLedger(entries, settings, name) {
+    const key = nameKey(name);
+    return personBalances(entries, settings).find((p) => p.key === key) || { key, name: String(name || "").trim(), bal: 0, owedToMe: 0, iOwe: 0, settled: true, count: 0, lastAt: "", txs: [] };
+  }
+  // ---- reminders (due dates) ----
+  function normalizeReminders(list) {
+    const out = [];
+    for (const r of Array.isArray(list) ? list : []) {
+      if (!r || !String(r.name || "").trim()) continue;
+      const due = /^\d{4}-\d{2}-\d{2}$/.test(String(r.due || "")) ? String(r.due) : "";
+      if (!due) continue;
+      const createdAt = r.createdAt && !Number.isNaN(Date.parse(r.createdAt)) ? new Date(r.createdAt).toISOString() : new Date().toISOString();
+      out.push({
+        id: String(r.id || newId()), name: String(r.name).trim(), due, note: String(r.note || "").trim().slice(0, 120), createdAt,
+        doneAt: r.doneAt && !Number.isNaN(Date.parse(r.doneAt)) ? new Date(r.doneAt).toISOString() : ""
+      });
+    }
+    return out;
+  }
+  /** Spoken / button date: "today" | "tomorrow" | "day2" | "YYYY-MM-DD" → ISO date (null when not understood). */
+  function resolveDue(spec, today) {
+    const t = today || todayISO();
+    if (spec === "today") return t;
+    if (spec === "tomorrow") return addDaysISO(t, 1);
+    if (spec === "day2") return addDaysISO(t, 2);
+    return /^\d{4}-\d{2}-\d{2}$/.test(String(spec || "")) ? String(spec) : null;
+  }
+  function addReminder(reminders, input) {
+    input = input || {};
+    const name = String(input.name || "").trim();
+    const due = resolveDue(input.due, input.today);
+    if (!name) return { ok: false, errors: ["name"] };
+    if (!due) return { ok: false, errors: ["due"] };
+    const rec = { id: newId(), name, due, note: String(input.note || "").trim().slice(0, 120), createdAt: new Date(input.now || Date.now()).toISOString(), doneAt: "" };
+    // one open reminder per person: a new date replaces the old open one
+    const key = nameKey(name);
+    const list = normalizeReminders(reminders).filter((r) => r.doneAt || nameKey(r.name) !== key).concat([rec]);
+    return { ok: true, rec, reminders: list };
+  }
+  function markReminderDone(reminders, id, now) {
+    let found = null;
+    const list = normalizeReminders(reminders).map((r) => { if (r.id === id) { found = { ...r, doneAt: new Date(now || Date.now()).toISOString() }; return found; } return r; });
+    return found ? { ok: true, rec: found, reminders: list } : { ok: false, errors: ["not-found"] };
+  }
+  function removeReminder(reminders, id) {
+    const list = normalizeReminders(reminders);
+    return list.some((r) => r.id === id) ? { ok: true, reminders: list.filter((r) => r.id !== id) } : { ok: false, errors: ["not-found"] };
+  }
+  function daysBetweenISO(a, b) {
+    const pa = String(a).split("-").map(Number), pb = String(b).split("-").map(Number);
+    return Math.round((Date.UTC(pb[0], pb[1] - 1, pb[2]) - Date.UTC(pa[0], pa[1] - 1, pa[2])) / 86400000);
+  }
+  /**
+   * Open reminders that are due today or overdue, most overdue first. With "people" (personBalances) each row also carries
+   * the person's balance now (dir "receive" | "pay"); a person who is settled (balance 0) has nothing left to remind.
+   */
+  function dueReminders(reminders, today, people) {
+    const t = today || todayISO();
+    const byKey = new Map((people || []).map((p) => [p.key, p]));
+    const out = [];
+    for (const r of normalizeReminders(reminders)) {
+      if (r.doneAt || r.due > t) continue;
+      const p = people ? byKey.get(nameKey(r.name)) : null;
+      if (people && (!p || p.settled)) continue;
+      const bal = p ? p.bal : 0;
+      out.push({ ...r, key: nameKey(r.name), bal, amount: Math.abs(bal), dir: bal < 0 ? "pay" : "receive", overdueDays: daysBetweenISO(r.due, t), status: r.due === t ? "today" : "overdue" });
+    }
+    out.sort((a, b) => b.overdueDays - a.overdueDays || a.name.localeCompare(b.name));
+    return out;
+  }
+  function openReminderFor(reminders, name) {
+    const key = nameKey(name);
+    return normalizeReminders(reminders).find((r) => !r.doneAt && nameKey(r.name) === key) || null;
+  }
+  // ---- WhatsApp reminder text (1 tap → wa.me) ----
+  function reminderMessage(lang, o) {
+    o = o || {};
+    const name = String(o.name || "").trim();
+    const shop = String(o.shop || "").trim();
+    const amt = "₹" + Number(Math.abs(o.amount || 0)).toLocaleString("en-IN");
+    const pay = o.dir === "pay";
+    const due = o.due && /^\d{4}-\d{2}-\d{2}$/.test(o.due) ? o.due.split("-").reverse().join("-") : "";
+    const M = {
+      ta: pay ? "வணக்கம் " + name + " 🙏\nநான் உங்களுக்கு " + amt + " தர வேண்டும். சீக்கிரம் தந்து விடுகிறேன்." + (due ? "\nதேதி: " + due : "") + "\nநன்றி!" + (shop ? " — " + shop : "")
+        : "வணக்கம் " + name + " 🙏\n" + (shop ? shop + " கடையில் " : "") + "உங்கள் பாக்கி " + amt + " உள்ளது." + (due ? "\nதேதி: " + due : "") + "\nநேரம் கிடைக்கும்போது தயவுசெய்து தரவும். நன்றி!",
+      en: pay ? "Hello " + name + " 🙏\nI owe you " + amt + ". I will pay you soon." + (due ? "\nDue: " + due : "") + "\nThank you!" + (shop ? " — " + shop : "")
+        : "Hello " + name + " 🙏\nA gentle reminder: " + amt + " is pending" + (shop ? " at " + shop : "") + "." + (due ? "\nDue: " + due : "") + "\nPlease pay when convenient. Thank you!",
+      hi: pay ? "नमस्ते " + name + " 🙏\nमुझे आपको " + amt + " देने हैं। जल्दी दे दूँगा।" + (due ? "\nतारीख: " + due : "") + "\nधन्यवाद!" + (shop ? " — " + shop : "")
+        : "नमस्ते " + name + " 🙏\n" + (shop ? shop + " में " : "") + "आपके " + amt + " बाकी हैं।" + (due ? "\nतारीख: " + due : "") + "\nकृपया सुविधा से चुका दें। धन्यवाद!",
+      mr: pay ? "नमस्कार " + name + " 🙏\nमला तुम्हाला " + amt + " द्यायचे आहेत. लवकरच देतो." + (due ? "\nतारीख: " + due : "") + "\nधन्यवाद!" + (shop ? " — " + shop : "")
+        : "नमस्कार " + name + " 🙏\n" + (shop ? shop + " मध्ये " : "") + "तुमचे " + amt + " बाकी आहेत." + (due ? "\nतारीख: " + due : "") + "\nकृपया सोयीने द्या. धन्यवाद!"
+    };
+    return M[lang] || M.ta;
+  }
+  function whatsappUrl(phone, text) {
+    let d = String(phone || "").replace(/\D/g, "");
+    if (d.length === 10) d = "91" + d;
+    if (d.length < 11 || d.length > 15) d = "";
+    return "https://wa.me/" + d + "?text=" + encodeURIComponent(String(text || ""));
+  }
+  function normalizePhones(obj) {
+    const out = {};
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+      for (const k of Object.keys(obj)) {
+        const d = String(obj[k] || "").replace(/\D/g, "");
+        if (k && d.length >= 10 && d.length <= 15) out[k] = d;
+      }
+    }
+    return out;
+  }
+  function migrateV17(settings) {
+    const st = { ...settings };
+    st.owes = normalizeOwes(st.owes);
+    st.reminders = normalizeReminders(st.reminders);
+    st.peoplePhones = normalizePhones(st.peoplePhones);
+    st.itemKinds = normalizeItemKinds(st.itemKinds);
+    return st;
+  }
+
   // ---- Storage meter, compaction, archive ----
   const STORAGE_LIMIT_BYTES = 5 * 1024 * 1024; // Chrome's localStorage is about 5 MB; strings count 2 bytes per character (a safe, early estimate)
   /** pairs: [[key, value], ...] as stored. */
@@ -5707,6 +6094,9 @@
     s.peopleMerges = mergeById(normalizePeopleMerges(lSet.peopleMerges), normalizePeopleMerges(iSet.peopleMerges));
     s.peopleNotSame = Array.from(new Set((Array.isArray(lSet.peopleNotSame) ? lSet.peopleNotSame : []).concat(Array.isArray(iSet.peopleNotSame) ? iSet.peopleNotSame : [])));
     s.itemKinds = { ...normalizeItemKinds(iSet.itemKinds), ...normalizeItemKinds(lSet.itemKinds) };
+    s.owes = mergeById(normalizeOwes(lSet.owes), normalizeOwes(iSet.owes));
+    s.reminders = mergeById(normalizeReminders(lSet.reminders), normalizeReminders(iSet.reminders), (mine, theirs) => (theirs.doneAt && !mine.doneAt ? theirs : mine));
+    s.peoplePhones = { ...normalizePhones(iSet.peoplePhones), ...normalizePhones(lSet.peoplePhones) };
     s.wages = mergeById(lSet.wages, iSet.wages);
     s.lastBackup = ts(iSet.lastBackup) > ts(lSet.lastBackup) ? iSet.lastBackup : lSet.lastBackup;
     const synced = syncCreditFlags(entries, s.kadanPay);
@@ -5840,6 +6230,13 @@
     itemWordKey,
     normalizeItemKinds,
     needsKindChoice,
+    isSentenceItem,
+    clipText,
+    normalizeOwes, addOwe, removeOwe, personMoveKind, personTimeline, personBalances, twoWayTotals, filterPeople, personLedger,
+    normalizeReminders, resolveDue, addReminder, markReminderDone, removeReminder, dueReminders, openReminderFor, daysBetweenISO,
+    reminderMessage, whatsappUrl, normalizePhones, migrateV17,
+    normalizeSpokenVerbs,
+    extractDueHint,
     splitUnknownItems,
     applyKind,
     setItemKind,
