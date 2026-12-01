@@ -69,6 +69,10 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v17")) { // quick loop while developing v17
+    await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v17 only: passed"); return;
+  }
   if (process.argv.includes("--only-v16")) { // quick loop while developing v16
     await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v16 only: passed"); return;
@@ -946,6 +950,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v14").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

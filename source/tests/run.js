@@ -2428,6 +2428,277 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
 }
 
+// ---------- v17: real-phone voice fixes + people ledger + 2-way kadan + reminders ----------
+{
+  const L17 = require("../logic.js");
+  const P17 = (t, o) => L17.parseCommand(t, o || {});
+  const ents = (t, o) => (P17(t, o).entries || []);
+  const SENT1 = "அதுல ரவிக்கு கொடுத்து இருக்கேன் வேற ரமேஷ்க்கு கொடுத்து இருக்கேன் வேற சுரேஷ்க்கு கொடுத்து இருக்கேன்";
+  const SENT2 = "ரவிக்கு 100 கொடுத்து இருக்கேன் வேற ரமேஷ்க்கு 2000 கொடுத்து இருக்கேன் வேற சுரேஷ்க்கு 50 கொடுத்து இருக்கேன்";
+  const SENT3 = "இன்னைக்கு சம்பளம் வந்து இருக்காங்க காசு வந்து இருக்கு 100";
+
+  // 1. Raja's exact sentences
+  {
+    const r2 = P17(SENT2);
+    assert(r2.ok && r2.entries.length === 3 && r2.voiceSplit === true, "v17 SENT2: three entries, split at 'வேற'");
+    assertEqual(r2.entries.map((e) => e.amount).join(","), "100,2000,50", "v17 SENT2: amounts 100, 2000, 50");
+    assertEqual(r2.entries.map((e) => e.customerName).join(","), "ரவி,ரமேஷ்,சுரேஷ்", "v17 SENT2: names ரவி, ரமேஷ், சுரேஷ்");
+    assert(r2.entries.every((e) => e.type === "expense" && e.qty == null && e.unitPrice == null), "v17 SENT2: money given out, NO quantity (the old '× 100 ₹2,000' bug)");
+    assert(r2.entries.every((e) => e.category === "paid-to" && e.item === "கொடுத்தது"), "v17 SENT2: each is a 'paid to' entry");
+    const r1 = P17(SENT1);
+    assert(!r1.ok && (r1.entries || []).length === 0, "v17 SENT1: no amount spoken → nothing is saved (the sheet asks for amounts)");
+    const r3 = P17(SENT3);
+    assert(r3.ok && r3.entries.length === 1, "v17 SENT3: one entry");
+    const e3 = r3.entries[0];
+    assert(e3.type === "income" && e3.amount === 100 && e3.qty == null, "v17 SENT3: income ₹100, no quantity: " + JSON.stringify([e3.type, e3.amount, e3.qty]));
+    assertEqual(e3.item, "சம்பளம்", "v17 SENT3: the item is 'சம்பளம்', not the whole sentence");
+    assert(!L17.needsKindChoice(e3), "v17 SENT3: no 'income or expense?' question — the verb 'வந்து இருக்கு' says income");
+    assert(!e3.uncertain.type, "v17 SENT3: type is not a guess");
+  }
+  // 2. two-word compound verbs
+  {
+    const dir = (t) => { const e = ents(t)[0]; return e && e.type; };
+    for (const t of ["ரவிக்கு 500 கொடுத்து இருக்கேன்", "ரவிக்கு 500 கொடுத்திருக்கேன்", "ரவிக்கு 500 குடுத்து இருக்கேன்", "Ravi ku 500 koduthu irukken"]) assertEqual(dir(t), "expense", "v17 compound (gave): " + t);
+    for (const t of ["காசு வந்து இருக்கு 100", "பணம் வந்திருக்கு 100", "சம்பளம் வந்து இருக்காங்க 100", "காசு வந்து இருக்கு 100 இன்னைக்கு", "paisa vandhu irukku 100"]) assertEqual(dir(t), "income", "v17 compound (came → income): " + t);
+    for (const t of ["கேஸ் 1000 வாங்கி இருக்கேன்", "கேஸ் 1000 வாங்கிருக்கேன்", "பால் 100 கட்டி இருக்கேன்", "பால் 100 கட்டிருக்கேன்"]) assertEqual(dir(t), "expense", "v17 compound (bought / paid → expense): " + t);
+    assertEqual(dir("300 போட்டு இருக்கேன்"), "income", "v17 compound: '300 போட்டு இருக்கேன்' = put in = income");
+    assertEqual(ents("ரவிக்கு 300 போட்டு இருக்கேன்")[0].category, "paid-to", "v17 compound: 'ரவிக்கு 300 போட்டு இருக்கேன்' = money given to Ravi");
+    assertEqual(L17.normalizeSpokenVerbs("கொடுத்து இருக்கேன்"), "கொடுத்தேன்", "v17 normalizeSpokenVerbs: கொடுத்து இருக்கேன்");
+    assertEqual(L17.normalizeSpokenVerbs("வந்திருக்கு"), "வந்தது", "v17 normalizeSpokenVerbs: வந்திருக்கு");
+    assertEqual(L17.normalizeSpokenVerbs("வாங்கிருக்கேன்"), "வாங்கினேன்", "v17 normalizeSpokenVerbs: வாங்கிருக்கேன்");
+    // "they gave me" stays income
+    const g = ents("ரவி எனக்கு 500 கொடுத்து இருக்காங்க")[0];
+    assert(g && g.type === "income" && g.customerName === "ரவி", "v17 compound: 'ரவி எனக்கு 500 கொடுத்து இருக்காங்க' = Ravi gave me = income: " + JSON.stringify(g && [g.type, g.customerName]));
+  }
+  // 3. 'வேற' splits like a comma
+  {
+    for (const sep of ["வேற", "வேறே", ",", "அப்புறம்", "மற்றும்", "and"]) {
+      const r = P17("ரவிக்கு 100 கொடுத்தேன் " + sep + " ரமேஷ்க்கு 200 கொடுத்தேன்");
+      assertEqual(r.entries.map((e) => e.amount + e.customerName).join("|"), "100ரவி|200ரமேஷ்", "v17 separator '" + sep + "' splits into two entries");
+    }
+    const r = P17("டீ 50 வேற வடை 30");
+    assertEqual(r.entries.length, 2, "v17 'வேற' between two items: two entries");
+    assert(L17.parseCommand("tea 30 vera idli 20", {}).entries.length === 2, "v17 'vera' (Tanglish) splits too");
+  }
+  // 4. qty regression: a bare rupee amount is never a quantity
+  {
+    for (const t of [SENT2, "ரவிக்கு ₹100 கொடுத்து இருக்கேன் ரமேஷ்க்கு ₹2000 கொடுத்து இருக்கேன்", "ரவிக்கு 100 கொடுத்தேன், ரமேஷ்க்கு 100 கொடுத்தேன்"]) {
+      assert(ents(t).every((e) => e.qty == null), "v17 no qty from a bare amount: " + t);
+    }
+    const none = ents("ரவிக்கு 100 2000 கொடுத்தேன்")[0];
+    assert(none && none.qty == null, "v17 money given to a person never gets a quantity: " + JSON.stringify(none && [none.qty, none.amount]));
+    // explicit quantity patterns still work
+    const b1 = ents("5 banana 50")[0];
+    assert(b1.qty === 5 && b1.amount === 50, "v17 '5 banana 50' still quantity 5 × total 50");
+    const b2 = ents("banana 5 50")[0];
+    assert(b2.qty === 5 && b2.amount === 50, "v17 'banana 5 50' still quantity 5");
+    const t5 = ents("2 idli 20")[0];
+    assert(t5.qty === 2 && t5.amount === 40, "v17 '2 idli 20' keeps quantity (2 × ₹20)");
+    const k1 = ents("20 kg tomato 1000")[0];
+    assert(k1.qty === 20 && k1.amount === 1000, "v17 '20 kg tomato 1000' keeps quantity");
+    const m1 = ents("5 டீ")[0];
+    assert(m1.qty === 5, "v17 '5 டீ' keeps quantity");
+  }
+  // 5. never remember a full sentence as an item name
+  {
+    for (const t of ["இன்னைக்கு நல்ல வியாபாரம் ஆச்சு ரொம்ப சந்தோஷம் 100", "இன்னைக்கு கடைக்கு ஒருத்தர் வந்து ரொம்ப நேரம் பேசிட்டு போனார் 100 ரூபாய்"]) {
+      const e = ents(t)[0];
+      assert(e && e.longItem === true, "v17 long sentence flagged longItem: " + t);
+      assert(L17.isSentenceItem(e.item) === false && e.item.split(" ").length <= 3 && e.item.length <= 25, "v17 long sentence: the item stays short ('" + e.item + "')");
+      assert(e.note && e.note.length <= 80, "v17 long sentence goes into the note (≤80): " + e.note);
+    }
+    assert(L17.isSentenceItem("இன்னைக்கு சம்பளம் வந்து இருக்காங்க காசு வந்து இருக்கு"), "v17 isSentenceItem: Raja's remembered sentence");
+    assert(L17.isSentenceItem("a b c d"), "v17 isSentenceItem: > 3 words");
+    assert(L17.isSentenceItem("abcdefghijklmnopqrstuvwxyz"), "v17 isSentenceItem: > 25 chars");
+    assert(L17.isSentenceItem("ரவி கொடுத்தேன்"), "v17 isSentenceItem: sentence verb");
+    assert(!L17.isSentenceItem("banana") && !L17.isSentenceItem("gas cylinder") && !L17.isSentenceItem("வாழைப்பழம்"), "v17 isSentenceItem: ordinary item names are fine");
+    // remember is refused for sentences, even if asked
+    const kinds = L17.setItemKind({}, "இன்னைக்கு சம்பளம் வந்து இருக்காங்க காசு வந்து இருக்கு", "income");
+    assertEqual(Object.keys(kinds).length, 0, "v17 setItemKind refuses a sentence");
+    assertEqual(Object.keys(L17.setItemKind({}, "banana", "expense")).length, 1, "v17 setItemKind still remembers 'banana'");
+    // old remembered sentences are dropped when settings load
+    const old = { "இன்னைக்கு சம்பளம் வந்து இருக்காங்க காசு வந்து இருக்கு": { kind: "income", word: "இன்னைக்கு சம்பளம் வந்து இருக்காங்க காசு வந்து இருக்கு" }, banana: { kind: "expense", word: "banana" } };
+    const cleaned = L17.migrateV17({ itemKinds: old }).itemKinds;
+    assert(Object.keys(cleaned).length === 1 && cleaned.banana, "v17 migrateV17 drops a previously remembered sentence and keeps 'banana'");
+    // a long-item entry is never answered from memory
+    const e = ents("இன்னைக்கு நல்ல வியாபாரம் ஆச்சு ரொம்ப சந்தோஷம் 100")[0];
+    const sp = L17.splitUnknownItems([e], { [L17.itemWordKey(e.item)]: { kind: "income", word: e.item } });
+    assertEqual(sp.pending.length, 1, "v17 long item still asks (never answered from memory)");
+    const ak = L17.applyKind(e, "expense");
+    assert(ak.type === "expense" && ak.item === "செலவு", "v17 applyKind on a long item uses the plain 'செலவு'");
+    assertEqual(L17.clipText("abcdefghij klmnopqrst uvwxyz", 12), "abcdefghij…", "v17 clipText cuts at a word with …");
+    assertEqual(L17.clipText("short", 40), "short", "v17 clipText keeps short text");
+  }
+  // 6. payables ("I have to give") by voice / typing
+  {
+    const o = ents("சுரேஷுக்கு 500 கொடுக்கணும்")[0];
+    assert(o && o.ledgerKind === "owe" && o.customerName === "சுரேஷ்" && o.amount === 500, "v17 'சுரேஷுக்கு 500 கொடுக்கணும்' = a payable to Suresh: " + JSON.stringify(o && [o.ledgerKind, o.customerName, o.amount]));
+    for (const t of ["சுரேஷ்க்கு 500 தரணும்", "சுரேஷுக்கு 500 கொடுக்க வேண்டும்", "ரவி கிட்ட 1000 கடன் வாங்கினேன்", "I owe Ravi 500", "Suresh ku 500 kodukkanum", "सुरेश को 500 देना है"]) {
+      const e = ents(t)[0];
+      assert(e && e.ledgerKind === "owe" && e.amount > 0 && e.customerName, "v17 payable: " + t + " → " + JSON.stringify(e && [e.ledgerKind, e.customerName, e.amount]));
+    }
+    const two = P17("சுரேஷுக்கு 500 கொடுக்கணும் ரவிக்கு 200 கொடுக்கணும்");
+    assertEqual(two.entries.map((e) => e.ledgerKind + e.amount).join("|"), "owe500|owe200", "v17 two payables in one sentence");
+    // direction words that must NOT turn into a payable
+    const gave = ents("கர்ணனுக்கு 5000 கொடுத்தேன்")[0];
+    assert(gave.ledgerKind !== "owe" && gave.type === "expense" && gave.category === "paid-to", "v17 'கொடுத்தேன்' is still money given out");
+    const cr = ents("ரவி 2000 கடன்")[0];
+    assert(cr.ledgerKind !== "owe" && cr.type === "income" && cr.payMode === "credit" && cr.customerName === "ரவி", "v17 bare 'ரவி 2000 கடன்' stays: Ravi owes me (credit sale)");
+  }
+  // 7. due-date words
+  {
+    const t = P17("சுரேஷுக்கு 500 நாளைக்கு கொடுக்கணும்");
+    assertEqual(t.dueHint, "tomorrow", "v17 'நாளைக்கு' → dueHint tomorrow");
+    assert(t.entries[0].dueHint === "tomorrow" && t.entries[0].customerName === "சுரேஷ்" && t.entries[0].amount === 500, "v17 dueHint on the entry; the date word is not part of the name");
+    assertEqual(P17("Ravi 200 tomorrow kadan").dueHint, "tomorrow", "v17 'tomorrow' → dueHint");
+    assertEqual(P17("ரவி 200 நாளை மறுநாள் கடன்").dueHint, "day2", "v17 'நாளை மறுநாள்' → day after tomorrow");
+    assertEqual(P17("டீ 50").dueHint, undefined, "v17 no hint without a date word");
+    assertEqual(P17("இன்னைக்கு 100 போடு").dueHint, undefined, "v17 'இன்னைக்கு' is not a due date");
+    assertEqual(L17.resolveDue("tomorrow", "2026-12-01"), "2026-12-02", "v17 resolveDue tomorrow");
+    assertEqual(L17.resolveDue("day2", "2026-12-31"), "2027-01-02", "v17 resolveDue day2 across the year");
+    assertEqual(L17.resolveDue("2026-12-25", "2026-12-01"), "2026-12-25", "v17 resolveDue date");
+    assertEqual(L17.resolveDue("soon", "2026-12-01"), null, "v17 resolveDue unknown");
+  }
+  // 8. ledger maths: signed balance per person, 2-way totals
+  {
+    const mk = (o) => Object.assign({ id: "x" + Math.random().toString(36).slice(2, 8), type: "income", item: "x", amount: 0, date: "2026-12-01", payMode: "cash", customerName: "", createdAt: "2026-12-01T05:00:00.000Z", category: "" }, o);
+    const entries = [
+      mk({ id: "c1", payMode: "credit", customerName: "ரவி", amount: 500, item: "டீ", createdAt: "2026-12-01T04:00:00.000Z" }),
+      mk({ id: "g1", type: "expense", category: "paid-to", customerName: "Ravi", amount: 200, payMode: "upi", item: "கொடுத்தது", createdAt: "2026-12-01T06:00:00.000Z" }),
+      mk({ id: "r1", type: "income", category: "received-from", customerName: "கர்ணன்", amount: 300, item: "பெற்றது", createdAt: "2026-12-01T07:00:00.000Z" }),
+      mk({ id: "w1", type: "expense", category: "wage", customerName: "முருகன்", staffId: "s1", amount: 400 }),
+      mk({ id: "s1", type: "income", amount: 90, item: "idli" }),
+      mk({ id: "sale", type: "income", customerName: "குமார்", amount: 70, item: "டீ" })
+    ];
+    const settings = {
+      kadanPay: [{ id: "p1", name: "ரவி", amount: 100, method: "cash", at: "2026-12-01T08:00:00.000Z", date: "2026-12-01" }],
+      owes: [{ id: "o1", name: "Suresh", amount: 300, at: "2026-12-01T09:00:00.000Z", date: "2026-12-01" }]
+    };
+    const tl = L17.personTimeline(entries, settings);
+    assertEqual(tl.length, 5, "v17 timeline has 5 person movements (credit, gave, got, kadan pay, owe) — wages, plain sales ignored");
+    assertEqual(tl[0].kind, "owe", "v17 timeline newest first");
+    assert(tl.every((t) => t.name && t.time && t.date && ["cash", "upi", "credit", "owe"].indexOf(t.mode) !== -1), "v17 timeline rows carry name, time, date and a mode badge");
+    const gv = tl.find((t) => t.ref === "g1");
+    assert(gv.dir === "gave" && gv.mode === "upi" && gv.amount === 200, "v17 'gave' row: red direction, UPI badge");
+    assertEqual(tl.find((t) => t.ref === "r1").dir, "got", "v17 'got' row");
+    const pb = L17.personBalances(entries, settings);
+    const rav = pb.find((p) => p.name === "ரவி");
+    assertEqual(rav.bal, 600, "v17 Ravi (ரவி = Ravi): +500 credit +200 gave −100 paid = they owe me 600");
+    assertEqual(rav.owedToMe, 600, "v17 Ravi owedToMe");
+    assertEqual(rav.count, 3, "v17 Ravi: the two spellings are ONE person (3 movements)");
+    assertEqual(pb.find((p) => p.name === "கர்ணன்").bal, -300, "v17 Karnan gave me 300 = I owe him 300");
+    assertEqual(pb.find((p) => p.name === "Suresh").iOwe, 300, "v17 Suresh: I owe 300");
+    const tot = L17.twoWayTotals(pb);
+    assertEqual(tot.receivable, 600, "v17 totals: they owe me 600");
+    assertEqual(tot.payable, 600, "v17 totals: I owe 600 (Karnan 300 + Suresh 300)");
+    assertEqual(tot.net, 0, "v17 totals: net");
+    assertEqual(tot.receivableCount + "/" + tot.payableCount + "/" + tot.all, "1/2/3", "v17 totals: counts");
+    assertEqual(L17.filterPeople(pb, "owe-me").length, 1, "v17 filter: they owe me");
+    assertEqual(L17.filterPeople(pb, "i-owe").length, 2, "v17 filter: I owe them");
+    assertEqual(L17.filterPeople(pb, "all").length, 3, "v17 filter: all");
+    // settling brings a person to zero
+    const settled = L17.personBalances(entries, Object.assign({}, settings, { kadanPay: settings.kadanPay.concat([{ id: "p2", name: "Ravi", amount: 600, method: "upi", at: "2026-12-01T10:00:00.000Z" }]) }));
+    { const sr = settled.find((p) => p.key === L17.nameKey("ரவி")); assert(!sr || sr.settled === true || sr.bal === 0, "v17 paying the rest settles Ravi"); }
+    const led = L17.personLedger(entries, settings, "ravi");
+    assertEqual(led.txs.length, 3, "v17 personLedger finds the person in any spelling");
+    assertEqual(L17.personLedger(entries, settings, "Nobody").txs.length, 0, "v17 personLedger of an unknown name is empty");
+    // never changes the day's income / expense
+    const totals = L17.computeTotals(entries, "2026-12-01");
+    assertEqual(totals.income, 500 + 300 + 90 + 70, "v17 today's income is unchanged by owes / ledger");
+    // owes
+    const ow = L17.addOwe([], { name: "Suresh", amount: 250, note: "gas", now: Date.parse("2026-12-02T05:00:00Z") });
+    assert(ow.ok && ow.owes.length === 1 && ow.rec.date, "v17 addOwe");
+    assertEqual(L17.addOwe([], { name: "", amount: 5 }).ok, false, "v17 addOwe needs a name");
+    assertEqual(L17.addOwe([], { name: "A", amount: 0 }).ok, false, "v17 addOwe needs an amount");
+    assertEqual(L17.removeOwe(ow.owes, ow.rec.id).owes.length, 0, "v17 removeOwe");
+  }
+  // 9. reminders: due today / overdue, done, settle
+  {
+    const entries = [{ id: "c1", type: "income", payMode: "credit", customerName: "ரவி", amount: 500, date: "2026-11-20", createdAt: "2026-11-20T05:00:00.000Z", item: "டீ" }];
+    const settings = { owes: [{ id: "o1", name: "Suresh", amount: 300, date: "2026-11-25", at: "2026-11-25T05:00:00.000Z" }] };
+    let rem = [];
+    const a = L17.addReminder(rem, { name: "ரவி", due: "2026-11-29", note: "கேளு", today: "2026-12-01" });
+    assert(a.ok && a.rec.due === "2026-11-29", "v17 addReminder date");
+    rem = a.reminders;
+    rem = L17.addReminder(rem, { name: "Suresh", due: "today", today: "2026-12-01" }).reminders;
+    rem = L17.addReminder(rem, { name: "Future", due: "2026-12-10", today: "2026-12-01" }).reminders;
+    assertEqual(L17.addReminder(rem, { name: "X", due: "bogus" }).ok, false, "v17 addReminder rejects a bad date");
+    const people = L17.personBalances(entries, settings);
+    const due = L17.dueReminders(rem, "2026-12-01", people);
+    assertEqual(due.length, 2, "v17 two reminders due (one overdue, one today); the future one is not shown");
+    assertEqual(due[0].name, "ரவி", "v17 most overdue first");
+    assert(due[0].status === "overdue" && due[0].overdueDays === 2 && due[0].dir === "receive" && due[0].amount === 500, "v17 overdue Ravi: 2 days late, receive ₹500: " + JSON.stringify([due[0].status, due[0].overdueDays, due[0].dir, due[0].amount]));
+    assert(due[1].status === "today" && due[1].dir === "pay" && due[1].amount === 300, "v17 today Suresh: pay ₹300");
+    // one open reminder per person: a new date replaces the old open one
+    const again = L17.addReminder(rem, { name: "Ravi", due: "2026-12-05", today: "2026-12-01" }).reminders;
+    assertEqual(again.filter((r) => L17.nameKey(r.name) === L17.nameKey("ரவி") && !r.doneAt).length, 1, "v17 one open reminder per person");
+    // done
+    const d = L17.markReminderDone(rem, due[0].id, Date.parse("2026-12-01T10:00:00Z"));
+    assert(d.ok && d.rec.doneAt, "v17 markReminderDone");
+    assertEqual(L17.dueReminders(d.reminders, "2026-12-01", people).length, 1, "v17 a done reminder leaves the strip");
+    // settled person → nothing left to remind
+    const settledPeople = L17.personBalances(entries, { kadanPay: [{ id: "p", name: "ரவி", amount: 500, at: "2026-11-30T05:00:00.000Z" }], owes: [] });
+    assertEqual(L17.dueReminders(rem, "2026-12-01", settledPeople).length, 0, "v17 settled people are not reminded");
+    assertEqual(L17.removeReminder(rem, rem[0].id).reminders.length, rem.length - 1, "v17 removeReminder");
+    assertEqual(L17.openReminderFor(rem, "ravi") ? L17.openReminderFor(rem, "ரவி").name : "", "ரவி", "v17 openReminderFor any spelling");
+    assertEqual(L17.daysBetweenISO("2026-12-30", "2027-01-02"), 3, "v17 daysBetweenISO");
+  }
+  // 10. WhatsApp text + link, phones, migration, backup merge
+  {
+    for (const lang of ["ta", "en", "hi", "mr"]) {
+      const rcv = L17.reminderMessage(lang, { name: "ரவி", amount: 2500, dir: "receive", shop: "இட்லி கடை", due: "2026-12-05" });
+      const pay = L17.reminderMessage(lang, { name: "ரவி", amount: 2500, dir: "pay", shop: "இட்லி கடை" });
+      assert(/ரவி/.test(rcv) && /₹2,500/.test(rcv) && /05-12-2026/.test(rcv), "v17 WhatsApp text (" + lang + ", they owe me) has name, amount, date");
+      assert(/₹2,500/.test(pay) && pay !== rcv, "v17 WhatsApp text (" + lang + ", I owe) differs");
+    }
+    assert(/[\u0B80-\u0BFF]/.test(L17.reminderMessage("ta", { name: "A", amount: 1, dir: "receive" })), "v17 Tamil message is Tamil");
+    assert(!/[\u0B80-\u0BFF]/.test(L17.reminderMessage("en", { name: "A", amount: 1, dir: "receive" })), "v17 English message is English");
+    const u = L17.whatsappUrl("98765 43210", "வணக்கம் ₹5");
+    assert(u.indexOf("https://wa.me/919876543210?text=") === 0 && u.indexOf(encodeURIComponent("வணக்கம்")) > 0, "v17 wa.me link: 10-digit number gets 91, text is encoded: " + u);
+    assert(L17.whatsappUrl("", "hi").indexOf("https://wa.me/?text=") === 0, "v17 wa.me link without a number opens the contact picker");
+    assert(L17.whatsappUrl("123", "hi").indexOf("https://wa.me/?text=") === 0, "v17 a short / invalid number is ignored");
+    assertEqual(JSON.stringify(L17.normalizePhones({ a: "98765-43210", b: "12", c: "+91 98765 43211" })), JSON.stringify({ a: "9876543210", c: "919876543211" }), "v17 normalizePhones");
+    const m = L17.migrateV17({});
+    assert(Array.isArray(m.owes) && Array.isArray(m.reminders) && m.peoplePhones && typeof m.peoplePhones === "object", "v17 migrateV17 adds empty owes / reminders / phones to old data");
+    const mb = L17.mergeBackups(
+      { entries: [], settings: { owes: [{ id: "o1", name: "A", amount: 5 }], reminders: [{ id: "r1", name: "A", due: "2026-12-01" }], peoplePhones: { a: "9876543210" } } },
+      { entries: [], settings: { owes: [{ id: "o2", name: "B", amount: 7 }], reminders: [{ id: "r1", name: "A", due: "2026-12-01", doneAt: "2026-12-01T05:00:00Z" }], peoplePhones: { b: "9876543211" } } }
+    );
+    assertEqual(mb.settings.owes.length, 2, "v17 merge-restore unions payables");
+    assert(mb.settings.reminders.length === 1 && mb.settings.reminders[0].doneAt, "v17 merge-restore: a reminder done on the other phone stays done");
+    assertEqual(Object.keys(mb.settings.peoplePhones).sort().join(","), "a,b", "v17 merge-restore unions phone numbers");
+  }
+  // 11. older behaviour kept
+  {
+    assertEqual(ents("ரவிக்கு 2000, முருகனுக்கு 350 கொடுத்தேன்").length, 2, "v17 older: two people, one verb");
+    assertEqual(ents("100 டீ ரவி பேருக்கு 50 வடை குமார் பேருக்கு").length, 2, "v17 older: name markers");
+    assertEqual(P17("30 kazhi 50 varudhu").paired, true, "v17 older: spend / earn pair");
+    assertEqual(ents("கர்ணனுக்கு ஐயாயிரம் கொடுத்தேன், ரெண்டாயிரம் இவனுக்கு கொடுத்தேன், நூறு ரூவா எனக்கு profit").length, 3, "v17 older: the v16 sentence still gives 3 entries");
+  }
+  // 12. wiring
+  {
+    const fs17 = require("fs");
+    const app17 = fs17.readFileSync(require("path").join(__dirname, "..", "app.js"), "utf8");
+    const html17 = fs17.readFileSync(require("path").join(__dirname, "..", "index.src.html"), "utf8");
+    for (const id of ["twoWay", "peopleView", "timelineView", "kadanBookWrap", "pledger", "dueStrip", "btnPeople"]) assert(new RegExp('id="' + id + '"').test(html17), "v17 wiring: #" + id + " exists");
+    assert(/L\.personBalances/.test(app17) && /L\.personTimeline/.test(app17) && /L\.dueReminders/.test(app17) && /L\.reminderMessage/.test(app17), "v17 wiring: app uses the ledger / reminder logic");
+    assert(/ledgerKind === "owe"/.test(app17), "v17 wiring: payables go to settings.owes, not into today's entries");
+    assert(/longItem/.test(app17) && /isSentenceItem/.test(app17), "v17 wiring: the Remember guard is in the app");
+    assert(/migrateV17/.test(app17) && /owes: parsed && parsed\.owes/.test(app17) && /reminders: parsed && parsed\.reminders/.test(app17), "v17 wiring: settings load / save the new lists");
+    assert(/-webkit-line-clamp: 2/.test(html17) && /#toastMsg \{ max-height/.test(html17), "v17 wiring: the toast is capped");
+    const D17 = require("../i18n.js").DICT;
+    for (const k of ["They owe me", "I owe them", "Credit book", "People", "Timeline", "Gave", "Got", "Reminder", "WhatsApp reminder", "Due reminders", "Paid / Done", "I have to give", "Reminder set ✓", "Done"]) assert(D17[k] && D17[k].hi && D17[k].mr, "v17 i18n: " + k);
+    const H17 = require("../help-core.js");
+    const faq = H17.SECTIONS.find((x) => x.id === "faq");
+    assert(faq.qa.length >= 16, "v17 help: FAQ grew (" + faq.qa.length + ")");
+    for (const lang of ["ta", "en", "hi", "mr"]) {
+      const txt = JSON.stringify(faq.qa.map((q) => [q.q[lang], q.a[lang]]));
+      assert(/GPay/.test(txt) && /WhatsApp/.test(txt) && /⏰/.test(txt) && /💬/.test(txt) && /📒/.test(txt) && /🕒/.test(txt), "v17 help (" + lang + "): FAQ explains the GPay-style ledger, 2-way kadan, reminders, WhatsApp");
+      assert(lang === "ta" ? /இருக்கேன்/.test(txt) && /வேற/.test(txt) : /irukken/.test(txt) && /vera/.test(txt), "v17 help (" + lang + "): FAQ explains the two-word verbs and 'vera'");
+    }
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
