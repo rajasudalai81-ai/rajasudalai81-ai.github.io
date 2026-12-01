@@ -105,6 +105,14 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
 
+## People ledger, 2-way kadan and reminders (v17)
+- **Voice fixes (real phone):** the spoken two-word verbs `கொடுத்து இருக்கேன் / கொடுத்திருக்கேன்`, `வந்து இருக்கு / வந்திருக்கு / வந்து இருக்காங்க`, `வாங்கி இருக்கேன் / வாங்கிருக்கேன்`, `போட்டு இருக்கேன்`, `கட்டி இருக்கேன்` are understood; `வேற / வேறே` splits a sentence like a comma; "காசு/பணம்/சம்பளம் வந்து இருக்கு 100" is plain income; a bare ₹ amount is never a quantity (no more "× 100 ₹2,000"); a whole sentence is never remembered as an item name.
+- **Credit tab → 2-way kadan:** two big tiles — **அவர்கள் தரணும்** (they owe me) and **நான் கொடுக்கணும்** (I owe them) — with totals, filter pills (All / They owe me / I owe them) and three views: 📒 Credit book (the old list, still the default), 👥 People, 🕒 Timeline (GPay-style: avatar, name, time, date header, green `+₹` / red `-₹`, Cash / UPI / Credit badge, note). Today also has a 👥 button.
+- **Person ledger:** tap anyone → net balance on top ("அவர்கள் தர வேண்டும் ₹X" / "நான் கொடுக்க வேண்டும் ₹X"), the full list oldest→newest with a running balance, and buttons ＋ கொடுத்தேன் (Gave), ＋ வந்தது (Got), ＋ I owe, ⏰ Reminder, 💬 WhatsApp reminder (one tap, polite Tamil / English / Hindi / Marathi message; add the number once with 📱 to go straight to the contact).
+- **Reminders:** optional due date (Today / Tomorrow / in 3 days / in a week / pick a date) + note. Voice and typing understand "நாளைக்கு", "நாளை மறுநாள்", "tomorrow". Today shows a compact, dismissible **⏰ Due reminders** strip at the top for reminders due today or overdue (1-tap ✓ Done and 💬 WhatsApp).
+- **Voice / quick entry both ways:** `சுரேஷுக்கு 500 கொடுக்கணும்` (I owe), `ரவி 2000 கடன்` (they owe me), `கர்ணனுக்கு 5000 கொடுத்தேன்` (I gave).
+- Existing data is never rewritten: balances are computed from credit sales, "paid to / received from" entries and kadan payments; only `settings.owes`, `settings.reminders` and `settings.peoplePhones` are new. Tests: `node tests/ui-smoke.js --only-v17`.
+
 ## Header on narrow phones (v16.1)
 - On 360px-wide phones the shop name now has room next to the ? / theme / 🔒 / ⚙ buttons (two lines if needed; full name on long-press), and the page no longer scrolls sideways. Test: `node tests/ui-smoke.js --only-v16`.
 
