@@ -48,6 +48,7 @@ module.exports.run = async function run(ctx) {
     await page.waitForSelector("#langFirst:not([hidden])");
     await page.evaluate((l) => document.querySelector('[data-firstlang="' + l + '"]').click(), lang || "ta");
     await page.waitForFunction(() => document.getElementById("langFirst").hidden);
+    await page.evaluate(() => { const w = document.getElementById("shopFirst"); if (w && !w.hidden) document.getElementById("wizSkip").click(); }); // v18: skip the shop wizard
     return page;
   }
   const entries = (page) => page.evaluate(() => { const d = JSON.parse(localStorage.getItem("kadai-tracker-v3") || "[]"); return (Array.isArray(d) ? d : d.entries || []).filter((e) => !e.deleted); });

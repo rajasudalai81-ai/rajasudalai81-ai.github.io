@@ -32,6 +32,7 @@ module.exports.run = async function run(ctx) {
     await page.waitForSelector("#langFirst:not([hidden])");
     await page.evaluate((l) => document.querySelector('[data-firstlang="' + l + '"]').click(), lang || "en");
     await page.waitForFunction(() => document.getElementById("langFirst").hidden);
+    await page.evaluate(() => { const w = document.getElementById("shopFirst"); if (w && !w.hidden) document.getElementById("wizSkip").click(); }); // v18: skip the shop wizard
   }
   const click = (page, sel) => page.evaluate((s) => { const b = document.querySelector(s); if (!b) throw new Error("no " + s); b.scrollIntoView({ block: "center" }); b.click(); }, sel);
   const visible = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; }, sel);
