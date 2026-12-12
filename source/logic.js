@@ -1524,8 +1524,16 @@
     { names: ["கொத்தமல்லி", "kothamalli", "coriander", "dhaniya", "धनिया", "कोथिंबीर", "kothimbir"], nameTa: "கொத்தமல்லி", nameEn: "Coriander" },
     { names: ["காய்கறி", "kaaykari", "vegetable", "vegetables", "सब्जी", "भाजी", "sabzi", "sabji", "subzi"], nameTa: "காய்கறி", nameEn: "Vegetables" },
     { names: ["பால்", "paal", "paal", "milk", "दूध", "दुध", "doodh", "dudh"], nameTa: "பால்", nameEn: "Milk", ambiguous: true },
-    { names: ["வாடகை", "vaadagai", "rent", "किराया", "भाडे", "भाड़ा", "kiraya", "kiraaya", "bhade"], nameTa: "வாடகை", nameEn: "Rent" },
-    { names: ["தண்ணீர்", "thanneer", "water", "पानी", "पाणी", "paani"], nameTa: "தண்ணீர்", nameEn: "Water" }
+    { names: ["வாடகை", "vaadagai", "rent", "किराया", "भाडे", "भाडं", "भाड़ा", "kiraya", "kiraaya", "bhade", "bhada", "bhaada"], nameTa: "வாடகை", nameEn: "Rent" },
+    { names: ["தண்ணீர்", "thanneer", "water", "पानी", "पाणी", "paani"], nameTa: "தண்ணீர்", nameEn: "Water" },
+    // v18.1: Mumbai stall purchases — always an expense, never asks Varavu / Selavu
+    { names: ["துவரம் பருப்பு", "பருப்பு", "paruppu", "toor dal", "tur dal", "dal", "daal", "dhal", "दाल", "डाळ", "तूर डाळ"], nameTa: "பருப்பு", nameEn: "Dal", strict: true },
+    { names: ["கடலை மாவு", "kadalai maavu", "besan", "बेसन"], nameTa: "கடலை மாவு", nameEn: "Besan", strict: true },
+    { names: ["கரண்ட் பில்", "current bill", "light bill", "lightbill", "bijli bill", "bijli", "electricity", "mseb", "बिजली बिल", "बिजली", "लाइट बिल", "लाईट बिल", "वीज बिल", "वीजबिल", "वीज"], nameTa: "கரண்ட் பில்", nameEn: "Electricity bill", strict: true },
+    { names: ["பேப்பர் கப்", "பேப்பர் பிளேட்", "paper cup", "paper cups", "paper plate", "paperkap", "पेपरकैप", "पत्रावळी", "पन्नी", "panni", "thaili", "थैली", "पिशवी", "pishvi", "carry bag", "கவர்", "plastic cover"], nameTa: "கவர் / கப்", nameEn: "Cups / covers", strict: true },
+    { names: ["பிரெட்", "பாவ்", "pav", "paav", "bread", "ब्रेड", "पाव", "पाँव"], nameTa: "பாவ் / பிரெட்", nameEn: "Pav / Bread", strict: true, not: /bhaji|भाजी|vada|वडा|misal|मिसळ|usal|उसळ|sandwich|burger|\bbhurji\b/i },
+    { names: ["ஆட்டோ", "டெம்போ", "auto", "tempo", "ऑटो", "रिक्षा", "टेम्पो"], nameTa: "ஆட்டோ", nameEn: "Auto / transport", strict: true },
+    { names: ["இஞ்சி", "inji", "ginger", "adrak", "अदरक", "आलं"], nameTa: "இஞ்சி", nameEn: "Ginger", strict: true }
   ];
 
   const TYPE_EXPENSE_RE = /(?:செலவு|selavu|selavu|expense|expenses|vaangunadhu|vaangunaathu|vaangunathu|vaanguna|vaanginen|vaangitten|வாங்குனது|வாங்கினேன்|வாங்கியது|வாங்கினது|spent|purchase|kharcha|கர்ச்சு)/i;
@@ -1551,6 +1559,15 @@
     for (const row of list) {
       for (const n of row.names) {
         const re = new RegExp(n.charCodeAt(0) < 128 ? "\\b" + escapeReg(n) + "\\b" : escapeReg(n), "i");
+        // v18.1: rows marked strict (short Mumbai words like "pav", "dal", "auto") must match as whole words, never inside another word
+        if (row.strict && row.not && row.not.test(text)) continue; // e.g. "pav bhaji" / "vada pav" are dishes, not bread
+        if (row.strict && n.charCodeAt(0) < 128) { if (re.test(lower) && (!best || n.length > best.len)) best = { row, len: n.length, raw: n }; continue; }
+        if (row.strict && /[\u0900-\u097F]/.test(n)) {
+          // Devanagari: whole word, or word + a case suffix (पावचे, पाव ला) — never inside another word (पावभाजी)
+          const dre = new RegExp("(?<![\\u0900-\\u097F])" + escapeReg(n) + "(?:(?:" + Array.from(DEVA_SUFFIXES).sort((x, y) => y.length - x.length).map(escapeReg).join("|") + ")(?![\\u0900-\\u097F])|(?![\\u0900-\\u097F]))");
+          if (dre.test(text) && (!best || n.length > best.len)) best = { row, len: n.length, raw: n };
+          continue;
+        }
         if (re.test(n.charCodeAt(0) < 128 ? lower : text) || lower.includes(n.toLowerCase()) || text.indexOf(n) !== -1) {
           if (!best || n.length > best.len) best = { row, len: n.length, raw: n };
         }
@@ -1571,7 +1588,9 @@
     const extras = {
       dosa: ["தோசை", "dosai", "thosai", "thosa", "dose", "dosai", "डोसा", "दोसा", "डोसे", "dhosa"],
       idli: ["இட்லி", "இட்ளி", "idly", "itli", "iddly", "iddli", "idlee", "इडली", "इडली", "इटली", "idali"],
-      tea: ["டீ", "தேநீர்", "tee", "chaya", "chaaya", "chai", "saya", "சாய்", "चाय", "चहा", "chay", "chaay", "chaha"],
+      tea: ["டீ", "தேநீர்", "tee", "chaya", "chaaya", "chai", "saya", "சாய்", "चाय", "चहा", "chay", "chaay", "chaha",
+        // v18.1 Mumbai tapri: cutting (half glass) / kadak (strong) tea
+        "cutting chai", "cutting tea", "kadak chai", "kadak tea", "cutting", "kadak", "கட்டிங் டீ", "கட்டிங் சாய்", "கட்டிங்", "कटिंग चाय", "कटिंग चहा", "कटिंग", "कटींग", "कड़क चाय", "कडक चहा", "कड़क", "कडक"],
       coffee: ["காபி", "கோபி", "kaapi", "kapi", "kopi", "cafe", "kofi", "कॉफी", "कोफी", "काफी", "कॉफ़ी", "kaafi"],
       vada: ["வடை", "vadai", "wada", "vadai", "वडा", "वडे"],
       pongal: ["பொங்கல்", "pongal", "ven pongal", "venpongal", "पोंगल"]
@@ -1897,7 +1916,7 @@
       list.push({ names: row.names, nameTa: row.nameTa, nameEn: row.nameEn, price: row.price, unit: row.unit, id: row.id, kind: "sale", menu: true });
     });
     EXPENSE_ITEMS.forEach((row) => {
-      list.push({ names: row.names, nameTa: row.nameTa, nameEn: row.nameEn, kind: "expense", ambiguous: !!row.ambiguous });
+      list.push({ names: row.names, nameTa: row.nameTa, nameEn: row.nameEn, kind: "expense", ambiguous: !!row.ambiguous, strict: !!row.strict, not: row.not || null });
     });
     return list;
   }
@@ -1911,7 +1930,11 @@
       for (const n of row.names) {
         if (!n) continue;
         const isLatin = n.charCodeAt(0) < 128;
-        const re = new RegExp(isLatin ? "\\b" + escapeReg(n) + "\\b" : escapeReg(n), "ig");
+        if (row.strict && row.not && row.not.test(raw)) continue;
+        let src = isLatin ? "\\b" + escapeReg(n) + "\\b" : escapeReg(n);
+        // v18.1: strict Devanagari names match as a whole word (+ case suffix) — "पाव" is not inside "पावभाजी"
+        if (row.strict && /[\u0900-\u097F]/.test(n)) src = "(?<![\\u0900-\\u097F])" + escapeReg(n) + "(?:(?:" + Array.from(DEVA_SUFFIXES).sort((x, y) => y.length - x.length).map(escapeReg).join("|") + ")(?![\\u0900-\\u097F])|(?![\\u0900-\\u097F]))";
+        const re = new RegExp(src, "ig");
         const hay = isLatin ? lower : raw;
         re.lastIndex = 0;
         let m;
@@ -2996,7 +3019,7 @@
     "aaj", "kal", "abhi", "bhai", "bhaiya", "ji", "sir", "please", "plz", "ok", "okay", "haan", "ha", "to", "for", "of", "a", "an", "the", "and", "in", "on", "at", "is", "was",
     "it", "this", "that", "today", "now", "total", "only", "ku", "kku", "ah", "la", "le", "inniki", "innikku", "ippo", "naa", "nga", "anna", "akka", "sari", "seri",
     "chya", "cha", "chi", "che", "sathi", "zale", "kela", "kele", "karo", "kar", "do", "de", "dena", "bhi", "ye", "yeh", "wo", "vo", "rupay", "ruva", "ruvaa", "ruwa", "rupiya",
-    "pls", "aa", "o", "ae", "ennaku", "enakku", "unakku", "please.", "with",
+    "pls", "aa", "o", "ae", "ennaku", "enakku", "unakku", "please.", "with", "parcel", "parcels", "पार्सल", "பார்சல்",
     "இன்னைக்கு", "இன்றைக்கு", "இன்னைக்கும்", "அதுல", "அதில்", "அதுலயும்", "காசு", "பணம்", "kaasu", "kasu", "panam", "வந்து", "இருக்கு", "இருக்கேன்", "இருக்காங்க", "இருக்கான்", "இருக்கார்", "நாளைக்கு", "நாளை", "money",
     "எனக்கு", "எனக்கும்", "நமக்கு", "ஆனது", "ஆச்சு", "ஆச்சி", "ஆகுது", "aanadhu", "aanathu", "aachu", "aagudhu",
     "க்கு", "கு", "இன்னிக்கு", "இன்று", "இப்போ", "இப்ப", "சரி", "அண்ணா", "அண்ணே", "அக்கா", "மொத்தம்", "ஆ", "தான்", "இந்த", "அந்த", "ரூவா", "ரூபாய்", "ரூபா", "ருபாய்", "ஓகே", "சார்",
@@ -3007,7 +3030,9 @@
   const NAME_BLOCK = new Set([
     "dukan", "dukaan", "दुकान", "ghar", "घर", "shop", "kadai", "கடை", "gaadi", "गाडी", "bijli", "बिजली", "light", "bill", "बिल", "maal", "माल",
     "saman", "सामान", "staff", "pagar", "पगार", "salary", "sambalam", "சம்பளம்", "கரண்ட்", "current", "my", "his", "her", "our", "customer", "aadmi", "आदमी",
-    "cash", "upi", "kadan", "credit", "udhaar", "baaki", "online"
+    "cash", "upi", "kadan", "credit", "udhaar", "baaki", "online",
+    "पाव", "ब्रेड", "चटणी", "दही", "सांबार", "पनीर", "बटाटा", "पन्नी", "कप", "थैली", "पिशवी", "भाजी", "डाळ", "दाल", "बेसन", "तेल", "साखर", "चहा", "दूध", "कांदा", "वडा", "समोसा", "भजी", "आलं",
+    "pav", "bread", "chutney", "dahi", "paneer", "sambar", "cup", "panni", "thaili", "dal", "besan"
   ]);
   const INDIAN_STATE_CODES = /^(?:AN|AP|AR|AS|BR|CG|CH|DD|DL|DN|GA|GJ|HP|HR|JH|JK|KA|KL|LA|LD|MH|ML|MN|MP|MZ|NL|OD|OR|PB|PY|RJ|SK|TN|TR|TS|UK|UP|WB)$/i;
   const CMD_VEHICLE_KEY_RE = /(?:vandi|vaandi|vehicle|vaahanam|gaadi|gadi|गाडी|गाड़ी|वाहन|வண்டி|வாகன(?:ம்)?(?:\s*எண்)?)\s*(?:no\.?|number|नंबर|எண்)?\s*[:\-]?\s*([A-Za-z]{2}\s*-?\s*\d{1,2}\s*-?\s*[A-Za-z]{1,3}\s*-?\s*\d{1,4})/i;
@@ -3695,6 +3720,15 @@
     [/வாங்கி(?:\s*இ|யி)?ருக்(?:கேன்|கிறேன்|கோம்|கிறோம்)/g, "வாங்கினேன்"],
     [/போட்(?:டு\s*இ|டி|டுயி)ருக்(?:கேன்|கிறேன்|கோம்)/g, "போட்டேன்"],
     [/கட்டி(?:\s*இ|யி)?ருக்(?:கேன்|கிறேன்|கோம்|கிறோம்)/g, "கட்டினேன்"],
+    // v18.1: "தந்தேன்" (I gave) / "தந்தான்" (he gave me) and the spoken "-ஆச்சு" endings map to the base verb
+    [/(?:கொடு|குடு)த்தாச்சு(?![\u0B80-\u0BFF])/g, "கொடுத்தேன்"],
+    [/தந்(?:தேன்|தோம்|துட்டேன்|திட்டேன்|துட்டோம்|திருக்கேன்|திருக்கோம்)(?![\u0B80-\u0BFF])/g, "கொடுத்தேன்"],
+    [/தந்(?:தான்|தாள்|தார்|தாரு|தாங்க|தாச்சு|தா|திருக்கான்|திருக்காங்க|திருக்கார்|திருக்காரு|திருக்காள்)(?![\u0B80-\u0BFF])/g, "கொடுத்தான்"],
+    [/வந்தாச்சு(?![\u0B80-\u0BFF])/g, "வந்தது"],
+    [/வாங்கி(?:யாச்சு|ட்டாச்சு|யாச்சி)(?![\u0B80-\u0BFF])|வாங்குனாச்சு/g, "வாங்கினேன்"],
+    [/போட்(?:டாச்சு|டாச்சி)(?![\u0B80-\u0BFF])/g, "போட்டேன்"],
+    [/கட்டி(?:யாச்சு|ட்டாச்சு)(?![\u0B80-\u0BFF])/g, "கட்டினேன்"],
+    [/(?:வித்|விற்)(?:தாச்சு|றாச்சு|டாச்சு|தாச்சி)(?![\u0B80-\u0BFF])|விற்றாச்சு/g, "விற்றது"],
     // Tanglish
     [/\b(?:kodu|kudu)t{1,2}h?(?:u\s*)?irukk?(?:en|aen|om)\b/gi, "koduthen"],
     [/\b(?:kodu|kudu)t{1,2}h?(?:u\s*)?irukk?(?:an|aan|aanga|ar|aar)\b/gi, "koduthan"],
@@ -3708,11 +3742,86 @@
     [/(?:கொடுக்க|குடுக்க|தர)\s*(?:ணும்|னும்|ணுமாம்|வேணும்|வேண்டும்|வேண்டியது|வேண்டி\s*இருக்கு|வேண்டியிருக்கு|ணும|னும|வேண்டி)/g, "கொடுக்கணும்"],
     [/கடன்\s*(?:வாங்கினேன்|வாங்குனேன்|வாங்கிட்டேன்|வாங்கியிருக்கேன்|வாங்கி\s*இருக்கேன்|வாங்கிருக்கேன்)/g, " கடன்வாங்கினேன் "],
     [/\b(?:kodukk?anum|kudukk?anum|tharanum|taranum|tharavendum)\b/gi, "கொடுக்கணும்"],
-    [/\bi\s+owe\b/gi, "owe"]
+    [/\bi\s+owe\b/gi, "owe"],
+    // v18.1: "रमेश को 500 देना बाकी" / "रमेशला 500 द्यायचे बाकी" = I owe; "रमेश 500 लेना है" / "रमेश 500 घ्यायचे आहेत" = they owe me
+    [/(?<![\u0900-\u097F])(?:देना|देने|द्यायचे|द्यायची|द्यायचा)\s*(?:बाकी|बाक़ी)(?![\u0900-\u097F])|\b(?:dena|dene|dyaych[ei])\s*(?:baaki|baki)\b/gi, "देना है"],
+    [/(?<![\u0900-\u097F])(?:लेना|लेने|घ्यायचे|घ्यायची|घ्यायचा)\s*(?:है|हैं|आहे|आहेत|बाकी|बाक़ी)(?![\u0900-\u097F])|\b(?:lena|lene|ghyaych[ei])\s*(?:hai|hain|aahe|aahet|baaki|baki)\b/gi, "கடன்"]
   ];
   const OWE_WORDS = ["கொடுக்கணும்", "கடன்வாங்கினேன்", "owe", "owes", "dena hai", "dena h", "denge", "देना है", "देना हैं", "देने हैं", "द्यायचे आहे", "द्यायचे आहेत", "द्यायचेत", "dyaycha ahe", "dyaychet"];
+  /* ---- v18.1: spoken halves / quarters ("மூணரை", "साडे तीनशे", "पावणे दोनशे", "पाव किलो") become plain numbers ---- */
+  const TA_HALVES = {
+    "ஒன்றரை": 1.5, "ஒண்ணரை": 1.5, "ஒன்னரை": 1.5, "இரண்டரை": 2.5, "ரெண்டரை": 2.5, "ரெண்டறை": 2.5,
+    "மூன்றரை": 3.5, "மூணரை": 3.5, "மூனரை": 3.5, "மூணறை": 3.5, "நான்கரை": 4.5, "நாலரை": 4.5, "நாலறை": 4.5,
+    "ஐந்தரை": 5.5, "அஞ்சரை": 5.5, "அஞ்சறை": 5.5, "ஆறரை": 6.5, "ஏழரை": 7.5, "எட்டரை": 8.5, "ஒன்பதரை": 9.5, "ஒம்பதரை": 9.5, "ஒம்போதரை": 9.5, "பத்தரை": 10.5
+  };
+  const TA_HALF_RE = new RegExp("(?<![\\u0B80-\\u0BFF])(" + Object.keys(TA_HALVES).sort((a, b) => b.length - a.length).join("|") + ")(?![\\u0B80-\\u0BFF])", "g");
+  const DV_NUM = { "दो": 2, "दोन": 2, "तीन": 3, "चार": 4, "पाँच": 5, "पांच": 5, "पाच": 5, "छह": 6, "छः": 6, "सहा": 6, "सात": 7, "आठ": 8, "नौ": 9, "नऊ": 9, "दस": 10, "दहा": 10,
+    "do": 2, "don": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "paach": 5, "chhe": 6, "chhah": 6, "saha": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "daha": 10 };
+  const DV_NUM_ALT = Object.keys(DV_NUM).sort((a, b) => b.length - a.length).join("|");
+  const DV_B = "(?<![\\u0900-\\u097F\\w])";           // word start
+  const DV_E = "(?![\\u0900-\\u097F\\w])";            // word end
+  const DV_HUND = "(?:\\s*(सौ|शे|sau|she|shey))?";
+  const SADE_RE = new RegExp(DV_B + "(?:साढ़े|साढे|साडे|साड़े|sade|saadhe|saade|sadhe)\\s*(" + DV_NUM_ALT + "|\\d+(?:\\.\\d+)?)" + DV_HUND + DV_E, "gi");
+  const PAVNE_RE = new RegExp(DV_B + "(?:पावणे|पावने|पौने|pavne|paavne|paune)\\s*(" + DV_NUM_ALT + "|\\d+)" + DV_HUND + DV_E, "gi");
+  const SAVVA_RE = new RegExp(DV_B + "(?:सव्वा|सवा|savva|sawa|sava)\\s*(" + DV_NUM_ALT + ")" + DV_HUND + DV_E, "gi");
+  function dvNum(w) { const k = String(w).toLowerCase(); return DV_NUM[k] != null ? DV_NUM[k] : (DV_NUM[w] != null ? DV_NUM[w] : Number(w)); }
+  const PAV_UNIT = "(?=\\s*(?:किलो|kilo|kg|किग्रा|लिटर|लीटर|litre|liter|ltr|ग्राम|gram))";
+  function normalizeSlangNumbers(t) {
+    return t
+      .replace(TA_HALF_RE, (m0, w) => " " + TA_HALVES[w] + " ")
+      .replace(new RegExp(DV_B + "(?:सव्वाशे|सवाशे|savvashe|sawashe)" + DV_E, "gi"), " 125 ")
+      .replace(new RegExp(DV_B + "(?:सव्वा|सवा)\\s*सौ" + DV_E, "g"), " 125 ")
+      .replace(SADE_RE, (m0, n, h) => " " + (h ? dvNum(n) * 100 + 50 : dvNum(n) + 0.5) + " ")
+      .replace(PAVNE_RE, (m0, n, h) => " " + (h ? dvNum(n) * 100 - 25 : dvNum(n) - 0.25) + " ")
+      .replace(SAVVA_RE, (m0, n, h) => " " + (h ? dvNum(n) * 100 + 25 : dvNum(n) + 0.25) + " ")
+      .replace(new RegExp(DV_B + "(?:सव्वा|सवा|savva|sawa)" + DV_E + PAV_UNIT, "gi"), " 1.25 ")
+      .replace(new RegExp(DV_B + "(?:पौना|पौन|पाऊण|पाउन|pauna|paun|paaun)" + DV_E, "gi"), " 0.75 ")
+      .replace(new RegExp(DV_B + "(?:आधा|आधी|आधे|अर्धा|अर्धी|अर्धे|aadha|adha|ardha|aadhaa)" + DV_E, "gi"), " 0.5 ")
+      .replace(new RegExp(DV_B + "(?:पाव|पाँव|paav|pav)" + DV_E + PAV_UNIT, "gi"), " 0.25 ");
+  }
+  // Marathi spoken "-लं" verbs → the written "-ले" forms the parser already knows (out: दिले घेतले भरले गेले केले; in: आले मिळाले विकले टाका)
+  const MR_LAM = [
+    [/(?<![\u0900-\u097F])दिलं(?:य)?(?![\u0900-\u097F])/g, "दिले"], [/(?<![\u0900-\u097F])घेतलं(?:य)?(?![\u0900-\u097F])/g, "घेतले"],
+    [/(?<![\u0900-\u097F])भरलं(?:य)?(?![\u0900-\u097F])/g, "भरले"], [/(?<![\u0900-\u097F])गेलं(?:य)?(?![\u0900-\u097F])/g, "गेले"],
+    [/(?<![\u0900-\u097F])केलं(?:य)?(?![\u0900-\u097F])/g, "केले"], [/(?<![\u0900-\u097F])मिळालं(?:य)?(?![\u0900-\u097F])/g, "मिळाले"],
+    [/(?<![\u0900-\u097F])विकलं(?:य)?(?![\u0900-\u097F])/g, "विकले"], [/(?<![\u0900-\u097F])टाकलं(?:य)?(?![\u0900-\u097F])/g, "टाका"],
+    [/\bdilam(?:ay)?\b/gi, "दिले"], [/\bghetlam(?:ay)?\b/gi, "घेतले"], [/\bbharlam(?:ay)?\b/gi, "भरले"], [/\bgelam(?:ay)?\b/gi, "गेले"],
+    [/\bkelam(?:ay)?\b/gi, "केले"], [/\bmilalam(?:ay)?\b/gi, "मिळाले"], [/\bviklam(?:ay)?\b/gi, "विकले"], [/\btaklam(?:ay)?\b/gi, "टाका"], [/\baa?lam(?:ay)?\b/gi, "आले"],
+    // "आलं" is also ginger: only a verb when a number comes right before it and none after ("500 आलं")
+    [/(\d)\s*आलं(?:य)?(?![\u0900-\u097F])(?!\s*\d)/g, "$1 आले"],
+    [/(?<![\u0900-\u097F])(?:धंदा|धंधा|बिक्री|विक्री)\s*(?:झाला|झालं|झाली|हुआ|हुई)(?![\u0900-\u097F])/g, "विक्री"],
+    [/(?<![\u0900-\u097F])(?:खर्चा|खर्च)\s*(?:झाला|झालं|झाली|हुआ|हुई)(?![\u0900-\u097F])/g, "खर्च"]
+  ];
+  // "ரவி 500 தரணும்": with a person-க்கு (or நான்) = I owe him; with எனக்கு or a bare person = he owes ME → a credit ("கடன்") for that person
+  const THARANUM_RE = /(?:தர)\s*(?:ணும்|னும்|ணுமாம்|வேணும்|வேண்டும்|வேண்டியது|வேண்டி\s*இருக்கு|வேண்டியிருக்கு|ணும|னும|வேண்டி)(?![\u0B80-\u0BFF])|\b(?:tharanum|taranum|tharavendum)\b/gi;
+  function flipTharanum(t) {
+    const re = new RegExp(THARANUM_RE.source, "gi");
+    if (!re.test(t)) return t;
+    re.lastIndex = 0;
+    const isMe = (w) => SELF_DATIVE.has(w) || SELF_DATIVE.has(w.toLowerCase());
+    let out = "";
+    let from = 0;
+    let m;
+    // each "…தரணும்" clause is decided on its own ("ரவி 500 தரணும் சுரேஷுக்கு 200 தரணும்")
+    while ((m = re.exec(t))) {
+      const clause = t.slice(from, m.index);
+      const words = clause.split(/\s+/).filter(Boolean);
+      const hasNaan = /(?:^|\s)(?:நான்|naan|naa|main|mi)(?=\s|$)/i.test(clause);
+      const otherDative = words.some((w) => !isMe(w) && (/[\u0B80-\u0BFF]+(?:க்கு|ுக்கு|கிட்ட|கிட்டே)$/.test(w) || /^(?:கிட்ட|கிட்டே|கிட்டயிருந்து)$/.test(w) || /^(?:ku|kku|ukku)$/i.test(w) || /[a-z]{2,}(?:kku|ukku)$/i.test(w)));
+      const hasPerson = words.some((w) => w.length > 1 && !/\d/.test(w) && !isMe(w));
+      if (hasNaan || otherDative || !hasPerson) out += clause + t.slice(m.index, m.index + m[0].length); // I owe him (normal OWE_FORMS)
+      else out += words.filter((w) => !isMe(w)).join(" ") + " கடன் "; // he owes me → credit for that person
+      from = m.index + m[0].length;
+    }
+    return out + t.slice(from);
+  }
   function normalizeSpokenVerbs(text) {
     let t = tamilCompose(text);
+    t = normalizeSlangNumbers(t);
+    // "paper cup / पेपर कप" is one item, not a "cup" (glass) unit
+    t = t.replace(/\bpaper\s*(cups?|plates?)\b/gi, "paperkap").replace(/पेपर\s*(कप|प्लेट)/g, "पेपरकैप");
+    for (const [re, to] of MR_LAM) t = t.replace(re, to);
+    t = flipTharanum(t);
     for (const [re, to] of SPOKEN_COMPOUNDS) t = t.replace(re, (m0) => (to === "போட்டேன்" && /(?:^|\s)[\u0B80-\u0BFF]+(?:க்கு)(?=\s|$)|(?:ukku|kku)(?=\s|$)/i.test(t)) ? "கொடுத்தேன்" : to);
     for (const [re, to] of OWE_FORMS) t = t.replace(re, to);
     return t.replace(/\s+/g, " ").trim();
@@ -4556,7 +4665,9 @@
   function fuzzyFixItems(text, menu) {
     const catalog = allItemCatalog(menu);
     const vocab = [];
-    catalog.forEach((row) => row.names.forEach((n) => { if (n && !/\s/.test(n) && Array.from(n).length >= 4) vocab.push(n); }));
+    // v18.1: short Mumbai words (kadak, pav, dal, auto, bijli …) are matched exactly only — fuzzy-fixing would turn "kadan" into "kadak"
+    const FUZZY_SKIP = new Set(["kadak", "cutting", "கட்டிங்", "कडक", "कड़क", "कटिंग", "कटींग"]);
+    catalog.forEach((row) => { if (!row.strict) row.names.forEach((n) => { if (n && !/\s/.test(n) && Array.from(n).length >= 4 && !FUZZY_SKIP.has(n)) vocab.push(n); }); });
     const words = cmdWords(text);
     let out = text;
     const fixes = [];

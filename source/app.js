@@ -464,7 +464,7 @@
       toast(S("மீட்க முடியவில்லை", "Could not undo"));
       return;
     }
-    applyLedger(result, S("செயல்தவிர்க்கப்பட்டது ✓", "Undone ✓"));
+    applyLedger(result, S("திரும்பப் பெற்றாச்சு ✓", "Undone ✓"));
   }
   function undoDelete() { undoLast(); }
 
@@ -2840,7 +2840,7 @@
     } catch (e) { /* the log must never block saving */ }
   }
   const AUDIT_FIELD_LABEL = {
-    type: ["வகை", "Type"], date: ["தேதி", "Date"], item: ["பொருள்", "Item"], qty: ["அளவு", "Qty"], unit: ["அலகு", "Unit"],
+    type: ["வகை", "Type"], date: ["தேதி", "Date"], item: ["பொருள்", "Item"], qty: ["அளவு", "Qty"], unit: ["அளவு வகை", "Unit"],
     unitPrice: ["ஒரு விலை", "Unit price"], amount: ["தொகை", "Amount"], payMode: ["பணம் முறை", "Payment"], customerName: ["பெயர்", "Name"], note: ["குறிப்பு", "Note"]
   };
   function auditVal(k, v) {
@@ -2918,7 +2918,7 @@
       line("+ ரொக்க விற்பனை", "+ Cash sales", formatMoney(g.cashSales)) +
       (g.kadanCash ? line("+ ரொக்கமாகத் திரும்பிய கடன்", "+ Credit repaid in cash", formatMoney(g.kadanCash)) : "") +
       line("− ரொக்கச் செலவு", "− Cash expenses", formatMoney(g.cashExpenses)) +
-      (g.supplierCash ? line("− சப்ளையர் ரொக்கக் கொடுப்பனவு", "− Supplier paid in cash", formatMoney(g.supplierCash)) : "") +
+      (g.supplierCash ? line("− சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது", "− Supplier paid in cash", formatMoney(g.supplierCash)) : "") +
       line("= இருக்க வேண்டிய ரொக்கம்", "= Expected cash", formatMoney(g.expected), "tot");
     document.getElementById("gallaBreakdown").innerHTML = html;
     const df = L.gallaDifference(g.expected, g.actual);
@@ -3142,7 +3142,7 @@
     const res = L.addSupplierTx(state.settings.supplierTx, input);
     if (!res.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return; }
     if (asExpense) {
-      const led = ledger().add(L.supplierPaymentExpense(sup, res.rec, S("சப்ளையர் கொடுப்பனவு", "Supplier payment")));
+      const led = ledger().add(L.supplierPaymentExpense(sup, res.rec, S("சப்ளையருக்குக் கொடுத்தது", "Supplier payment")));
       if (!led.ok) { setMsg(err, S("செலவு சேரவில்லை", "Could not log expense")); return; }
       state.entries = led.entries;
     }
@@ -3665,7 +3665,7 @@
     box.innerHTML = `<div class="store-bar ${st.level === "ok" ? "" : st.level}"><i style="width:${Math.min(100, st.pct)}%"></i></div>
       <div><strong>${esc(String(st.pct))}%</strong> — ${esc(mb(st.bytes))} / ${esc(mb(st.limit))}</div>
       <div class="help">${state.entries.length} ${esc(S("பதிவுகள்", "entries"))} · ${(state.settings.auditLog || []).length} ${esc(S("திருத்த வரலாறு", "edit-log lines"))} · ${(state.settings.stockMoves || []).length} ${esc(S("இருப்பு நகர்வுகள்", "stock moves"))}</div>
-      ${st.level !== "ok" ? `<div class="help" style="color:var(--t-9B1C1C">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழையதைக் காப்பகப்படுத்துங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
+      ${st.level !== "ok" ? `<div class="help" style="color:var(--t-9B1C1C">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழைய மாதங்களை ஒதுக்கி வைங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
       ${state.settings.lastArchive ? `<div class="help">${esc(S("கடைசிக் காப்பகம்", "Last archive"))}: ${esc(fmtDateTime(state.settings.lastArchive.at))} (${esc(String(state.settings.lastArchive.count))} ${esc(S("பதிவுகள்", "entries"))})</div>` : ""}`;
     const sel = document.getElementById("archMonths");
     if (sel && !sel.options.length) {

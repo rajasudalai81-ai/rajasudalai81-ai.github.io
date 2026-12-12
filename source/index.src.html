@@ -1230,7 +1230,7 @@
         <div class="inline-row"><input id="gallaOpening" inputmode="decimal" placeholder="0"><button type="button" id="gallaOpeningSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
         <div class="help" id="gallaCarry" hidden></div>
         <div id="gallaBreakdown"></div>
-        <label class="lab bi" for="gallaActual"><span class="ta">இரவு கல்லாவில் உள்ள உண்மையான பணம் (₹)</span><span class="en">Actual cash in the box now (₹)</span></label>
+        <label class="lab bi" for="gallaActual"><span class="ta">கல்லாவில் இப்போது இருக்கும் பணம் (₹)</span><span class="en">Actual cash in the box now (₹)</span></label>
         <div class="inline-row"><input id="gallaActual" inputmode="decimal" placeholder="0"><button type="button" id="gallaActualSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
         <button type="button" class="linkish notes-toggle" id="notesToggle" aria-expanded="false"><span class="bi" style="align-items:center"><span class="ta">🧮 நோட்டுகளை எண்ணு</span><span class="en">Count notes</span></span></button>
         <div class="notes-box" id="notesBox" hidden>
@@ -1247,7 +1247,7 @@
           <button type="button" class="save" id="notesUse"><span class="bi" style="align-items:center"><span class="ta">இந்தத் தொகையை எடு ✓</span><span class="en">Use this total</span></span></button>
         </div>
         <div id="gallaResult"></div>
-        <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையர் ரொக்கக் கொடுப்பனவு கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
+        <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
       <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 நாளை முடி (சுருக்கம் + காப்பு)</span><span class="en">Close day (summary + backup)</span></span></button>
@@ -1353,7 +1353,7 @@
             <input id="newStockEn" class="full">
             <div class="row2">
               <div>
-                <label class="lab bi" for="newStockUnit"><span class="ta">அலகு</span><span class="en">Unit</span></label>
+                <label class="lab bi" for="newStockUnit"><span class="ta">அளவு வகை</span><span class="en">Unit</span></label>
                 <input id="newStockUnit" value="கிலோ">
               </div>
               <div>
@@ -1451,7 +1451,7 @@
         </div>
         <div class="card" id="recipeEditCard" hidden>
           <h2 class="sec" id="recipeEditTitle" style="margin-top:0"></h2>
-          <p class="help"><span class="bi"><span class="ta">ஒரு விற்பனை அலகுக்கான அளவு (எ.கா. 1 இட்லிக்கு மாவு 50 கிராம்).</span><span class="en">Amount for ONE item sold (e.g. 50 gram of batter for 1 idli).</span></span></p>
+          <p class="help"><span class="bi"><span class="ta">ஒரு விற்பனைக்கான அளவு (எ.கா. 1 இட்லிக்கு மாவு 50 கிராம்).</span><span class="en">Amount for ONE item sold (e.g. 50 gram of batter for 1 idli).</span></span></p>
           <div id="recipeLines"></div>
           <button type="button" class="ghost" id="recipeAddLine" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">+ சரக்கு சேர்</span><span class="en">+ Add ingredient</span></span></button>
           <div class="form-error" id="recipeError" role="alert"></div>
@@ -1476,7 +1476,7 @@
           <div id="dayMarginBox"></div>
         </div>
         <div class="card">
-          <h2 class="sec bi" style="margin-top:0"><span class="ta">ஒரு அலகு லாபம்</span><span class="en">Set making cost per item, then see unit profit</span></h2>
+          <h2 class="sec bi" style="margin-top:0"><span class="ta">ஒன்றுக்கான லாபம்</span><span class="en">Set making cost per item, then see unit profit</span></h2>
           <div id="marginList"></div>
           <button type="button" class="save" id="saveMargins" style="margin-top:10px"><span class="bi"><span class="ta">சேமி</span><span class="en">Save costs</span></span></button>
         </div>
@@ -1582,7 +1582,7 @@
           <div class="hint" id="hintQty"></div>
         </div>
         <div>
-          <label class="lab bi" for="fldUnit"><span class="ta">அலகு</span><span class="en">Unit</span></label>
+          <label class="lab bi" for="fldUnit"><span class="ta">அளவு வகை</span><span class="en">Unit</span></label>
           <select id="fldUnit">
             <option>கிலோ</option>
             <option>லிட்டர்</option>
@@ -1598,7 +1598,7 @@
       </div>
       <div class="unit-chips" id="unitChips"></div>
 
-      <label class="lab bi" for="fldUnitPrice"><span class="ta">ஒரு அலகு விலை</span><span class="en">Unit price</span></label>
+      <label class="lab bi" for="fldUnitPrice"><span class="ta">ஒன்றின் விலை</span><span class="en">Unit price</span></label>
       <div class="field"><input id="fldUnitPrice" inputmode="decimal" autocomplete="off" placeholder="ஐம்பது / 50 / aimbadhu"></div>
       <div class="hint" id="hintUnitPrice"></div>
 
@@ -1813,7 +1813,7 @@
     <div id="storageBox"></div>
     <p class="help"><span class="bi"><span class="ta">75%-ஐத் தாண்டினால் எச்சரிக்கும். பழைய மாதங்களைக் காப்பகப்படுத்தினால் கோப்பாகச் சேமித்து விட்டு போனிலிருந்து நீக்கும் (கடன் பாக்கி உள்ளவர்கள் நீக்கப்படாது).</span><span class="en">You are warned above 75%. Archiving old months saves them to a file first, then removes them from the phone (customers who still owe are never removed).</span></span></p>
     <button type="button" class="ghost" id="btnTrim" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">இடம் விடு (பழைய திருத்த வரலாறு)</span><span class="en">Free some space (old edit log)</span></span></button>
-    <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழையதைக் காப்பகப்படுத்து</span><span class="en">Archive older months</span></span></button></div>
+    <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழைய மாதங்களை ஒதுக்கி வை</span><span class="en">Archive older months</span></span></button></div>
   </div>
 
   <div class="lang-first" id="langFirst" hidden role="dialog" aria-modal="true" aria-labelledby="langFirstTitle">
@@ -1855,7 +1855,7 @@
     <span id="toastMsg"></span>
     <div class="toast-btns">
       <button type="button" id="toastEdit" hidden><span class="bi" style="align-items:center"><span class="ta">திருத்து</span><span class="en">Edit</span></span></button>
-      <button type="button" id="toastUndo" hidden><span class="bi" style="align-items:center"><span class="ta">செயல்தவிர்</span><span class="en">Undo</span></span></button>
+      <button type="button" id="toastUndo" hidden><span class="bi" style="align-items:center"><span class="ta">திரும்பப் பெறு</span><span class="en">Undo</span></span></button>
     </div>
   </div>
 
