@@ -23,13 +23,14 @@ module.exports.run = async function run(ctx) {
     await page.waitForSelector("#langFirst:not([hidden])");
     await page.evaluate((l) => document.querySelector('[data-firstlang="' + l + '"]').click(), lang || "en");
     await page.waitForFunction(() => document.getElementById("langFirst").hidden);
+    await page.evaluate(() => { const w = document.getElementById("shopFirst"); if (w && !w.hidden) document.getElementById("wizSkip").click(); }); // v18: skip the shop wizard
   }
   const fillIn = (page, id, text) => page.evaluate((id, text) => { const el = document.getElementById(id); el.value = text; el.dispatchEvent(new Event("input", { bubbles: true })); el.dispatchEvent(new Event("change", { bubbles: true })); }, id, text);
   const click = (page, sel) => page.evaluate((s) => { const b = document.querySelector(s); if (!b) throw new Error("no " + s); b.scrollIntoView({ block: "center" }); b.click(); }, sel);
   const visible = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); return !!e && !e.hidden && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden"; }, sel);
   const text = (page, sel) => page.$eval(sel, (e) => e.textContent.replace(/\s+/g, " ").trim());
   const getSettings = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), SETTINGS);
-  const getEntries = (page) => page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); return Array.isArray(d) ? d : d.entries; }, ENTRIES);
+  const getEntries = (page) => page.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); return (Array.isArray(d) ? d : d.entries).filter((e) => !e.deleted); }, ENTRIES); // v18: deletes leave tombstones
   const todayIso = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" });
   const hideToast = (page) => page.evaluate(() => document.getElementById("toast").classList.remove("show"));
   async function quickAdd(page, t, keepToast) {
