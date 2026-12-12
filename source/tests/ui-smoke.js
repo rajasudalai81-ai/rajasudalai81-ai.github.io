@@ -70,6 +70,10 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v182")) { // quick loop while developing v18.2
+    await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v18.2 only: passed"); return;
+  }
   if (process.argv.includes("--only-v181")) { // quick loop while developing v18.1
     await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v18.1 only: passed"); return;
@@ -483,7 +487,7 @@ const server = http.createServer((req, res) => {
   }
 
   // v7: switch to Hindi in Settings — Devanagari labels with English underneath, no Tamil script
-  await page.evaluate(() => document.getElementById("btnSettings").click());
+  await page.evaluate(() => document.getElementById("btnSettings").click()); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await page.waitForSelector('[data-setlang="hi"]');
   await page.evaluate(() => document.querySelector('[data-setlang="hi"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
@@ -525,7 +529,7 @@ const server = http.createServer((req, res) => {
   }
 
   // Marathi parse in Marathi mode
-  await page.evaluate(() => document.getElementById("btnSettings").click());
+  await page.evaluate(() => document.getElementById("btnSettings").click()); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await page.evaluate(() => document.querySelector('[data-setlang="mr"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
   const incMr0 = await money("#totIncome");
@@ -536,7 +540,7 @@ const server = http.createServer((req, res) => {
   assert(mrVoice === "mr-IN", "speech mr-IN: " + mrVoice);
 
   // English mode: English only, no subtitles
-  await page.evaluate(() => document.getElementById("btnSettings").click());
+  await page.evaluate(() => document.getElementById("btnSettings").click()); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await page.evaluate(() => document.querySelector('[data-setlang="en"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
   const en = await page.evaluate(() => document.querySelector(".tot.income").innerText);
@@ -545,7 +549,7 @@ const server = http.createServer((req, res) => {
   assert(/^Saved/.test(t.trim()) && !/[\u0B80-\u0BFF]/.test(t.replace(/👤.*$/, "")), "English toast only (the person's own name may keep the first-used spelling, v15): " + t);
 
   // back to Tamil
-  await page.evaluate(() => document.getElementById("btnSettings").click());
+  await page.evaluate(() => document.getElementById("btnSettings").click()); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await page.evaluate(() => document.querySelector('[data-setlang="ta"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
   const ta = await page.evaluate(() => document.querySelector(".tot.income").innerText);
@@ -554,7 +558,7 @@ const server = http.createServer((req, res) => {
   // ===================== v8 =====================
   const settingsJson = () => page.evaluate(() => JSON.parse(localStorage.getItem("kadai-tracker-settings-v3")));
   const openSettings = async () => {
-    await page.evaluate(() => document.getElementById("btnSettings").click());
+    await page.evaluate(() => document.getElementById("btnSettings").click()); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await page.waitForSelector("#settings:not([hidden])");
   };
   const setLang = async (l) => {
@@ -698,6 +702,8 @@ const server = http.createServer((req, res) => {
   rows = await page.$eval("#entryList", (el) => el.innerText);
   assert(numOf(await money("#totExpense")) - numOf(exp0) === 800, "two payments out = 800: " + t);
   assert(/ராம்/.test(rows) && /சேகர்/.test(rows), "payment names in list: " + rows.slice(0, 400));
+  await page.evaluate(() => { const d = document.querySelector("#personCard details.pc-det"); if (d) d.open = true; }); // v18.2: the By person card starts collapsed
+  await new Promise((r) => setTimeout(r, 150));
   const pcard = await page.$eval("#personCard", (el) => ({ h: el.hidden, t: el.innerText }));
   assert(!pcard.h && /By person/.test(pcard.t) && /சேகர்/.test(pcard.t) && /300/.test(pcard.t), "person card: " + JSON.stringify(pcard));
   // worker wage → staff account: add முருகன் as staff (as the Shop tab would)
@@ -857,7 +863,7 @@ const server = http.createServer((req, res) => {
 
   // Language code per mode
   for (const [lng, code] of [["en", "en-IN"], ["hi", "hi-IN"], ["mr", "mr-IN"], ["ta", "ta-IN"]]) {
-    await vp.evaluate(() => document.getElementById("btnSettings").click());
+    await vp.evaluate(() => document.getElementById("btnSettings").click()); await vp.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await vp.evaluate((l) => document.querySelector('[data-setlang="' + l + '"]').click(), lng);
     await vp.evaluate(() => document.getElementById("closeSettings").click());
     await vp.evaluate(() => { window.__plan = "silent"; });
@@ -962,6 +968,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

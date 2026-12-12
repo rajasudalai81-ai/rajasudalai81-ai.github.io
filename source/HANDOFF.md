@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Dec 12, 2026) — v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
+# Kadai Tracker – Project Handoff (Dec 12, 2026) — v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -17,6 +17,11 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - `sw.src.js`, `manifest.src.json`, `icons/*.png`, `tools/make-icons.py` — v10 PWA sources (`python3 tools/make-icons.py` regenerates the PNG icons; needs Pillow).
 - `kadai-tracker-full.zip` — project zip (Python `zipfile`; the `zip` CLI is not available). Does not include `DEPLOY.json` (claim tokens) or `shot-*.png` (sample-data screenshots only, not shipped).
 - Data stays compatible with localStorage key `kadai-tracker-v3` (settings: `kadai-tracker-settings-v3`). Older entries without `payMode` still load as cash. Shop data (stock, staff, wages, stock moves, menu `costPrice`) is stored inside settings. If this phone already ran Raja’s Phase 2 HTML, stock/staff are migrated from `kadai-tracker-stock-v2` / `kadai-tracker-staff-v2`.
+
+## v18.2 (Dec 12, 2026) — clean GPay-style UI polish
+- **Where:** `index.src.html` (Settings split into `details.set-group` #setGrpLang / #setGrpShop / #setGrpPin / #setGrpBackup; v18.2 CSS block at the end of `<style>`), `app.js` (`renderList` row markup, `toggleRow`, `showEnSub`, `buzz()`, `enforceOneBanner` / `watchBanners`, `renderPersons` collapsed card, `renderDueStrip` slim, `openSetGroupFor`), `i18n.js` (6 hi / mr entries).
+- **Setting:** `showEnSub` (default true) → `body.no-en-sub`. **Tests:** `tests/ui-v182.js` (`--only-v182`), older ui-v10..v18 modules open all Settings groups after opening Settings; ui-v18 worker-mode taps a row before checking the delete button (intentional layout change).
+- **Plan corrections:** the tile-tap "+1 item" Undo toast already existed; By person (per-day totals + filter) and the 👥 People button (→ Credit → People) are not duplicates of Credit → People, so they were collapsed / kept; Settings had ~16–18 `h3` sections; the key is `showEnSub`, not `hideEnSub`; nav tab not renamed (does not fit at 320px).
 
 ## v18.1 (Dec 12, 2026) — natural local language & Mumbai stall slang
 - **Where:** `logic.js` — `SPOKEN_COMPOUNDS` (தந்த-/-ஆச்சு verbs), `OWE_FORMS` (लेना / देना forms), `normalizeSlangNumbers` (halves / quarters / साडे / पावणे / सव्वा), `MR_LAM` (Marathi -लं verbs), `flipTharanum` (தரணும் direction per clause), `EXPENSE_ITEMS` strict rows (dal, besan, electricity bill, cups / covers, pav / bread, auto, ginger), tea aliases in `menuAliases` (cutting / kadak), `findAlias` + `findAllItemHits` (strict rows = whole word; Devanagari = word or word + case suffix; optional `not` regex), `NAME_BLOCK` stall words, `LEFTOVER_STOP` parcel, `FUZZY_SKIP`. Everything runs inside `normalizeSpokenVerbs` BEFORE the old parser, so all v15–v18 voice behaviour is untouched ("milk 60" still asks nothing).
@@ -46,7 +51,7 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - **v6 (latest — paired spend/earn phrases, minimized Today UI, inline SVG tiles):** https://lacy-taurus-haq94.ship.place/ — deployed 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Expires **25 Nov 2026, 12:29 PM IST (Asia/Calcutta)** unless claimed. New anonymous drop because no ship.page API key was available (same-slug update of the claimed v1 still returns 401).
 
 Claim URL (Raja only — anyone with this link can claim the page):
-https://ship.page/claim?slug=lacy-taurus-haq94&token=REDACTED&via=api
+https://ship.page/claim?slug=lacy-taurus-haq94&token=[redacted]&via=api
 
 ## Screenshots (v6, 390×844, sample data only — not in the zip)
 Taken 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Sample entries and stock quantities were seeded only in the headless browser; they are not shipped in `index.html`. Tamil is clean and readable (weights ≤ 700, no Oi blobs). Menu and tab icons are inline SVGs, not emoji.

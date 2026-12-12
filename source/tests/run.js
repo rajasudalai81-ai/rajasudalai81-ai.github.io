@@ -3004,6 +3004,23 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
 }
 
+// ---------- v18.2: clean GPay-style polish (static checks) ----------
+{
+  const fs = require("fs"), path = require("path");
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const DICT = require("../i18n.js").DICT;
+  for (const id of ["setGrpLang", "setGrpShop", "setGrpPin", "setGrpBackup"]) assert(new RegExp('<details class="set-group" id="' + id + '"').test(html), "v18.2 settings group " + id);
+  assert((html.match(/<details class="set-group"/g) || []).length === 4, "v18.2 exactly 4 settings groups");
+  // nothing removed: every old settings control is still in the page
+  for (const id of ["setLangGrid", "themeBox", "shopName", "shopSub", "menuEditor", "comboEditor", "setCutoff", "setDevice", "btnPinSet", "peopleSet", "btnMergePeople", "kindMemList", "auditList", "btnShareBackup", "btnUndoRestore", "lastBackupLine", "btnTrim", "cloudStatus", "setShowEnSub", "saveSettings"])
+    assert(html.indexOf('id="' + id + '"') >= 0 || app.indexOf('"' + id + '"') >= 0, "v18.2 control still present: " + id);
+  assert(/showEnSub: true/.test(app) && /no-en-sub/.test(app), "v18.2 showEnSub defaults ON and toggles body.no-en-sub");
+  for (const k of ["Language, Voice & Theme", "Shop & Menu", "PIN & People", "Backup, Log & Storage", "Show small English text under labels", "Turn off to hide the English lines and make the main text a little bigger."])
+    assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v18.2 hi/mr for: " + k);
+  assert(/navigator\.vibrate\(20\)/.test(app), "v18.2 haptic buzz");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
