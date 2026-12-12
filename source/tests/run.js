@@ -2909,6 +2909,101 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
 }
 
+// ---------- v18.1: natural local language & Mumbai stall slang ----------
+{
+  const L181 = require("../logic.js");
+  const fs181 = require("fs");
+  const path181 = require("path");
+  const E = (t) => { const r = L181.parseCommand(t, {}); return r.ok ? r.entries : []; };
+  const one = (t) => E(t)[0] || {};
+  // Tamil: -ஆச்சு / தந்த- verbs
+  for (const [t, who] of [["ரவிக்கு 500 தந்தாச்சு", "ரவி"], ["ரவிக்கு 500 தந்தேன்", "ரவி"], ["ரவிக்கு 300 குடுத்தாச்சு", "ரவி"], ["ரவிக்கு 300 கொடுத்தாச்சு", "ரவி"], ["ரவிக்கு 500 போட்டாச்சு", "ரவி"]]) {
+    const e = one(t);
+    assert(e.type === "expense" && e.category === "paid-to" && e.customerName === who && e.amount === parseInt(t.match(/\d+/)[0], 10), "v18.1 ta paid-to: " + t);
+  }
+  for (const t of ["ரவி 500 தந்தாச்சு", "ரவி 500 தந்தான்", "ரவி 500 தந்தாங்க"]) {
+    const e = one(t);
+    assert(e.type === "income" && e.category === "received-from" && e.customerName === "ரவி" && e.amount === 500, "v18.1 ta received-from: " + t);
+  }
+  assert(one("தக்காளி 100 வாங்கியாச்சு").type === "expense" && one("தக்காளி 100 வாங்கியாச்சு").amount === 100, "v18.1 ta வாங்கியாச்சு = bought");
+  assert(one("இட்லி 20 வித்தாச்சு").type === "income", "v18.1 ta வித்தாச்சு = sold");
+  // தரணும் direction
+  { const e = one("ரவி 500 தரணும்"); assert(e.type === "income" && e.payMode === "credit" && e.customerName === "ரவி" && e.amount === 500, "v18.1 'ரவி 500 தரணும்' = he owes me (credit)"); }
+  { const e = one("ரவி எனக்கு 500 தரணும்"); assert(e.type === "income" && e.payMode === "credit" && e.customerName === "ரவி", "v18.1 'ரவி எனக்கு 500 தரணும்' = he owes me"); }
+  { const e = one("ravi 500 tharanum"); assert(e.type === "income" && e.payMode === "credit" && e.customerName === "Ravi", "v18.1 'ravi 500 tharanum' = credit"); }
+  for (const t of ["ரவிக்கு 500 தரணும்", "நான் ரவிக்கு 500 தரணும்", "Ravikku 500 tharanum", "ரவிக்கு 500 கொடுக்கணும்"]) {
+    const e = one(t);
+    assert(e.type === "expense" && e.ledgerKind === "owe" && e.amount === 500, "v18.1 I owe: " + t);
+  }
+  { const es = E("ரவி 500 தரணும், மணிக்கு 200 தரணும்"); assert(es.length === 2 && es.some((e) => e.type === "income" && e.payMode === "credit" && e.customerName === "ரவி") && es.some((e) => e.ledgerKind === "owe" && e.customerName === "மணி"), "v18.1 two தரணும் clauses decided separately"); }
+  // Tamil halves
+  for (const [t, q] of [["மூணரை கிலோ தக்காளி 100", 3.5], ["ரெண்டரை கிலோ வெங்காயம் 80", 2.5], ["ஒன்றரை லிட்டர் பால் 90", 1.5], ["நாலரை கிலோ சீனி 200", 4.5]]) {
+    const e = one(t);
+    assert(e.qty === q && e.amount === parseInt(t.match(/\d+$/)[0], 10), "v18.1 ta half: " + t);
+  }
+  // Hindi / Marathi fractions
+  for (const [t, q] of [["आधा किलो दूध 30", 0.5], ["पाव किलो साखर 15", 0.25], ["पौना किलो साखर 40", 0.75], ["सव्वा किलो साखर 50", 1.25], ["सवा किलो साखर 50", 1.25], ["साडेतीन किलो कांदा 70", 3.5], ["साढ़े तीन किलो आटा 120", 3.5], ["पावणे दोन किलो साखर 80", 1.75], ["डेढ़ किलो आटा 60", 1.5], ["अडीच किलो साखर 100", 2.5], ["aadha kilo dal 40", 0.5]]) {
+    const e = one(t);
+    assert(e.qty === q, "v18.1 fraction " + t + " → " + e.qty);
+  }
+  assert(one("साडे तीन सौ").amount === 350 && one("सव्वाशे रुपये खर्च").amount === 125 && one("सव्वाशे रुपये खर्च").type === "expense", "v18.1 साडे तीन सौ = 350, सव्वाशे = 125");
+  assert(one("पाव 100").type === "expense" && one("पाव 100").amount === 100, "v18.1 'पाव 100' (no unit) is the bread item, not a quarter");
+  // Marathi -लं verbs and false persons
+  { const e = one("रमेशला 500 दिलं"); assert(e.type === "expense" && e.category === "paid-to" && e.customerName === "रमेश" && e.amount === 500, "v18.1 mr 'रमेशला 500 दिलं' = paid to Ramesh"); }
+  { const e = one("चटणी 40 विकलं"); assert(e.type === "income" && e.amount === 40, "v18.1 mr 'विकलं' = sold"); }
+  for (const t of ["पावचे 30", "भाजीचे 50", "पावभाजी 100", "कांद्याचे 40"]) assert(!one(t).customerName, "v18.1 mr -चे after an item is not a person: " + t);
+  assert(one("रमेशचे 500").customerName === "रमेश", "v18.1 mr 'रमेशचे 500' keeps the person");
+  assert(one("500 आलं").type === "income" && one("आलं 20").item === "இஞ்சி", "v18.1 'आलं' = came after a number, ginger otherwise");
+  assert(E("पावभाजी 100")[0].item !== "பாவ் / பிரெட்", "v18.1 pav bhaji is not the bread item");
+  // लेना है / देना बाकी
+  for (const t of ["रमेश 500 लेना है", "अमित 1000 लेने बाकी", "रमेश 500 घ्यायचे आहेत", "ravi se 200 lena hai"]) { const e = one(t); assert(e.type === "income" && e.payMode === "credit" && e.customerName, "v18.1 they owe me: " + t); }
+  for (const t of ["रमेश को 500 देना है", "सुरेश को 500 देना बाकी", "रमेश ला 500 द्यायचे आहेत", "ravi ko 200 dena baaki"]) { const e = one(t); assert(e.type === "expense" && e.ledgerKind === "owe" && e.customerName, "v18.1 I owe: " + t); }
+  // Mumbai stall items
+  for (const t of ["cutting chai 5", "kadak tea 2", "कटिंग चाय 3", "कडक चहा 2", "கட்டிங் டீ 4"]) { const e = one(t); assert(e.type === "income" && e.item === "டீ" && e.qty > 0, "v18.1 tea word: " + t); }
+  for (const [t, item] of [["dal 120", "பருப்பு"], ["डाळ 100", "பருப்பு"], ["besan 80", "கடலை மாவு"], ["bijli bill 900", "கரண்ட் பில்"], ["वीज बिल 700", "கரண்ட் பில்"], ["paper cup 200", "கவர் / கப்"], ["पेपर कप 100", "கவர் / கப்"], ["panni 50", "கவர் / கப்"], ["pav 100", "பாவ் / பிரெட்"], ["auto 100", "ஆட்டோ"], ["रिक्षा 60", "ஆட்டோ"], ["अदरक 20", "இஞ்சி"]]) {
+    const e = one(t);
+    assert(e.type === "expense" && e.item === item, "v18.1 expense item: " + t + " → " + e.item);
+  }
+  assert(!one("paper cup 200").unit, "v18.1 'paper cup' is not a glass unit");
+  assert(one("parcel 20").type === "income" && one("parcel 20").amount === 20 && !one("parcel 20").customerName, "v18.1 'parcel 20' is stripped silently");
+  // regressions that must keep working
+  assert(one("milk 60").type === "expense" && one("milk 60").item === "பால்" && L181.parseCommand("milk 60", {}).ok, "v18.1 'milk 60' still asks nothing");
+  assert(one("ravi 500 kadan").customerName === "Ravi" && one("ravi 500 kadan").payMode === "credit", "v18.1 'kadan' still means credit");
+  assert(one("kadan ramesh dosa 2 40").payMode === "credit", "v18.1 'kadan' + item still credit");
+  assert(E("tea 10, cutting 5, vada 15").length === 3, "v18.1 three comma entries");
+  // wording (hi / mr / ta)
+  {
+    const D = require("../i18n.js").DICT;
+    const want = { "Qty": ["कितना", "किती"], "Unit": ["माप", "माप"], "Unit price": [null, "एकाचा भाव"], "Wastage": ["खराब", "खराब"], "Expected cash": ["गल्ले में कितना होना चाहिए", "गल्ल्यात किती पैसे हवेत"], "Actual cash in the box now (₹)": ["गल्ले में अभी कितना नक़द है", "गल्ल्यात आत्ता किती रोख आहे"], "Staff": ["स्टाफ", "स्टाफ"], "Suppliers": ["माल वाले", "माल देणारे"], "Supplier due": [null, "माल देणाऱ्यांची बाकी"], "Recovery question": ["PIN भूलने पर सवाल", "PIN विसरल्यास प्रश्न"], "Merge": ["मिलाएँ", "एकत्र करा"], "Archive older months": ["पुराने महीने अलग हटाएँ", "जुने महिने वेगळे काढा"], "Top-selling items this month": [null, "या महिन्यात जास्त विकलेले"], "Income": ["कमाई", null], "Daily wage": ["रोज़ का पगार", null], "Weekly wage": ["हफ़्ते का पगार", null] };
+    for (const [k, [hi, mr]] of Object.entries(want)) {
+      assert(D[k], "v18.1 wording key exists: " + k);
+      if (hi) assert(D[k].hi.includes(hi), "v18.1 hi wording " + k + " → " + D[k].hi);
+      if (mr) assert(D[k].mr.includes(mr), "v18.1 mr wording " + k + " → " + D[k].mr);
+    }
+    assert(D["Adjustment"] === undefined || /छूट/.test(D["Adjustment"].hi), "v18.1 hi Adjustment");
+    assert(/छूट/.test(D["Adj"].hi) && /सूट/.test(D["Adj"].mr), "v18.1 Adj short label");
+    const oldHi = /मजदूरी|मज़दूरी|कर्मचारी|इकाई|समायोजन|बर्बाद/;
+    for (const [k, v] of Object.entries(D)) assert(!oldHi.test(v.hi), "v18.1 hi has no old stiff word: " + k);
+    const oldMr = /मजुरी|कामगार|समायोजन|पुरवठादार/;
+    for (const [k, v] of Object.entries(D)) assert(!oldMr.test(v.mr), "v18.1 mr has no old stiff word: " + k);
+    const app = fs181.readFileSync(path181.join(__dirname, "..", "app.js"), "utf8");
+    const html = fs181.readFileSync(path181.join(__dirname, "..", "index.src.html"), "utf8");
+    const helpSrc = fs181.readFileSync(path181.join(__dirname, "..", "help-core.js"), "utf8");
+    const ui = app + html + helpSrc;
+    assert(!/செயல்தவிர்/.test(ui), "v18.1 ta: no 'செயல்தவிர்' left");
+    assert(/திரும்பப் பெறு/.test(html) && /id="toastUndo"[^>]*>[\s\S]{0,200}Undo/.test(html), "v18.1 ta Undo button says 'திரும்பப் பெறு' and keeps the English 'Undo'");
+    assert(!/அலகு/.test(app + html + helpSrc), "v18.1 ta: no 'அலகு' in the UI");
+    assert(/அளவு வகை/.test(html) && /ஒன்றின் விலை/.test(html), "v18.1 ta: அளவு வகை / ஒன்றின் விலை");
+    assert(!/கொடுப்பனவு/.test(ui) && /சப்ளையருக்குக் கொடுத்தது/.test(app), "v18.1 ta: supplier payment wording");
+    const HC = require("../help-core.js");
+    const faq = HC.SECTIONS.find((x) => x.id === "faq");
+    const last = faq.qa[faq.qa.length - 1];
+    for (const lang of ["en", "hi", "mr"]) assert(!/[஀-௿]/.test(last.q[lang] + last.a[lang]), "v18.1 FAQ (" + lang + "): no Tamil");
+    for (const lang of ["ta", "en", "hi", "mr"]) assert(/Mumbai|கட்டிங்|कटिंग|कटिंग/.test(last.a[lang]), "v18.1 FAQ (" + lang + ") covers stall words");
+    assert(/Mumbai|stall words/.test(last.a.en), "v18.1 FAQ en note");
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
