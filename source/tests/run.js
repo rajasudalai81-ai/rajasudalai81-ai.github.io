@@ -2699,6 +2699,216 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
 }
 
+// ---------- v18: bug fixes, soft-delete tombstones, shop templates, worker mode, notes, close day, cloud sync scaffold ----------
+{
+  const fs18 = require("fs");
+  const path18 = require("path");
+  const L18 = require("../logic.js");
+  const root18 = path18.join(__dirname, "..");
+  const app18 = fs18.readFileSync(path18.join(root18, "app.js"), "utf8");
+  const html18 = fs18.readFileSync(path18.join(root18, "index.src.html"), "utf8");
+
+  // Part 1.1 — top sellers never list person money moves, never list deleted entries
+  {
+    const es = [
+      { id: "1", type: "income", item: "டீ", qty: 3, amount: 30, date: "2026-12-12" },
+      { id: "2", type: "income", item: "ரமேஷ் இடமிருந்து", amount: 500, date: "2026-12-12", customerName: "ரமேஷ்", category: "received-from" },
+      { id: "3", type: "expense", item: "ரவிக்கு", amount: 300, date: "2026-12-12", customerName: "ரவி", category: "paid-to" },
+      { id: "4", type: "income", item: "வடை", qty: 9, amount: 90, date: "2026-12-12", deleted: true }
+    ];
+    const top = L18.topSelling(es, "2026-12-12", "2026-12-12", 5);
+    assertEqual(top.map((x) => x.item).join(","), "டீ", "v18 topSelling: only real sales (no received-from / paid-to, no deleted)");
+    assertEqual(L18.createLedger(es).listForDate("2026-12-12").length, 3, "v18 listForDate skips deleted");
+    assertEqual(L18.computeTotals(es, "2026-12-12").income, 530, "v18 totals skip deleted");
+  }
+  // Part 1.2 — a named expense on credit is money I OWE that person
+  {
+    const r = L18.parseCommand("தக்காளி 500 வாங்கினேன் ரமேஷ் கடன்");
+    assert(r.ok && r.entries.length === 1, "v18 parser: 'தக்காளி 500 வாங்கினேன் ரமேஷ் கடன்' no longer recurses forever");
+    assert(r.entries[0].type === "expense" && r.entries[0].payMode === "credit" && r.entries[0].customerName === "ரமேஷ்" && r.entries[0].amount === 500, "v18 parser: credit expense keeps the name");
+    const r2 = L18.parseCommand("தக்காளி 500 ரமேஷ் கடன்");
+    assert(r2.ok && r2.entries[0].type === "expense" && r2.entries[0].customerName === "ரமேஷ்", "v18 parser: short form 'தக்காளி 500 ரமேஷ் கடன்'");
+    assertEqual(L18.parseCommand("தக்காளி 500 கடன்").ok, false, "v18 parser: credit expense without a name asks for the name");
+    const led = L18.createLedger();
+    led.add(r.entries[0]);
+    const people = L18.personBalances(led.all(), {});
+    assertEqual(people.length, 1, "v18 ledger: one person");
+    assertEqual(people[0].iOwe, 500, "v18 ledger: credit expense shows under 'I owe them'");
+    assertEqual(people[0].owedToMe, 0, "v18 ledger: credit expense is not 'they owe me'");
+    const tw = L18.twoWayTotals(people);
+    assert(tw.payable === 500 && tw.receivable === 0 && tw.net === -500, "v18 two-way totals: payable 500");
+    assertEqual(L18.personMoveKind(led.all()[0]), "owe-exp", "v18 personMoveKind owe-exp");
+    // paying it back later must not count the purchase twice
+    const pay = L18.createLedger(led.all());
+    pay.add({ type: "expense", item: "ரமேஷ்க்கு கொடுத்தது", amount: 500, date: todayISO(), customerName: "ரமேஷ்", category: "paid-to", settles: true });
+    assertEqual(L18.personBalances(pay.all(), {})[0].iOwe, 0, "v18 repaying a credit purchase settles it");
+  }
+  // Part 1.5 — tombstones
+  {
+    const led = L18.createLedger();
+    const r = led.add({ type: "income", item: "டீ", qty: 2, unitPrice: 10, amount: 20, date: "2026-12-12" });
+    const id = r.entry.id;
+    const copy = { ...r.entry };
+    assertEqual(led.remove(id).ok, true, "v18 remove ok");
+    assertEqual(led.all().length, 0, "v18 removed entry is not in the live list");
+    assertEqual(led.rawAll().length, 1, "v18 removed entry stays as a tombstone");
+    const tomb = led.rawAll()[0];
+    assert(tomb.deleted === true && tomb.deletedAt && tomb.updatedAt, "v18 tombstone has deleted/deletedAt/updatedAt");
+    assertEqual(led.totalsForDate("2026-12-12").income, 0, "v18 totals ignore the tombstone");
+    assertEqual(led.edit(id, { item: "x" }).ok, false, "v18 edit ignores a deleted entry");
+    assertEqual(led.remove(id).ok, false, "v18 deleting twice does nothing");
+    assertEqual(led.add(copy).ok, true, "v18 undo (same id) restores");
+    assertEqual(led.all().length, 1, "v18 undo: live again");
+    assertEqual(led.rawAll().length, 1, "v18 undo: no duplicate");
+    assert(!led.rawAll()[0].deleted, "v18 undo: tombstone cleared");
+    // merge: newer delete wins over an older live copy from the other phone
+    const live = { id: "a", type: "income", item: "டீ", amount: 10, date: "2026-12-12", updatedAt: "2026-12-12T01:00:00.000Z" };
+    const dead = { ...live, deleted: true, deletedAt: "2026-12-12T02:00:00.000Z", updatedAt: "2026-12-12T02:00:00.000Z" };
+    let m = L18.mergeBackups({ entries: [live], settings: {} }, { entries: [dead], settings: {} });
+    assert(m.entries.length === 1 && m.entries[0].deleted === true, "v18 merge: newer delete wins");
+    m = L18.mergeBackups({ entries: [dead], settings: {} }, { entries: [live], settings: {} });
+    assert(m.entries.length === 1 && m.entries[0].deleted === true, "v18 merge: delete stays deleted when the other phone is older");
+    const edited = { ...live, amount: 99, updatedAt: "2026-12-12T03:00:00.000Z" };
+    m = L18.mergeBackups({ entries: [dead], settings: {} }, { entries: [edited], settings: {} });
+    assert(m.entries[0].amount === 99 && !m.entries[0].deleted, "v18 merge: a newer edit beats an older delete");
+    const split = L18.splitTombstones(m.entries.concat([dead, { ...dead, id: "b" }]));
+    assert(Array.isArray(split.live) || Array.isArray(split.entries), "v18 splitTombstones shape");
+    // purge
+    const now = Date.parse("2026-12-12T00:00:00Z");
+    const pg = L18.purgeTombstones([{ id: "o", deleted: true, deletedAt: "2026-01-01T00:00:00Z" }, { id: "n", deleted: true, deletedAt: "2026-12-10T00:00:00Z" }, { id: "l" }], now);
+    assertEqual(pg.entries.map((e) => e.id).join(","), "n,l", "v18 tombstones older than 60 days are purged");
+    assertEqual(pg.purged, 1, "v18 purged count");
+  }
+  // Part 2.3 — shop templates and the first-launch wizard
+  {
+    assertEqual(L18.shopTemplateList().map((t) => t.id).join(","), "tea,kirana,snacks,blank", "v18 templates: tea, kirana, snacks, blank");
+    assertEqual(L18.shopWizardNeeded({}, [], true), true, "v18 wizard: first launch, empty data");
+    assertEqual(L18.shopWizardNeeded({ wizardDone: true }, [], true), false, "v18 wizard: not again once done");
+    assertEqual(L18.shopWizardNeeded({}, [], false), false, "v18 wizard: not when it is not the first launch");
+    assertEqual(L18.shopWizardNeeded({}, [{ id: "1" }], true), false, "v18 wizard: never when entries exist");
+    assertEqual(L18.migrateV18({ lang: "ta" }, []).wizardDone, true, "v18 migrate: existing shop (has a language) never sees the wizard");
+    assertEqual(L18.migrateV18({}, [{ id: "1" }]).wizardDone, true, "v18 migrate: shop with entries never sees the wizard");
+    assertEqual(L18.migrateV18({}, []).wizardDone, false, "v18 migrate: a brand-new shop still can");
+    const base = { menu: [{ id: "m1", name: "இட்லி", price: 10 }], stock: [] };
+    const k = L18.applyShopTemplate(base, "kirana", { lang: "en", entries: [] });
+    assert(k.ok && k.settings.menu.length > 3 && k.settings.wizardDone && k.settings.shopTemplate === "kirana", "v18 kirana template fills a menu");
+    assertEqual(L18.applyShopTemplate(base, "kirana", { lang: "en", entries: [{ id: "x" }] }).ok, false, "v18 template refuses when the shop has entries (never touches existing menus)");
+    const t = L18.applyShopTemplate(base, "tea", { lang: "ta", entries: [] });
+    assertEqual(t.settings.menu[0].name, "இட்லி", "v18 tea template keeps the current menu");
+    const b = L18.applyShopTemplate(base, "blank", { lang: "en", entries: [], name: "Sri Stores", sub: "Since 1999" });
+    assert(b.settings.shopName === "Sri Stores" && b.settings.shopSub === "Since 1999" && b.settings.menu.length <= 3, "v18 blank template: own name + sub title, tiny placeholder menu");
+    assertEqual(L18.applyShopTemplate(base, "nope", {}).ok, false, "v18 unknown template");
+  }
+  // Part 2.2 — worker mode
+  {
+    const pinSet = { pin: { hash: "h", salt: "s" } };
+    assertEqual(L18.isWorkerMode(pinSet, false), true, "v18 worker mode: PIN set, not unlocked");
+    assertEqual(L18.isWorkerMode(pinSet, true), false, "v18 owner unlocked: full view");
+    assertEqual(L18.isWorkerMode({}, false), false, "v18 no PIN: no worker mode");
+    for (const sel of ["#btnSettings", "#navShop", "#navSummary", "#backupBanner", ".row.past .btn-del"]) assert(html18.includes("body.worker-mode " + sel) || html18.includes(sel), "v18 worker CSS hides " + sel);
+    assert(/body\.worker-mode #btnSettings/.test(html18) && /worker-mode \.row\.past \.btn-del/.test(html18), "v18 worker mode CSS present");
+    assert(/L\.isWorkerMode\(state\.settings, pinSessionOk\(\)\)/.test(app18) && /function unlockOwner/.test(app18), "v18 worker mode wired + owner unlock");
+  }
+  // Part 2.4 — notes counter, close day
+  {
+    const c = L18.countNotes({ 500: 2, 200: 1, 100: 3, 50: 4, 20: 5, 10: 6, coins: 35.5 });
+    assertEqual(c.total, 1000 + 200 + 300 + 200 + 100 + 60 + 35.5, "v18 countNotes total");
+    assertEqual(L18.countNotes({}).total, 0, "v18 countNotes empty");
+    assertEqual(L18.countNotes({ 500: "x", 100: -2, 50: 1.9 }).total, 50, "v18 countNotes ignores junk / negatives / fractions");
+    const d = L18.closeDayPlan({ expected: 500, actual: 480 }, {});
+    assert(d.status === "short" && d.diff === -20 && d.needActual === false && d.backupDue === true, "v18 closeDayPlan short + backup due");
+    const e = L18.closeDayPlan({ expected: 500, actual: null }, { lastBackup: new Date().toISOString() });
+    assert(e.needActual === true && e.backupDue === false, "v18 closeDayPlan: needs the count, backup already done");
+    assert(/id="btnCloseDay"/.test(html18) && /id="notesBox"/.test(html18) && /openCloseDay/.test(app18), "v18 close day + notes UI present");
+  }
+  // Part 3 — cloud sync scaffold
+  {
+    const Y = require("../sync.js");
+    const src = fs18.readFileSync(path18.join(root18, "sync.js"), "utf8");
+    assert(/var FIREBASE_CONFIG = null;/.test(src), "v18 sync: FIREBASE_CONFIG is null by default");
+    assertEqual(Y.enabled(), false, "v18 sync: disabled while the config is null");
+    assertEqual(Y.configured(null), false, "v18 sync: null config is not configured");
+    let called = 0;
+    Y.init({ importer: () => { called += 1; return Promise.resolve({}); } });
+    assertEqual(called, 0, "v18 sync: init with no config never loads the SDK (zero network)");
+    // merge
+    const a = { id: "1", amount: 10, updatedAt: "2026-12-12T01:00:00.000Z" };
+    const aNew = { id: "1", amount: 20, updatedAt: "2026-12-12T02:00:00.000Z" };
+    const aDel = { id: "1", amount: 10, deleted: true, deletedAt: "2026-12-12T03:00:00.000Z", updatedAt: "2026-12-12T03:00:00.000Z" };
+    assertEqual(Y.mergeRecord(a, aNew).amount, 20, "v18 sync merge: newer wins");
+    assertEqual(Y.mergeRecord(aNew, a).amount, 20, "v18 sync merge: order does not matter");
+    assertEqual(Y.mergeRecord(aNew, aDel).deleted, true, "v18 sync merge: newer tombstone wins");
+    assertEqual(Y.mergeRecord(aDel, aNew).deleted, true, "v18 sync merge: tombstone is not resurrected by an older live copy");
+    const tie = { ...a, deleted: true, deletedAt: a.updatedAt };
+    assertEqual(Y.mergeRecord(a, tie).deleted, true, "v18 sync merge: tie → delete wins");
+    const ml = Y.mergeLists([a, { id: "2", updatedAt: "2026-12-12T01:00:00.000Z" }], [aDel, { id: "3", updatedAt: "2026-12-12T01:00:00.000Z" }]);
+    assert(ml.length === 3 && ml.find((x) => x.id === "1").deleted, "v18 sync mergeLists: union + newest per id");
+    assertEqual(Y.purgeTombs([{ id: "o", deleted: true, deletedAt: "2026-01-01T00:00:00Z" }, { id: "n" }], Date.parse("2026-12-12T00:00:00Z")).length, 1, "v18 sync purge old tombstones");
+    // queue
+    let q = [];
+    q = Y.queueAdd(q, Y.makeOp("entries", "1", a, 1));
+    q = Y.queueAdd(q, Y.makeOp("entries", "1", aNew, 2));
+    assert(q.length === 1 && q[0].data.amount === 20, "v18 sync queue: one pending op per document, newest wins");
+    q = Y.queueAdd(q, Y.makeOp("entries", "1", aDel, 3));
+    assert(q.length === 1 && q[0].data.deleted === true, "v18 sync queue: delete replaces the edit");
+    q = Y.queueAdd(q, Y.makeOp("entries", "1", a, 4));
+    assert(q[0].data.deleted === true, "v18 sync queue: an older live op never replaces a tombstone");
+    q = Y.queueAdd(q, Y.makeOp("entries", "2", a, 5));
+    assertEqual(q.length, 2, "v18 sync queue: second document");
+    const sent = [q[0]];
+    assertEqual(Y.queueDone(q, sent).length, 1, "v18 sync queue: sent ops leave the queue");
+    const q2 = Y.queueAdd(q.map((o) => ({ ...o })), { ...q[0], at: 99, data: { ...aDel, updatedAt: "2026-12-12T04:00:00.000Z" } });
+    assertEqual(Y.queueDone(q2, sent).length, 2, "v18 sync queue: an op changed after sending stays queued");
+    const store = { m: {}, getItem(k) { return this.m[k] || null; }, setItem(k, v) { this.m[k] = v; } };
+    assertEqual(Y.QUEUE_KEY, "kadai-sync-queue-v1", "v18 sync queue key");
+    Y.queueSave(store, q);
+    assertEqual(Y.queueLoad(store).length, 2, "v18 sync queue persists");
+    assertEqual(Y.queueLoad({ getItem() { return "{bad"; } }).length, 0, "v18 sync queue: bad data → empty");
+    const ops = Y.diffOps("entries", [a, { id: "2", updatedAt: "2026-12-12T01:00:00.000Z" }], [aDel, { id: "2", updatedAt: "2026-12-12T01:00:00.000Z" }, { id: "9", updatedAt: "2026-12-12T01:00:00.000Z" }], 1);
+    assertEqual(ops.map((o) => o.docId).join(","), "1,9", "v18 sync diffOps: only changed / new documents");
+    // roles
+    const nowMs = Date.parse("2026-12-12T12:00:00Z");
+    assertEqual(Y.canWrite("owner", "delete", nowMs - 5 * 86400000, nowMs), true, "v18 roles: owner may edit old entries");
+    assertEqual(Y.canWrite("worker", "create", 0, nowMs), true, "v18 roles: worker may add");
+    assertEqual(Y.canWrite("worker", "edit", nowMs - 3600000, nowMs), true, "v18 roles: worker may fix a fresh entry");
+    assertEqual(Y.canWrite("worker", "delete", nowMs - 25 * 3600000, nowMs), false, "v18 roles: worker may not touch entries older than 24 h");
+    assertEqual(Y.canWrite("stranger", "create", 0, nowMs), false, "v18 roles: strangers cannot write");
+    const code = Y.makeShopCode();
+    assert(Y.validShopCode(code) && code.length === 8, "v18 shop code: 8 safe characters");
+    assert(Y.validShopCode("k7m2-q9bh") && !Y.validShopCode("K7M2Q9B0") && !Y.validShopCode("short"), "v18 shop code validation (no 0/O/1/I/L)");
+    assert(Y.fromDoc("z", Y.toDoc({ id: "z", type: "income", amount: 1, date: "2026-12-12", createdAt: "2026-12-12T01:00:00Z" }, "uid1", 1)).id === "z", "v18 sync doc round trip");
+    // rules + service worker
+    const rules = fs18.readFileSync(path18.join(root18, "firestore.rules"), "utf8");
+    assert(/rules_version = '2'/.test(rules) && /isMember/.test(rules) && /isOwner\(shopId\)/.test(rules) && /match \/settings\/\{docId\}/.test(rules), "v18 firestore.rules: members-only + owner settings");
+    assert(/allow delete: if false; \/\/ soft delete only/.test(rules) && /86400000/.test(rules), "v18 firestore.rules: no hard delete, 24 h rule");
+    const sw18 = fs18.readFileSync(path18.join(root18, "sw.src.js"), "utf8");
+    assert(/url\.origin !== new URL\(SCOPE\)\.origin\) return null/.test(sw18), "v18 service worker ignores cross-origin requests (Firebase / gstatic)");
+    assert(!/firebase|firestore|gstatic|identitytoolkit/i.test(sw18.replace(/\/\*[\s\S]*?\*\//, "")), "v18 service worker code never mentions Firebase hosts");
+    assert(/<!--SYNC-->/.test(html18) && /renderCloudStatus/.test(app18), "v18 sync wired: placeholder + Settings row");
+    const built = fs18.readFileSync(path18.join(root18, "index.html"), "utf8");
+    assert(!/<script[^>]+src=["']https?:\/\/[^"']*(gstatic|firebase)/i.test(built), "v18 no external Firebase <script> tag in the page");
+  }
+  // wording fixes (Part 1.4)
+  {
+    const D = require("../i18n.js").DICT;
+    const HC = require("../help-core.js");
+    for (const k of ["Income · Varavu", "Expense · Selavu"]) assert(D[k] === undefined || (D[k].hi && !/[A-Za-z]{4,}/.test(D[k].hi.replace(/Varavu|Selavu/g, ""))), "v18 wording: " + k);
+    const all = JSON.stringify(D);
+    assert(!/कड़ाई/.test(all) && !/कडई/.test(all), "v18 wording: no कड़ाई / कडई for Kadai in hi / mr");
+    assert(!/Kadan/.test(JSON.stringify(Object.values(D).map((v) => [v.hi, v.mr]))), "v18 wording: no 'Kadan' left in hi / mr");
+    const faq = HC.SECTIONS.find((x) => x.id === "faq");
+    const txt = JSON.stringify(faq.qa);
+    for (const lang of ["en", "hi", "mr"]) assert(!/[஀-௿]/.test(JSON.stringify(faq.qa.map((q) => [q.q[lang], q.a[lang]]))), "v18 help (" + lang + "): no Tamil");
+    for (const lang of ["ta", "en", "hi", "mr"]) {
+      const s = JSON.stringify(faq.qa.map((q) => [q.q[lang], q.a[lang]]));
+      assert(/UPI/.test(s) && /Cloud|क्लाउड|கிளவுட்/.test(s) && /PIN/.test(s), "v18 help (" + lang + "): FAQ covers Cash/UPI, PIN worker view and cloud sync");
+    }
+    assert(txt.length > 1000, "v18 help: FAQ exists");
+    const DD = require("../i18n.js").DICT;
+    for (const k of ["Close day", "Count notes", "Tea & Tiffin stall", "Kirana / Mini mart", "Blank / My own shop", "Cash / UPI", "Cloud Sync: not set up yet (phone storage + backup)"]) assert(DD[k] && DD[k].hi && DD[k].mr, "v18 i18n hi+mr: " + k);
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");

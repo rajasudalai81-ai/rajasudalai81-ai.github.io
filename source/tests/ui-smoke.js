@@ -36,6 +36,7 @@ async function pickFirstLang(page, lang) {
   await page.waitForSelector("#langFirst:not([hidden])");
   await page.evaluate((l) => document.querySelector('[data-firstlang="' + l + '"]').click(), lang);
   await page.waitForFunction(() => document.getElementById("langFirst").hidden);
+  await page.evaluate(() => { const w = document.getElementById("shopFirst"); if (w && !w.hidden) document.getElementById("wizSkip").click(); }); // v18: skip the shop wizard
 }
 
 const root = path.join(__dirname, "..");
@@ -69,6 +70,10 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v18")) { // quick loop while developing v18
+    await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v18 only: passed"); return;
+  }
   if (process.argv.includes("--only-v17")) { // quick loop while developing v17
     await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v17 only: passed"); return;
@@ -951,6 +956,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v15").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
