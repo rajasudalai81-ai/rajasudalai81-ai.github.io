@@ -599,6 +599,12 @@
     "Saved to all phones": T("सभी फ़ोन में सेव हो गया", "सर्व फोनमध्ये सेव्ह झाले"),
     "Cloud connecting…": T("क्लाउड जुड़ रहा है…", "क्लाउड जोडत आहे…"),
     "Waiting for internet — saved on this phone": T("इंटरनेट का इंतज़ार — इस फ़ोन में सेव है", "इंटरनेटची वाट — या फोनमध्ये सेव्ह आहे"),
+    "Language, Voice & Theme": T("भाषा, आवाज़ और थीम", "भाषा, आवाज आणि थीम"),
+    "Shop & Menu": T("दुकान और मेनू", "दुकान आणि मेनू"),
+    "PIN & People": T("PIN और लोग", "PIN आणि माणसे"),
+    "Backup, Log & Storage": T("बैकअप, हिसाब और मेमोरी", "बॅकअप, हिशोब आणि मेमरी"),
+    "Show small English text under labels": T("लेबल के नीचे छोटा अंग्रेज़ी लिखा दिखाएँ", "लेबलखाली लहान इंग्रजी मजकूर दाखवा"),
+    "Turn off to hide the English lines and make the main text a little bigger.": T("बंद करने पर अंग्रेज़ी लाइनें छिप जाती हैं और मुख्य अक्षर थोड़े बड़े हो जाते हैं।", "बंद केल्यास इंग्रजी ओळी लपतात आणि मुख्य अक्षरे थोडी मोठी होतात."),
   };
   const api = { DICT };
   root.KadaiI18n = api;

@@ -139,9 +139,9 @@
   const state = {
     date: L.todayISO(),
     entries: [],
-    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
+    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, showEnSub: true, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
     pinUnlockedAt: 0,
-    personFilter: "",
+    personFilter: "", openRow: "",
     pendingCalc: null,
     pendingKinds: [],
     voiceReview: null,
@@ -205,6 +205,7 @@
       // v9: one-time reset — v8's mic meter (getUserMedia) broke voice on Android; meter off, tap mode.
       voiceMode: parsed && parsed.voiceFixV9 && parsed.voiceMode === "hold" ? "hold" : "tap",
       micPulse: !!(parsed && parsed.voiceFixV9 && parsed.micPulse === true),
+      showEnSub: !(parsed && parsed.showEnSub === false), // v18.2: small English lines under labels (default ON)
       voiceFixV9: true,
       recipes: parsed && parsed.recipes,
       autoStockSince: parsed && parsed.autoStockSince,
@@ -374,6 +375,11 @@
   }
 
   const UNDO_MS = 5000; // v11: undo window after a voice / quick save
+
+  /** v18.2: a short buzz when something is saved (menu tile, quick entry, voice, combos) — silently ignored where unsupported. */
+  function buzz() {
+    try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
+  }
 
   function toast(msg, opts) {
     opts = opts || {};
@@ -559,6 +565,9 @@
     });
     const nf = document.getElementById("setMicPulse");
     if (nf) nf.checked = state.settings.micPulse === true;
+    const sf = document.getElementById("setShowEnSub");
+    if (sf) sf.checked = state.settings.showEnSub !== false;
+    document.body.classList.toggle("no-en-sub", state.settings.showEnSub === false);
     syncMicLabel();
     renderPersons();
     renderKindCard();
@@ -628,7 +637,7 @@
       const quLocal = L.qtyUnitLabel(e, curLang());
       const quEn = L.qtyUnitLabel(e);
       const qtyBit = e.qty != null && !Number.isNaN(Number(e.qty))
-        ? `<span class="meta">${escapeHtml(quLocal)}${curLang() !== "en" && quEn !== quLocal ? " (" + escapeHtml(quEn) + ")" : ""}${e.unitPrice != null ? " × " + formatMoney(e.unitPrice) : ""}</span>`
+        ? `<span class="meta">${escapeHtml(quLocal)}${curLang() !== "en" && quEn !== quLocal && state.settings.showEnSub !== false ? " (" + escapeHtml(quEn) + ")" : ""}${e.unitPrice != null ? " × " + formatMoney(e.unitPrice) : ""}</span>`
         : "";
       const calcBit = e.calc ? `<span class="meta calc">🧮 ${escapeHtml(e.calc)}</span>` : "";
       const veh = e.type === "expense" && e.vehicleNo ? `<span class="meta">${escapeHtml(S("வாகனம்", "Vehicle"))}: ${escapeHtml(e.vehicleNo)}</span>` : "";
@@ -644,13 +653,14 @@
       const stepper = canStep
         ? `<button type="button" class="qty-btn" data-act="qty" data-delta="-1" data-id="${escapeHtml(e.id)}">−</button><button type="button" class="qty-btn" data-act="qty" data-delta="1" data-id="${escapeHtml(e.id)}">+</button>`
         : "";
-      return `<article class="row ${signClass}${e.date !== L.todayISO() ? " past" : ""}" data-id="${escapeHtml(e.id)}">
+      const isOpen = state.openRow === e.id;
+      return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
         <div class="row-main">
           <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
-          <div class="row-top">
-            <span class="kind">${kind}</span>${pay}${adj}
+          <div class="row-sub">
+            <span class="row-top"><span class="kind">${kind}</span>${pay}${adj}</span>
+            <span class="row-meta">${qtyBit}${calcBit}${veh}${cust}${note}${fx}</span>
           </div>
-          <div class="row-meta">${qtyBit}${calcBit}${veh}${cust}${note}${fx}</div>
         </div>
         <div class="amt">${formatMoney(e.amount)}</div>
         <div class="row-actions">
@@ -686,7 +696,12 @@
     const card = document.getElementById("personCard");
     if (card) {
       card.hidden = !rows.length;
-      card.innerHTML = rows.length ? head + personRowsHtml(rows) : "";
+      // v18.2: collapsed to one slim line ("👤 By person (3)"); opens on tap, stays open while a person filter is on
+      const open = state.personOpen || !!state.personFilter;
+      const hd = `<h3>${H("பெயர் வாரியாக", "By person")} <span class="pc-n">(${rows.length})</span></h3>`;
+      card.innerHTML = rows.length
+        ? `<details class="pc-det"${open ? " open" : ""}><summary><span aria-hidden="true">👤</span>${hd}</summary><div class="help">${H("தட்டினால் அந்த நபரின் பதிவுகள் மட்டும்", "Tap a name to see only their entries")}</div>${personRowsHtml(rows)}</details>`
+        : "";
     }
     const sum = document.getElementById("personSumCard");
     if (sum) {
@@ -755,6 +770,7 @@
   }
 
   function savedToast(detail) {
+    buzz();
     const head = S("சேமிக்கப்பட்டது ✓", "Saved ✓");
     if (!detail) return head;
     const pair = PAIRS.get(head);
@@ -1356,6 +1372,7 @@
     if (q && opts.source !== "voice") q.value = "";
     hideCalc();
     const nSaved = saved.length + oweCount;
+    if (nSaved) buzz();
     const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
     // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
@@ -1405,6 +1422,7 @@
     saveStore();
     hideCalc();
     render();
+    buzz();
     toast(H("சேமிக்கப்பட்டது ✓", "Saved ✓") + '<span class="t-line">' + escapeHtml(entryLine(res.entry)) + '</span><span class="t-line">🧮 ' + escapeHtml(m.text) + "</span>", { html: true, undo: true, edit: true, ms: UNDO_MS });
   }
 
@@ -2742,6 +2760,27 @@
     const last = state.settings.lastBackup;
     el.innerHTML = H("கடைசி காப்பு", "Last backup") + ": <strong>" + (last ? escapeHtml(fmtDateTime(last)) : escapeHtml(S("இன்னும் இல்லை", "never"))) + "</strong>";
   }
+  /** v18.2: never more than one system banner on screen. Priority: app update > storage full > backup reminder > install offer. */
+  function enforceOneBanner() {
+    let shown = false;
+    ["updateBanner", "storageBanner", "backupBanner", "installBanner"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const on = !el.hidden;
+      el.classList.toggle("banner-yield", on && shown);
+      if (on) shown = true;
+    });
+  }
+  function watchBanners() {
+    if (typeof MutationObserver === "undefined") return;
+    const mo = new MutationObserver(enforceOneBanner);
+    ["updateBanner", "storageBanner", "backupBanner", "installBanner"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] });
+    });
+    enforceOneBanner();
+  }
+
   function renderBanners() {
     const b = document.getElementById("backupBanner");
     if (!b) return;
@@ -3756,8 +3795,16 @@
     document.getElementById("btnTrim").addEventListener("click", trimNow);
     document.getElementById("btnArchive").addEventListener("click", startArchive);
   }
+  /** v18.2: open the Settings group (accordion card) that contains the element, so a deep link / focus always lands on something visible. */
+  function openSetGroupFor(idOrEl) {
+    const el = typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
+    const g = el && el.closest ? el.closest("details.set-group") : null;
+    if (g) g.open = true;
+    return !!g;
+  }
   function openSettingsAt(id) {
     openSettings();
+    openSetGroupFor(id);
     setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); }, 60);
   }
 
@@ -4008,6 +4055,7 @@
     saveStore();
     render();
     if (!saved.length) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    buzz();
     let html = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
     html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>").join("");
     if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + L.clipText(row.parsed.item, 24) + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
@@ -4641,9 +4689,9 @@
     const today = L.todayISO();
     const due = L.dueReminders(state.settings.reminders, today, peopleList());
     if (!due.length || state.dueHiddenFor === today || state.tab !== "Today") { box.hidden = true; box.innerHTML = ""; return; }
-    const show = state.dueAll ? due : due.slice(0, 3);
+    const show = state.dueAll ? due : due.slice(0, 1);
     box.hidden = false;
-    box.innerHTML = '<div class="ds-top"><span class="ds-title">' + HS("இன்றைய நினைவூட்டல்", "Due reminders", " (" + due.length + ")", "⏰ ") + '</span><button type="button" class="ds-x" data-dsx="1" aria-label="' + escapeHtml(S("மூடு", "Close")) + '">✕</button></div>' +
+    box.innerHTML = '<div class="ds-top"><span class="ds-title">' + HS("இன்றைய நினைவூட்டல்", "Due reminders", " (" + due.length + ")", "⏰ ") + '</span>' + (due.length > 1 ? '<button type="button" class="ds-more" data-dsmore="1" aria-expanded="' + (state.dueAll ? "true" : "false") + '" aria-label="' + escapeHtml(state.dueAll ? S("குறைவாகக் காட்டு", "Show less") : S("மேலும் காட்டு", "Show more")) + '">' + (state.dueAll ? "▴" : "+" + (due.length - 1) + " ▾") + "</button>" : "") + '<button type="button" class="ds-x" data-dsx="1" aria-label="' + escapeHtml(S("மூடு", "Close")) + '">✕</button></div>' +
       show.map((r) => {
         const href = waHref(r.name, r.dir === "pay" ? -r.amount : r.amount, r.due);
         const cls = r.dir === "pay" ? "pay" : "rec";
@@ -4652,8 +4700,7 @@
           '<button type="button" class="ds-main" data-dsopen="' + escapeHtml(r.name) + '"><strong>' + escapeHtml(r.name) + '</strong><small class="' + cls + '">' + escapeHtml(what + " · " + dueLabel(r) + (r.note ? " · " + L.clipText(r.note, 24) : "")) + "</small></button>" +
           '<button type="button" class="ds-done" data-dsdone="' + escapeHtml(r.id) + '" aria-label="' + escapeHtml(S("முடிந்தது", "Paid / Done")) + '" title="' + escapeHtml(S("முடிந்தது", "Paid / Done")) + '"><span aria-hidden="true">✓</span><small>' + escapeHtml(P("முடிந்தது", "Done")) + "</small></button>" +
           '<a class="ds-wa" href="' + escapeHtml(href) + '" target="_blank" rel="noopener" aria-label="WhatsApp">💬</a></div>';
-      }).join("") +
-      (due.length > 3 ? '<button type="button" class="ds-more" data-dsmore="1">' + (state.dueAll ? H("குறைவாகக் காட்டு", "Show less") : H("மேலும் காட்டு", "Show more") + " (" + (due.length - 3) + ")") + "</button>" : "");
+      }).join("");
   }
   function doneReminder(id) {
     const prev = { reminders: state.settings.reminders };
@@ -4962,9 +5009,24 @@
       state.formPay = btn.getAttribute("data-pay");
       syncPayChips();
     });
+    // v18.2: tap a row to show its − + ✏️ 🗑️ strip; tapping another row (or the same one) collapses the others
+    const toggleRow = (row) => {
+      const box = document.getElementById("entryList");
+      const was = row.classList.contains("open");
+      box.querySelectorAll(".row.open").forEach((r) => { r.classList.remove("open"); r.setAttribute("aria-expanded", "false"); });
+      if (!was) { row.classList.add("open"); row.setAttribute("aria-expanded", "true"); }
+      state.openRow = was ? "" : (row.getAttribute("data-id") || "");
+    };
+    document.getElementById("entryList").addEventListener("keydown", (e) => {
+      if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("row")) { e.preventDefault(); toggleRow(e.target); }
+    });
     document.getElementById("entryList").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-act]");
-      if (!btn) return;
+      if (!btn) {
+        const row = e.target.closest(".row[data-id]");
+        if (row) toggleRow(row);
+        return;
+      }
       const id = btn.getAttribute("data-id");
       const act = btn.getAttribute("data-act");
       if (act === "edit") {
@@ -5146,6 +5208,12 @@
       state.settings.micPulse = !!e.target.checked;
       saveStore();
     });
+    document.getElementById("setShowEnSub").addEventListener("change", (e) => {
+      state.settings.showEnSub = !!e.target.checked;
+      document.body.classList.toggle("no-en-sub", !state.settings.showEnSub);
+      saveStore();
+      render();
+    });
     document.getElementById("calcClose").addEventListener("click", hideCalc);
     document.getElementById("calcIncome").addEventListener("click", () => saveCalc("income"));
     document.getElementById("calcExpense").addEventListener("click", () => saveCalc("expense"));
@@ -5162,6 +5230,7 @@
       if (b) setPersonFilter(b.getAttribute("data-person"));
     };
     document.getElementById("personCard").addEventListener("click", personClick);
+    document.getElementById("personCard").addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("pc-det")) state.personOpen = e.target.open; }, true);
     document.getElementById("personSumCard").addEventListener("click", personClick);
     document.getElementById("filterBar").addEventListener("click", (e) => {
       if (e.target.closest("#clearFilter")) { state.personFilter = ""; render(); }
@@ -5358,6 +5427,7 @@
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
   }
   bind();
+  watchBanners();
   bindPin();
   bindRecipes();
   bindV12();

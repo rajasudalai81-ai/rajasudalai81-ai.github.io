@@ -1041,6 +1041,65 @@
     .notes-grid label.coins { grid-column: 1 / span 2; }
     .notes-total { display: flex; justify-content: space-between; align-items: center; margin: 8px 2px; font-weight: 700; font-size: 18px; }
     .close-day { margin-top: 8px; }
+    /* ===== v18.2: clean GPay-style polish ===== */
+    /* Settings: 4 big collapsible cards */
+    .set-group { background: var(--surface); border: 1.5px solid var(--line); border-radius: 18px; margin: 10px 0; overflow: hidden; }
+    .set-group > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; cursor: pointer; font-weight: 700; font-size: 17px; user-select: none; -webkit-tap-highlight-color: transparent; }
+    .set-group > summary::-webkit-details-marker { display: none; }
+    .set-group > summary::marker { content: ""; }
+    .set-group > summary .bi { flex: 1 1 auto; min-width: 0; }
+    .set-group > summary .ta { font-size: 17px; }
+    .set-group > summary::after { content: "›"; flex: none; font-size: 28px; line-height: 1; color: var(--muted); transform: rotate(90deg); transition: transform 0.15s ease; }
+    .set-group[open] > summary::after { transform: rotate(-90deg); }
+    .set-group[open] > summary { border-bottom: 1.5px solid var(--line); }
+    .set-group > summary:focus-visible { outline: 3px solid var(--coffee); outline-offset: -3px; }
+    .sg-ico { flex: none; font-size: 24px; width: 30px; text-align: center; }
+    .sg-body { padding: 4px 10px 16px; }
+    .sg-body .lang-grid button { min-width: 0; padding-left: 4px; padding-right: 4px; overflow-wrap: anywhere; }
+    .sg-body .theme-modes { gap: 6px; }
+    .sg-body .theme-modes .bi { font-size: 13px; min-width: 0; }
+    .sg-body > h3:first-child { margin-top: 10px !important; }
+    /* "Show small English text under labels" OFF: English sub-lines disappear, main text a little bigger */
+    body.no-en-sub .bi .en, body.no-en-sub .tl .en, body.no-en-sub .en-sub, body.no-en-sub .lg-e { display: none !important; }
+    :where(body.no-en-sub) .bi > .ta, :where(body.no-en-sub) .tl > .ta { font-size: 1.07em; }
+    :where(body.no-en-sub) .menu-btn .nm .ta { font-size: 1.07em; }
+    /* Today entry rows: icon + name + one grey line on the left, big +₹ / −₹ on the right; actions only after a tap */
+    .row { position: relative; padding: 10px 12px; margin: 0 0 8px; border-left-width: 4px; border-radius: 16px; align-items: center; gap: 0 10px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .row:focus-visible { outline: 3px solid var(--coffee); outline-offset: 2px; }
+    .row .item { font-size: 17px; line-height: 1.2; }
+    .row .it-ico, .row .it-ico svg { width: 32px; height: 32px; }
+    .row-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; margin: 2px 0 0 40px; font-size: 12.5px; line-height: 1.35; color: var(--muted); font-weight: 650; }
+    .row-top, .row-meta { display: contents; }
+    .row-sub .tl { display: inline; } .row-sub .tl .en { display: none; }
+    .row .kind { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+    .row .pay, .row .adj-tag { background: none; padding: 0; border-radius: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+    .row .pay.upi { color: var(--t-1D4ED8); }
+    .row .pay.credit, .row .adj-tag { color: var(--saffron-t); }
+    .row .meta, .row .note { font-size: 12.5px; font-weight: 650; color: var(--muted); }
+    .row .meta.who { font-weight: 700; color: var(--coffee-2-t); }
+    .row .meta::before, .row .adj-tag::before, .row .note::before { content: "· "; }
+    .row .amt { font-size: 22px; font-weight: 800; white-space: nowrap; }
+    .row.in .amt::before { content: "+"; }
+    .row.ex .amt::before { content: "\2212"; }
+    .row.neg .amt::before { content: ""; }
+    .row-actions { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+    .row.open .row-actions { display: flex; }
+    .row.open { box-shadow: var(--shadow), 0 0 0 2px var(--line); }
+    /* Today: at most one banner; slim reminder strip; collapsed "By person" */
+    .banner-yield { display: none !important; }
+    .due-strip { padding: 4px 8px; margin: 0 0 8px; border-width: 1.5px; border-radius: 16px; }
+    .due-strip .ds-top { min-height: 36px; }
+    .due-strip .ds-top .ds-x { min-height: 36px; min-width: 40px; }
+    .ds-row { padding: 4px 0; }
+    .due-strip .ds-top .ds-more { width: auto; flex: none; min-height: 36px; padding: 0 8px; font-size: 15px; font-weight: 800; text-decoration: none; border-radius: 12px; background: var(--b-F8EED9); }
+    #personCard { padding: 2px 12px; }
+    .pc-det > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+    .pc-det > summary::-webkit-details-marker { display: none; }
+    .pc-det > summary::after { content: "›"; margin-left: auto; font-size: 24px; color: var(--muted); transform: rotate(90deg); transition: transform 0.15s ease; }
+    .pc-det[open] > summary::after { transform: rotate(-90deg); }
+    .pc-det > summary h3 { margin: 0; font-size: 16px; }
+    .pc-det .pc-n { color: var(--muted); font-weight: 700; }
+    .pc-det[open] { padding-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -1726,6 +1785,9 @@
       <button type="button" class="x" id="closeSettings" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
     </div>
     <button type="button" class="save" id="btnHelpSet" style="width:100%;margin:0 0 10px"><span class="bi" style="align-items:center"><span class="ta">📖 உதவி — கையேடு (படி / பார்)</span><span class="en">📖 Help — user manual (Read / Watch)</span></span></button>
+    <details class="set-group" id="setGrpLang">
+      <summary><span class="sg-ico" aria-hidden="true">🗣️</span><span class="bi"><span class="ta">மொழி, குரல் & தீம்</span><span class="en">Language, Voice & Theme</span></span></summary>
+      <div class="sg-body">
     <h3 class="bi" style="margin:4px 0 6px;font-size:18px"><span class="ta">மொழி</span><span class="en">Language</span></h3>
     <div class="lang-grid" id="setLangGrid">
       <button type="button" data-setlang="ta"><span class="lg-n">தமிழ் / Tamil</span></button>
@@ -1756,19 +1818,13 @@
     </div>
     <label class="check-row"><input type="checkbox" id="setMicPulse"> <span class="bi"><span class="ta">பேசும்போது ஒலி அலை காட்டு (மைக்கைத் தனியாகத் திறக்காது)</span><span class="en">Show a sound pulse while listening (does not open the mic separately)</span></span></label>
     <p class="help"><span class="bi"><span class="ta">கூட்டத்தில்: போனை வாய்க்கு அருகில் வைத்து, அழுத்திப் பிடித்து பேசுங்கள்.</span><span class="en">In a crowd: hold the phone close to your mouth and use Hold to talk.</span></span></p>
-    <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
-    <p class="help" id="cloudStatus" role="status"></p>
-    <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">உரிமையாளர் PIN</span><span class="en">Owner PIN</span></h3>
-    <p class="help" id="pinStatus"></p>
-    <p class="help"><span class="bi"><span class="ta">PIN இருந்தால்: பழைய பதிவை நீக்க / திருத்த, இருப்பு, லாபம், கூலி, அமைப்புகள், காப்பு மீட்பு — எல்லாவற்றுக்கும் PIN கேட்கும். இன்றைய புதிய பதிவுகளுக்குத் தேவையில்லை.</span><span class="en">With a PIN: deleting or editing past entries, stock, profit, wages, settings and restore all ask for it. Today's own new entries stay free.</span></span></p>
-    <button type="button" class="ghost" id="btnPinSet" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN அமை</span><span class="en">Set owner PIN</span></span></button>
-    <button type="button" class="ghost" id="btnPinChange" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN மாற்று</span><span class="en">Change PIN</span></span></button>
-    <button type="button" class="danger" id="btnPinOff" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN-ஐ நிறுத்து</span><span class="en">Turn off PIN</span></span></button>
-    <label class="lab bi" for="setDevice"><span class="ta">இந்த போன் / நபர் பெயர் (பதிவு வரலாற்றில் காட்டும்)</span><span class="en">This phone / person name (shown in the edit log)</span></label>
-    <input class="full" id="setDevice" maxlength="40">
-    <label class="lab bi" for="setCutoff"><span class="ta">கடை நாள் முடியும் நேரம் (நள்ளிரவுக்குப் பிறகும்)</span><span class="en">Business day ends at (after midnight)</span></label>
-    <select class="full" id="setCutoff"></select>
-    <p class="help"><span class="bi"><span class="ta">இந்த நேரத்துக்கு முன் போடும் பதிவுகள் முந்தைய நாளுக்கான கணக்கில் சேரும் (இன்று, கல்லா, சுருக்கம், WhatsApp).</span><span class="en">Entries made before this hour still count for the previous day (Today, cash box, summaries, WhatsApp). 12 AM = plain calendar day.</span></span></p>
+    <label class="check-row" id="subToggleRow"><input type="checkbox" id="setShowEnSub" checked> <span class="bi"><span class="ta">லேபிள்களின் கீழ் சிறிய ஆங்கில வரி காட்டு</span><span class="en">Show small English text under labels</span></span></label>
+    <p class="help"><span class="bi"><span class="ta">அணைத்தால் ஆங்கில வரிகள் மறைந்து தமிழ் / இந்தி / மராத்தி எழுத்து சற்றுப் பெரிதாகும்.</span><span class="en">Turn off to hide the English lines and make the main text a little bigger.</span></span></p>
+      </div>
+    </details>
+    <details class="set-group" id="setGrpShop">
+      <summary><span class="sg-ico" aria-hidden="true">🏪</span><span class="bi"><span class="ta">கடை & மெனு</span><span class="en">Shop & Menu</span></span></summary>
+      <div class="sg-body">
     <label class="lab bi" for="setShopName"><span class="ta">கடையின் பெயர்</span><span class="en">Shop name</span></label>
     <input class="full" id="setShopName" maxlength="80">
     <label class="lab bi" for="setShopSub"><span class="ta">கடையின் துணைத் தலைப்பு</span><span class="en">Shop sub title</span></label>
@@ -1781,7 +1837,23 @@
     <p class="help"><span class="bi"><span class="ta">2-3 சேர்க்கை பொத்தான்கள் — ஒரே தட்டலில் பல பொருட்கள் பதிவாகும் (எ.கா. 2 இட்லி + 1 டீ). இருப்பும் தானாகக் குறையும்.</span><span class="en">2–3 buttons that log several items in one tap (e.g. 2 idli + 1 tea). Stock goes down by itself too.</span></span></p>
     <div id="comboEditor"></div>
     <button type="button" class="ghost" id="addCombo" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">+ காம்போ</span><span class="en">+ Combo</span></span></button>
+    <label class="lab bi" for="setDevice"><span class="ta">இந்த போன் / நபர் பெயர் (பதிவு வரலாற்றில் காட்டும்)</span><span class="en">This phone / person name (shown in the edit log)</span></label>
+    <input class="full" id="setDevice" maxlength="40">
+    <label class="lab bi" for="setCutoff"><span class="ta">கடை நாள் முடியும் நேரம் (நள்ளிரவுக்குப் பிறகும்)</span><span class="en">Business day ends at (after midnight)</span></label>
+    <select class="full" id="setCutoff"></select>
+    <p class="help"><span class="bi"><span class="ta">இந்த நேரத்துக்கு முன் போடும் பதிவுகள் முந்தைய நாளுக்கான கணக்கில் சேரும் (இன்று, கல்லா, சுருக்கம், WhatsApp).</span><span class="en">Entries made before this hour still count for the previous day (Today, cash box, summaries, WhatsApp). 12 AM = plain calendar day.</span></span></p>
     <button type="button" class="save" id="saveSettings" style="margin-top:12px"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save settings</span></span></button>
+      </div>
+    </details>
+    <details class="set-group" id="setGrpPin">
+      <summary><span class="sg-ico" aria-hidden="true">🔒</span><span class="bi"><span class="ta">PIN & ஆட்கள்</span><span class="en">PIN & People</span></span></summary>
+      <div class="sg-body">
+    <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">உரிமையாளர் PIN</span><span class="en">Owner PIN</span></h3>
+    <p class="help" id="pinStatus"></p>
+    <p class="help"><span class="bi"><span class="ta">PIN இருந்தால்: பழைய பதிவை நீக்க / திருத்த, இருப்பு, லாபம், கூலி, அமைப்புகள், காப்பு மீட்பு — எல்லாவற்றுக்கும் PIN கேட்கும். இன்றைய புதிய பதிவுகளுக்குத் தேவையில்லை.</span><span class="en">With a PIN: deleting or editing past entries, stock, profit, wages, settings and restore all ask for it. Today's own new entries stay free.</span></span></p>
+    <button type="button" class="ghost" id="btnPinSet" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN அமை</span><span class="en">Set owner PIN</span></span></button>
+    <button type="button" class="ghost" id="btnPinChange" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN மாற்று</span><span class="en">Change PIN</span></span></button>
+    <button type="button" class="danger" id="btnPinOff" hidden style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">PIN-ஐ நிறுத்து</span><span class="en">Turn off PIN</span></span></button>
     <h3 class="bi" id="peopleSet" style="margin:22px 0 6px;font-size:18px"><span class="ta">👥 ஆட்கள் — ஒரே நபரை இணை</span><span class="en">👥 People — merge the same person</span></h3>
     <p class="help"><span class="bi"><span class="ta">ரவி / Ravi / रवि போன்ற ஒரே பெயரின் வெவ்வேறு எழுத்து முறைகள் தானாகவே ஒரே நபராகக் கணக்கிடப்படும். தானாக இணையாத இருவரை இங்கே கையால் இணைக்கலாம் (PIN தேவை). எதுவும் அழியாது; பிரிக்கவும் முடியும்.</span><span class="en">Ravi / ravi / रवि and other spellings of one name already count as one person automatically. If two names are the same person but did not join, merge them here (PIN needed). Nothing is deleted, and you can unmerge.</span></span></p>
     <div id="peopleSuggest"></div>
@@ -1794,6 +1866,11 @@
     <h3 class="bi" style="margin:18px 0 6px;font-size:18px"><span class="ta">🧠 நினைவில் உள்ள பொருட்கள்</span><span class="en">🧠 Remembered items</span></h3>
     <p class="help"><span class="bi"><span class="ta">மெனுவில் இல்லாத பொருளுக்கு நீங்கள் சொன்ன வரவு / செலவு பதில். தவறாக இருந்தால் மறந்துவிடலாம்.</span><span class="en">Your Income / Expense answers for items that are not on the menu. Forget one if it was wrong.</span></span></p>
     <div id="kindMemList"></div>
+      </div>
+    </details>
+    <details class="set-group" id="setGrpBackup">
+      <summary><span class="sg-ico" aria-hidden="true">💾</span><span class="bi"><span class="ta">காப்பு, வரலாறு & நினைவு</span><span class="en">Backup, Log & Storage</span></span></summary>
+      <div class="sg-body">
     <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">திருத்தம் / நீக்கம் வரலாறு</span><span class="en">Edit &amp; delete log</span></h3>
     <p class="help"><span class="bi"><span class="ta">பதிவுகளை யார், எப்போது மாற்றினார் / நீக்கினார் — பார்க்க மட்டும்.</span><span class="en">Who changed or deleted which entry, and when — read only.</span></span></p>
     <button type="button" class="ghost" id="btnAudit" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">வரலாற்றைக் காட்டு</span><span class="en">Show log</span></span></button>
@@ -1814,6 +1891,10 @@
     <p class="help"><span class="bi"><span class="ta">75%-ஐத் தாண்டினால் எச்சரிக்கும். பழைய மாதங்களைக் காப்பகப்படுத்தினால் கோப்பாகச் சேமித்து விட்டு போனிலிருந்து நீக்கும் (கடன் பாக்கி உள்ளவர்கள் நீக்கப்படாது).</span><span class="en">You are warned above 75%. Archiving old months saves them to a file first, then removes them from the phone (customers who still owe are never removed).</span></span></p>
     <button type="button" class="ghost" id="btnTrim" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">இடம் விடு (பழைய திருத்த வரலாறு)</span><span class="en">Free some space (old edit log)</span></span></button>
     <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழைய மாதங்களை ஒதுக்கி வை</span><span class="en">Archive older months</span></span></button></div>
+    <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
+    <p class="help" id="cloudStatus" role="status"></p>
+      </div>
+    </details>
   </div>
 
   <div class="lang-first" id="langFirst" hidden role="dialog" aria-modal="true" aria-labelledby="langFirstTitle">
