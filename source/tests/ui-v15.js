@@ -88,7 +88,7 @@ module.exports.run = async function run(ctx) {
     assert(es.length === 6 && es[5].customerName === "Ravi" && es.filter((e) => /^ravee$/i.test(e.customerName)).length === 0, "v15: 'RAVEE' typed → saved as the known 'Ravi': " + es.map((e) => e.customerName).join(","));
 
     // staff: same person not added twice, and a voice payment in another script goes to the same staff account
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.evaluate(() => document.getElementById("closeSettings").click());
     await tab(p, "shop");
     await sleep(150);
@@ -127,7 +127,7 @@ module.exports.run = async function run(ctx) {
     await tab(p, "kadan");
     await sleep(200);
     assert((await cards(p)).length === 3, "v15: Priya / பிரியா are not joined automatically (Tamil adds a vowel) — 3 cards: " + (await cards(p)).join("|"));
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     await p.evaluate(() => document.getElementById("peopleSet").scrollIntoView({ block: "start" }));
     await sleep(150);
@@ -164,7 +164,7 @@ module.exports.run = async function run(ctx) {
     st = await settings(p);
     assert((st.auditLog || []).some((r) => r.action === "merge-people"), "v15: the merge is in the edit log");
     // unmerge
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.evaluate(() => document.querySelector("[data-unmerge]").click());
     await sleep(300);
     await p.evaluate(() => document.getElementById("closeSettings").click());
@@ -174,7 +174,7 @@ module.exports.run = async function run(ctx) {
     st = await settings(p);
     assert(st.peopleMerges.length === 0 && (st.auditLog || []).some((r) => r.action === "unmerge-people"), "v15: unmerge removes the record and is logged");
     // 'not the same' is remembered
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.evaluate(() => document.querySelector("[data-sugno]").click());
     await sleep(200);
     assert((await p.$$eval("#peopleSuggest .sug-row", (a) => a.length)) === 0 && (await settings(p)).peopleNotSame.length === 1, "v15: 'Not same' hides the suggestion for good");
@@ -260,7 +260,7 @@ module.exports.run = async function run(ctx) {
     await sleep(250);
     assert(!(await visible(p, "#kindCard")) && (await entries(p)).length === n0 + 2, "v15: remembered answer settles every pending row of the same word");
     // forget in Settings
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.evaluate(() => document.getElementById("kindMemList").scrollIntoView({ block: "center" }));
     const mem = await p.$$eval("#kindMemList .kmem", (a) => a.length);
     assert(mem >= 3, "v15: Settings lists the remembered items (" + mem + ")");
@@ -327,7 +327,7 @@ module.exports.run = async function run(ctx) {
         await p.evaluate(() => document.getElementById("kindCard").scrollIntoView({ block: "center" }));
         await p.screenshot({ path: path.join(root, "shot-v15-unknown-item-dark.png") });
       }
-      await click(p, "#btnSettings");
+      await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
       await p.evaluate(() => document.getElementById("peopleSet").scrollIntoView({ block: "start" }));
       await sleep(150);
       bad = await scan(p, "#settings", min);

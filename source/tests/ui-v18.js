@@ -48,7 +48,7 @@ module.exports.run = async function run(ctx) {
     await sleep(380);
   }
   async function setPin(page) {
-    await click(page, "#btnSettings");
+    await click(page, "#btnSettings"); await page.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await page.waitForSelector("#btnPinSet", { visible: true });
     await click(page, "#btnPinSet");
     await page.waitForSelector("#pinModal:not([hidden])");
@@ -138,7 +138,7 @@ module.exports.run = async function run(ctx) {
     assert(Array.isArray(s.menu) && s.menu.length >= 6 && !s.menu.some((m) => m.id === "idli"), "v18 wizard: kirana menu replaces the tea menu (" + (s.menu || []).length + " items)");
     assert(/Sri Murugan Stores/.test(await p.$eval("header.top", (e) => e.textContent)) && /Since 1999/.test(await p.$eval("header.top .sub", (e) => e.textContent)), "v18 wizard: header shows the shop name and sub title");
     // Settings can edit the sub title
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#setShopSub", { visible: true });
     assertEq(await p.$eval("#setShopSub", (e) => e.value), "Since 1999", "v18 settings: sub title field shows the saved value");
     await fillIn(p, "setShopSub", "Fresh & cheap");
@@ -201,6 +201,7 @@ module.exports.run = async function run(ctx) {
     assert(await visible(p, "#navKadan, .tabbar button[data-tab=\"Kadan\"]"), "v18 worker: Credit tab (add payment) still visible");
     assert(/•/.test(await p.$eval("#totProfit", (e) => e.textContent)), "v18 worker: profit masked");
     // today's rows keep delete; past rows have none
+    await p.evaluate(() => { const r = document.querySelector(".row:not(.past)"); if (r) r.click(); }); // v18.2: the action strip opens when the row is tapped
     const delToday = await p.evaluate(() => { const b = document.querySelector(".row:not(.past) .btn-del"); return !!b && b.getClientRects().length > 0; });
     assert(delToday, "v18 worker: today's own entries can still be deleted");
     await p.evaluate(() => { const d = document.getElementById("dateInput"); d.value = d.value; });
@@ -298,7 +299,7 @@ module.exports.run = async function run(ctx) {
     }, ENTRIES);
     assert(r.length === 1 && r[0].deleted === true, "v18 merge: a newer delete beats the older live copy from another phone");
     // storage meter + archive paths still run with tombstones present
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#storageInfo, #storageMeter, #setShopName", { visible: true });
     assert(errs.length === 0, "v18: no page errors so far: " + errs.join(" | "));
     await p.close();

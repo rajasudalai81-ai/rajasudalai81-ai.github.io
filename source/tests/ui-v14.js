@@ -96,7 +96,7 @@ module.exports.run = async function run(ctx) {
     const bctx = await newCtx();
     const p = await newPage(bctx);
     await fresh(p, "en");
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     assert((await p.$$eval("#themeModes button", (a) => a.length)) === 3 && (await p.$$eval("#themeSwatches button", (a) => a.length)) === 4, "v14: Settings has 3 modes and 4 colour swatches");
     assert((await p.$eval('[data-theme-mode="light"]', (b) => b.classList.contains("on"))) && (await p.$eval('[data-accent="brown"]', (b) => b.classList.contains("on"))), "v14: Light + Brown are marked as the current choice");
@@ -138,7 +138,7 @@ module.exports.run = async function run(ctx) {
     const bctx = await newCtx();
     const p = await newPage(bctx);
     await fresh(p, lang);
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     const txt = await p.$eval("#themeBox", (e) => e.innerText);
     assert(!/[\u0B80-\u0BFF]/.test(txt), "v14 " + lang + ": Theme row has no Tamil: " + txt.replace(/\s+/g, " ").slice(0, 120));
@@ -221,7 +221,7 @@ module.exports.run = async function run(ctx) {
     await p.keyboard.press("Escape").catch(() => {});
     await p.evaluate(() => { const x = document.getElementById("closeSheet") || document.querySelector("#sheet .x"); if (x) x.click(); });
     // menu / price list editor
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     assert((await p.$$eval("#menuEditor .me-ico svg", (a) => a.length)) === 6, "v14 food: the menu & price list shows a picture per item");
     await p.evaluate(() => { for (const [k, v] of [["nameTa", "பூரி"], ["nameEn", "Poori"]]) { const i = document.querySelector('#menuEditor .menu-edit [data-k="' + k + '"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); } });
