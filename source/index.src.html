@@ -982,6 +982,65 @@
     .dlg-actions3 { display: grid; gap: 8px; margin-top: 12px; }
     .dlg-stat { display: flex; justify-content: space-between; font-size: 14px; padding: 2px 0; }
     .merge-note { background: var(--b-E8F6EE); border-radius: 12px; padding: 8px 10px; font-size: 13px; font-weight: 700; margin: 8px 0; }
+
+    /* v18: Today fits on one 360x740 screen — compact mic beside the type box, People as a small pill, Cash / UPI switch above the menu tiles */
+    .today-top { position: relative; display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 8px; align-items: stretch; margin: 6px 0 8px; }
+    .today-top .speak-row { display: contents; }
+    .today-top .mic-giant { grid-column: 1; grid-row: 1 / span 2; width: 96px; height: 96px; align-self: center; box-shadow: 0 6px 14px rgba(29, 78, 216, 0.25); gap: 0; }
+    .today-top .mic-giant .mic-ico, .today-top .mic-giant .mic-ico svg { width: 38px; height: 38px; }
+    .today-top .mic-giant .ta { font-size: 17px; line-height: 1.15; }
+    .today-top .mic-giant .en { font-size: 11px; line-height: 1.1; }
+    .today-top .quick { grid-column: 2 / span 2; grid-row: 1; margin: 0; }
+    .today-top .quick input { min-height: 48px; padding: 8px 12px; border-radius: 14px; }
+    .today-top .quick button { min-height: 48px; padding: 0 12px; }
+    .today-top .people-link { grid-column: 2; grid-row: 2; width: auto; margin: 0; min-height: 44px; border-radius: 14px; padding: 0 8px; }
+    .today-top .add-fab { position: static; grid-column: 3; grid-row: 2; width: auto; min-width: 84px; min-height: 44px; flex-direction: row; gap: 6px; padding: 4px 10px; border-radius: 14px; }
+    .today-top .add-fab .bi { align-items: flex-start; }
+    .today-top .add-menu { right: 0; top: 108px; }
+    .menu-pay { margin: 0 0 8px; }
+    .menu-pay button { min-height: 44px; }
+    .menu-pay .ta { font-size: 16px; } .menu-pay .en { font-size: 11px; }
+    .menu-grid { gap: 8px; }
+    @media (max-width: 420px) {
+      .date-bar { margin: 6px 0 6px; }
+      .date-bar input[type=date] { min-height: 40px; padding: 4px 8px; }
+      .today-top { margin: 4px 0 6px; }
+      .today-top .mic-giant { width: 96px; height: 96px; }
+      .menu-btn { min-height: 84px; padding: 4px 3px 6px; border-radius: 18px; }
+      .menu-btn .menu-ico, .menu-btn .menu-ico svg { width: 34px; height: 34px; margin-bottom: 0; }
+      .menu-btn .nm { font-size: 14px; line-height: 1.15; }
+      .menu-btn .pr { margin-top: 1px; font-size: 15px; line-height: 1.15; }
+      .menu-btn .sub, .menu-btn .en { line-height: 1.1; }
+      .menu-grid { margin-bottom: 10px; }
+      h2.sec { margin: 6px 0 4px; }
+      .totals .tot { padding: 8px 4px 8px; }
+      .tot .v { margin-top: 2px; }
+    }
+
+    /* v18: shop wizard, worker view, note counter, close day */
+    .wiz-box { max-height: 100%; overflow-y: auto; text-align: left; }
+    .wiz-box h2, .wiz-box .help { text-align: center; }
+    .wiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 10px; }
+    .wiz-grid button { min-height: 84px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 6px 4px; }
+    .wiz-grid button.on { border-color: var(--coffee); background: var(--coffee); color: #fff; }
+    .wiz-grid .wiz-ico { font-size: 26px; line-height: 1; }
+    .wiz-grid .ta { font-size: 14px; line-height: 1.2; } .wiz-grid .en { font-size: 11px; }
+    .wiz-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 12px; }
+    .wiz-actions button { min-height: 52px; border-radius: 14px; font-weight: 700; }
+    .worker-ribbon { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border-radius: 12px; background: var(--b-FFF8E6); border: 1.5px dashed var(--saffron); font-weight: 700; font-size: 13px; }
+    .worker-ribbon[hidden] { display: none; }
+    body.worker-mode #btnSettings, body.worker-mode #navShop, body.worker-mode #navSummary, body.worker-mode #backupBanner,
+    body.worker-mode #storageBanner, body.worker-mode #installBanner, body.worker-mode #bizHint, body.worker-mode #stockAlert,
+    body.worker-mode .row.past .btn-del, body.worker-mode .row.past .btn-edit { display: none !important; }
+    .notes-toggle { width: 100%; text-align: left; margin-top: 4px; }
+    .notes-box { border: 1.5px dashed var(--line); border-radius: 14px; padding: 8px; margin: 0 0 8px; }
+    .notes-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+    .notes-grid label { display: flex; align-items: center; gap: 6px; font-weight: 700; min-width: 0; }
+    .notes-grid label > span:first-child { flex: 0 0 52px; font-size: 15px; }
+    .notes-grid input { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 44px; border: 1.5px solid var(--line); border-radius: 12px; padding: 4px 8px; background: var(--paper); font-size: 16px; font-weight: 700; }
+    .notes-grid label.coins { grid-column: 1 / span 2; }
+    .notes-total { display: flex; justify-content: space-between; align-items: center; margin: 8px 2px; font-weight: 700; font-size: 18px; }
+    .close-day { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -1018,6 +1077,7 @@
     </div>
 
     <div class="due-strip" id="dueStrip" hidden role="region" aria-label="நினைவூட்டல் / Reminders" data-i18n-aria="நினைவூட்டல்|Reminders"></div>
+    <div class="worker-ribbon" id="workerRibbon" hidden><span aria-hidden="true">👷</span><span class="bi"><span class="ta">பணியாளர் பார்வை — உரிமையாளருக்கு 🔓 தட்டவும்</span><span class="en">Worker view — owner: tap 🔓</span></span></div>
     <div class="date-bar">
       <div class="label" id="dateLabel"></div>
       <button type="button" class="linkish" id="todayBtn" hidden><span class="bi" style="align-items:flex-end"><span class="ta">இன்று</span><span class="en">Today</span></span></button>
@@ -1037,6 +1097,7 @@
     </div>
 
     <div id="panelToday" class="panel">
+      <div class="today-top" id="todayTop">
       <div class="speak-row">
         <button type="button" class="mic-giant" id="micBig" aria-label="குரல் / Voice" data-i18n-aria="குரல்|Voice">
           <span class="mic-ico" id="micIcon" aria-hidden="true"></span>
@@ -1062,7 +1123,8 @@
         <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="20000 போடு / 100 டீ ரவி பேருக்கு">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
       </div>
-      <button type="button" class="people-link" id="btnPeople"><span aria-hidden="true">👥</span><span class="bi" style="align-items:center"><span class="ta">மக்கள் கணக்கு — கொடுத்தது / வந்தது</span><span class="en">People ledger — gave / got</span></span></button>
+      <button type="button" class="people-link" id="btnPeople"><span aria-hidden="true">👥</span><span class="bi" style="align-items:center"><span class="ta">மக்கள்</span><span class="en">People</span></span></button>
+      </div>
 
       <div class="calc-card" id="calcCard" hidden role="status">
         <div class="calc-top">
@@ -1136,6 +1198,10 @@
         </div>
       </div>
       <div class="combo-row" id="comboRow" hidden></div>
+      <div class="seg menu-pay" id="menuPaySeg" role="group" aria-label="ரொக்கம் / UPI" data-i18n-aria="ரொக்கம் / UPI|Cash / UPI">
+        <button type="button" class="on" data-mpay="cash" aria-pressed="true"><span class="bi" style="align-items:center"><span class="ta">💵 ரொக்கம்</span><span class="en">Cash</span></span></button>
+        <button type="button" data-mpay="upi" aria-pressed="false"><span class="bi" style="align-items:center"><span class="ta">📱 UPI</span><span class="en">UPI</span></span></button>
+      </div>
       <div class="menu-grid" id="menuGrid"></div>
 
       <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
@@ -1166,10 +1232,25 @@
         <div id="gallaBreakdown"></div>
         <label class="lab bi" for="gallaActual"><span class="ta">இரவு கல்லாவில் உள்ள உண்மையான பணம் (₹)</span><span class="en">Actual cash in the box now (₹)</span></label>
         <div class="inline-row"><input id="gallaActual" inputmode="decimal" placeholder="0"><button type="button" id="gallaActualSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
+        <button type="button" class="linkish notes-toggle" id="notesToggle" aria-expanded="false"><span class="bi" style="align-items:center"><span class="ta">🧮 நோட்டுகளை எண்ணு</span><span class="en">Count notes</span></span></button>
+        <div class="notes-box" id="notesBox" hidden>
+          <div class="notes-grid">
+            <label><span>₹500</span><input inputmode="numeric" data-note="500" autocomplete="off" placeholder="0"></label>
+            <label><span>₹200</span><input inputmode="numeric" data-note="200" autocomplete="off" placeholder="0"></label>
+            <label><span>₹100</span><input inputmode="numeric" data-note="100" autocomplete="off" placeholder="0"></label>
+            <label><span>₹50</span><input inputmode="numeric" data-note="50" autocomplete="off" placeholder="0"></label>
+            <label><span>₹20</span><input inputmode="numeric" data-note="20" autocomplete="off" placeholder="0"></label>
+            <label><span>₹10</span><input inputmode="numeric" data-note="10" autocomplete="off" placeholder="0"></label>
+            <label class="coins"><span class="bi" style="align-items:flex-start"><span class="ta">சில்லறை ₹</span><span class="en">Coins ₹</span></span><input inputmode="decimal" data-note="coins" autocomplete="off" placeholder="0"></label>
+          </div>
+          <div class="notes-total"><span class="bi" style="align-items:flex-start"><span class="ta">மொத்தம்</span><span class="en">Notes total</span></span><strong id="notesTotal">₹0</strong></div>
+          <button type="button" class="save" id="notesUse"><span class="bi" style="align-items:center"><span class="ta">இந்தத் தொகையை எடு ✓</span><span class="en">Use this total</span></span></button>
+        </div>
         <div id="gallaResult"></div>
         <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையர் ரொக்கக் கொடுப்பனவு கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
+      <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 நாளை முடி (சுருக்கம் + காப்பு)</span><span class="en">Close day (summary + backup)</span></span></button>
       <div class="card" id="rollCard" style="margin-top:12px">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கடந்த 7 / 30 நாட்கள்</span><span class="en">Last 7 / 30 days</span></h2>
         <div class="seg" id="rollSeg">
@@ -1565,6 +1646,7 @@
         <button type="button" class="pay-chip" data-pay="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span><span class="en">UPI</span></span></button>
         <button type="button" class="pay-chip" data-pay="credit"><span class="bi" style="align-items:center"><span class="ta">கடன்</span><span class="en">Credit</span></span></button>
       </div>
+      <div class="help" id="expPayHint" hidden><span class="bi"><span class="ta">கடனில் வாங்கினால்: கடன் → "நான் கொடுக்கணும்" அல்லது கடை → சப்ளையர்கள்</span><span class="en">Bought on credit? Use Credit → "I owe" or Shop → Suppliers</span></span></div>
       <div id="customerWrap">
         <label class="lab bi" id="customerLabel" for="fldCustomer"><span class="ta">பெயர் (விருப்பம்)</span><span class="en">Name (optional)</span></label>
         <input class="full" id="fldCustomer" autocomplete="off" placeholder="எ.கா. ரமேஷ் / Ramesh">
@@ -1674,6 +1756,8 @@
     </div>
     <label class="check-row"><input type="checkbox" id="setMicPulse"> <span class="bi"><span class="ta">பேசும்போது ஒலி அலை காட்டு (மைக்கைத் தனியாகத் திறக்காது)</span><span class="en">Show a sound pulse while listening (does not open the mic separately)</span></span></label>
     <p class="help"><span class="bi"><span class="ta">கூட்டத்தில்: போனை வாய்க்கு அருகில் வைத்து, அழுத்திப் பிடித்து பேசுங்கள்.</span><span class="en">In a crowd: hold the phone close to your mouth and use Hold to talk.</span></span></p>
+    <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
+    <p class="help" id="cloudStatus" role="status"></p>
     <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">உரிமையாளர் PIN</span><span class="en">Owner PIN</span></h3>
     <p class="help" id="pinStatus"></p>
     <p class="help"><span class="bi"><span class="ta">PIN இருந்தால்: பழைய பதிவை நீக்க / திருத்த, இருப்பு, லாபம், கூலி, அமைப்புகள், காப்பு மீட்பு — எல்லாவற்றுக்கும் PIN கேட்கும். இன்றைய புதிய பதிவுகளுக்குத் தேவையில்லை.</span><span class="en">With a PIN: deleting or editing past entries, stock, profit, wages, settings and restore all ask for it. Today's own new entries stay free.</span></span></p>
@@ -1687,6 +1771,8 @@
     <p class="help"><span class="bi"><span class="ta">இந்த நேரத்துக்கு முன் போடும் பதிவுகள் முந்தைய நாளுக்கான கணக்கில் சேரும் (இன்று, கல்லா, சுருக்கம், WhatsApp).</span><span class="en">Entries made before this hour still count for the previous day (Today, cash box, summaries, WhatsApp). 12 AM = plain calendar day.</span></span></p>
     <label class="lab bi" for="setShopName"><span class="ta">கடையின் பெயர்</span><span class="en">Shop name</span></label>
     <input class="full" id="setShopName" maxlength="80">
+    <label class="lab bi" for="setShopSub"><span class="ta">கடையின் துணைத் தலைப்பு</span><span class="en">Shop sub title</span></label>
+    <input class="full" id="setShopSub" maxlength="60" placeholder="இட்லி • தோசை • டீ — Mumbai">
     <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">மெனு விலைகள்</span><span class="en">Menu prices (editable)</span></h3>
     <p class="help"><span class="bi"><span class="ta">விரைவு பொத்தான்களின் விலை இங்கே மாற்றலாம்.</span><span class="en">These prices are used when you tap a menu button. Making cost (for item profit) can also be set on the Shop → Margins tab.</span></span></p>
     <div id="menuEditor"></div>
@@ -1744,6 +1830,27 @@
     </div>
   </div>
 
+  <div class="lang-first" id="shopFirst" hidden role="dialog" aria-modal="true" aria-labelledby="shopFirstTitle">
+    <div class="lang-first-box wiz-box">
+      <h2 id="shopFirstTitle"><span class="bi" style="align-items:center"><span class="ta">உங்கள் கடை என்ன?</span><span class="en">What is your shop?</span></span></h2>
+      <p class="help"><span class="bi" style="align-items:center"><span class="ta">விரும்பினால் தேர்ந்தெடுங்கள் — எல்லாம் பிறகு அமைப்புகளில் மாற்றலாம்</span><span class="en">Optional — you can change everything later in Settings</span></span></p>
+      <div class="wiz-grid" id="wizGrid">
+        <button type="button" class="on" data-tpl="tea" aria-pressed="true"><span class="wiz-ico" aria-hidden="true">☕</span><span class="bi" style="align-items:center"><span class="ta">டீ & டிபன் கடை</span><span class="en">Tea & Tiffin stall</span></span></button>
+        <button type="button" data-tpl="kirana" aria-pressed="false"><span class="wiz-ico" aria-hidden="true">🛒</span><span class="bi" style="align-items:center"><span class="ta">மளிகை / மினி மார்ட்</span><span class="en">Kirana / Mini mart</span></span></button>
+        <button type="button" data-tpl="snacks" aria-pressed="false"><span class="wiz-ico" aria-hidden="true">🧃</span><span class="bi" style="align-items:center"><span class="ta">ஸ்நாக்ஸ் / சாட் / ஜூஸ்</span><span class="en">Snacks / Chaat / Juice</span></span></button>
+        <button type="button" data-tpl="blank" aria-pressed="false"><span class="wiz-ico" aria-hidden="true">📝</span><span class="bi" style="align-items:center"><span class="ta">வெற்று / என் கடை</span><span class="en">Blank / My own shop</span></span></button>
+      </div>
+      <label class="lab bi" for="wizName"><span class="ta">கடையின் பெயர் (விருப்பம்)</span><span class="en">Shop name (optional)</span></label>
+      <input class="full" id="wizName" maxlength="80" autocomplete="off">
+      <label class="lab bi" for="wizSub"><span class="ta">துணைத் தலைப்பு (விருப்பம்)</span><span class="en">Sub title (optional)</span></label>
+      <input class="full" id="wizSub" maxlength="60" autocomplete="off">
+      <div class="wiz-actions">
+        <button type="button" class="ghost" id="wizSkip"><span class="bi" style="align-items:center"><span class="ta">தவிர்</span><span class="en">Skip</span></span></button>
+        <button type="button" class="ok" id="wizStart"><span class="bi" style="align-items:center"><span class="ta">தொடங்கு</span><span class="en">Start</span></span></button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" role="status">
     <span id="toastMsg"></span>
     <div class="toast-btns">
@@ -1753,6 +1860,7 @@
   </div>
 
   <!--I18N-->
+  <!--SYNC-->
   <!--LOGIC-->
   <!--APP-->
 </body>

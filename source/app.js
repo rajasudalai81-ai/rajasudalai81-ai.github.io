@@ -169,6 +169,8 @@
     speechConfidence: null,
     shopSection: "stock",
     undoEntry: null,
+    tombs: [],
+    menuPay: "cash",
     undoAction: null,
     lastSavedIds: [],
     qtyForMenuId: null,
@@ -223,14 +225,17 @@
       itemKinds: parsed && parsed.itemKinds,
       owes: parsed && parsed.owes,
       reminders: parsed && parsed.reminders,
-      peoplePhones: parsed && parsed.peoplePhones
+      peoplePhones: parsed && parsed.peoplePhones,
+      shopSub: parsed && parsed.shopSub,
+      wizardDone: parsed && parsed.wizardDone,
+      shopTemplate: parsed && parsed.shopTemplate
     };
     if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
     if (!parsed || !parsed.galla || !parsed.suppliers) state.settingsMigrated = true;
     if (parsed && !parsed.voiceFixV9) state.settingsMigrated = true;
     // v10: fill in recipes / auto-stock start day / backup fields / PIN (never touches entries)
     if (!parsed || !parsed.autoStockSince || !parsed.recipes) state.settingsMigrated = true;
-    state.settings = L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries)));
+    state.settings = L.migrateV18(L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(L.migrateV10(state.settings, state.entries, L.todayISO())), state.entries))), state.entries);
     L.setPersonMerges(state.settings.peopleMerges);
     L.setDayCutoff(state.settings.dayCutoffHour);
   }
@@ -246,7 +251,10 @@
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
         const data = JSON.parse(raw);
-        state.entries = Array.isArray(data) ? data : Array.isArray(data.entries) ? data.entries : [];
+        const all = Array.isArray(data) ? data : Array.isArray(data.entries) ? data.entries : [];
+        const sp = L.splitTombstones(all); // v18: deleted entries stay as tombstones (never shown, never counted)
+        state.entries = sp.live;
+        state.tombs = L.purgeTombstones(sp.tombs).entries;
       }
     } catch (e) {
       state.entries = [];
@@ -269,7 +277,8 @@
     L.setPersonMerges(state.settings.peopleMerges);
     syncStock();
     syncCredit();
-    let es = JSON.stringify(state.entries);
+    state.tombs = L.purgeTombstones(state.tombs).entries; // tombstones older than 60 days are dropped
+    let es = JSON.stringify(rawEntries());
     let ss = JSON.stringify(state.settings);
     try {
       persistAll(es, ss);
@@ -289,10 +298,44 @@
     }
     updateStorageInfo(es, ss);
     if (typeof renderBanners === "function") { try { renderBanners(); } catch (e) { /* ignore */ } }
+    // v18: cloud queue — only when a Firebase config exists (null by default = nothing happens)
+    try {
+      const SY = window.KadaiSync;
+      if (SY && SY.enabled()) {
+        const now = rawEntries();
+        const ops = SY.diffOps("entries", state.syncPrev || [], now);
+        if (ops.length) { let q = SY.queueLoad(localStorage); ops.forEach((o) => { q = SY.queueAdd(q, o); }); SY.queueSave(localStorage, q); }
+        state.syncPrev = now.map((e) => Object.assign({}, e));
+      }
+    } catch (e) { /* the cloud must never break local saving */ }
+  }
+  function renderCloudStatus() {
+    const el = document.getElementById("cloudStatus");
+    if (!el) return;
+    let st = "off";
+    try { st = window.KadaiSync ? window.KadaiSync.status().state : "off"; } catch (e) { st = "off"; }
+    if (st === "off") el.textContent = "☁️ " + S("கிளவுட் ஒத்திசைவு: இன்னும் அமைக்கப்படவில்லை (போன் நினைவகம் + காப்பு)", "Cloud Sync: not set up yet (phone storage + backup)");
+    else if (st === "ready") el.textContent = "☁️ " + S("எல்லா போன்களுக்கும் சேமிக்கப்பட்டது", "Saved to all phones");
+    else if (st === "loading") el.textContent = "☁️ " + S("கிளவுட் இணைகிறது…", "Cloud connecting…");
+    else el.textContent = "☁️ " + S("இணையத்திற்காகக் காத்திருக்கிறது — போனில் சேமிக்கப்படுகிறது", "Waiting for internet — saved on this phone");
   }
 
+  /** Live entries + tombstones: what is saved, backed up and merged (state.entries is live only). */
+  function rawEntries() {
+    return state.entries.concat(state.tombs || []);
+  }
+  /** v18: the ledger works on live + tombstones; every add / edit / remove keeps state.tombs in step. */
   function ledger() {
-    return L.createLedger(state.entries);
+    const led = L.createLedger(rawEntries());
+    const wrap = Object.assign({}, led);
+    for (const k of ["add", "edit", "remove"]) {
+      wrap[k] = function () {
+        const r = led[k].apply(led, arguments);
+        state.tombs = led.tombstones();
+        return r;
+      };
+    }
+    return wrap;
   }
 
   function formatMoney(n) {
@@ -524,6 +567,7 @@
     renderList();
     renderKadan();
     renderDueStrip();
+    applyWorkerMode();
     renderPledger();
     renderSummary();
     renderBanners();
@@ -600,7 +644,7 @@
       const stepper = canStep
         ? `<button type="button" class="qty-btn" data-act="qty" data-delta="-1" data-id="${escapeHtml(e.id)}">−</button><button type="button" class="qty-btn" data-act="qty" data-delta="1" data-id="${escapeHtml(e.id)}">+</button>`
         : "";
-      return `<article class="row ${signClass}" data-id="${escapeHtml(e.id)}">
+      return `<article class="row ${signClass}${e.date !== L.todayISO() ? " past" : ""}" data-id="${escapeHtml(e.id)}">
         <div class="row-main">
           <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
           <div class="row-top">
@@ -734,12 +778,14 @@
     const name = m.nameTa || m.nameEn;
     const shown = curLang() === "en" ? (m.nameEn || name) : (curLang() === "ta" ? name : (L.itemLabel(m.nameTa, curLang()) !== m.nameTa ? L.itemLabel(m.nameTa, curLang()) : (m.nameEn || name)));
     const addQty = Math.max(1, Number(qtyOverride != null ? qtyOverride : 1) || 1);
+    const pm = state.menuPay === "upi" ? "upi" : "cash"; // v18: the Cash / UPI switch above the menu tiles
+    const pmTag = pm === "upi" ? " · UPI" : "";
     const existing = state.entries.find((e) =>
       e.date === state.date &&
       e.type === "income" &&
       e.item === name &&
       e.unitPrice === price &&
-      L.payModeOf(e) === "cash" &&
+      L.payModeOf(e) === pm &&
       !e.creditPaid &&
       Number(e.amount) >= 0
     );
@@ -751,7 +797,7 @@
       state.undoAction = { kind: "revert", id: existing.id, prev };
       state.lastSavedIds = [existing.id];
       applyLedger(result, null, { skipToast: true });
-      toast(savedToast(shown + " × " + qty), { undo: true, edit: true });
+      toast(savedToast(shown + " × " + qty + pmTag), { undo: true, edit: true });
       return;
     }
     const result = led.add({
@@ -762,14 +808,14 @@
       unit: m.unit || "எண்ணிக்கை",
       unitPrice: price,
       amount: L.roundMoney(addQty * price),
-      payMode: "cash"
+      payMode: pm
     });
     if (result.ok && result.entry) {
       state.undoAction = { kind: "remove", id: result.entry.id };
       state.lastSavedIds = [result.entry.id];
     }
     applyLedger(result, null, { skipToast: true });
-    toast(savedToast(shown + " × " + addQty), { undo: true, edit: true });
+    toast(savedToast(shown + " × " + addQty + pmTag), { undo: true, edit: true });
   }
 
   function setMenuQty(n) {
@@ -1534,11 +1580,19 @@
   }
 
   function syncPayChips() {
+    // v18: a NEW expense cannot be put on "Credit" here (it would vanish from the debt screens) — Credit → "I owe" or Shop → Suppliers do that.
+    // An old credit expense being edited (or one the voice sentence already named) keeps its chip.
+    const expForm = !!(state.form && state.form.type === "expense");
+    if (expForm && state.formPay === "credit" && !(state.form && (state.form.mode === "edit" || state.form.seed))) state.formPay = "cash";
+    const hideCredit = expForm && state.formPay !== "credit";
     document.querySelectorAll("#payChips .pay-chip").forEach((b) => {
       b.classList.toggle("on", b.getAttribute("data-pay") === state.formPay);
+      if (b.getAttribute("data-pay") === "credit") b.hidden = hideCredit;
     });
+    const hint = document.getElementById("expPayHint");
+    if (hint) hint.hidden = !hideCredit;
     const lab = document.getElementById("customerLabel");
-    if (lab) lab.innerHTML = state.formPay === "credit" ? H("யாருக்குக் கடன்? (பெயர்)", "Who owes? (name)") : H("பெயர் (விருப்பம்)", "Name (optional)");
+    if (lab) lab.innerHTML = state.formPay === "credit" && expForm ? H("யாருக்குக் கொடுக்கணும்? (பெயர்)", "Owed to whom? (name)") : state.formPay === "credit" ? H("யாருக்குக் கடன்? (பெயர்)", "Who owes? (name)") : H("பெயர் (விருப்பம்)", "Name (optional)");
   }
 
   function updateHints() {
@@ -1646,6 +1700,11 @@
     const id = state.form && state.form.id;
     const read = readForm();
     if (!read.ok) { setMsg(errBox, read.error); return; }
+    if (!isEdit && read.data.type === "expense" && read.data.payMode === "credit" && !read.data.customerName) {
+      setMsg(errBox, S("கடனுக்கு யாருக்குக் கொடுக்கணும் என்று பெயர் தேவை.", "Say who you owe (name)."));
+      document.getElementById("fldCustomer").focus();
+      return;
+    }
     const result = isEdit ? ledger().edit(id, read.data) : ledger().add(read.data);
     if (!result.ok) {
       if (result.errors.indexOf("note-required-for-negative") !== -1) {
@@ -1723,6 +1782,8 @@
     renderPinSettings();
     renderBackupSettings();
     document.getElementById("setShopName").value = shopTitle();
+    document.getElementById("setShopSub").value = state.settings.shopSub || "";
+    renderCloudStatus();
     renderMenuEditor();
     document.getElementById("setDevice").value = state.settings.deviceName || "";
     fillCutoffSelect();
@@ -2182,6 +2243,7 @@
    * ===================================================================== */
   const PIN_REASONS = {
     settings: ["அமைப்புகளைத் திறக்க", "open Settings"],
+    owner: ["உரிமையாளர் பார்வைக்கு மாற", "switch to the owner view"],
     restore: ["காப்பை மீட்டெடுக்க", "restore a backup"],
     stock: ["இருப்பை மாற்ற", "change stock"],
     supplier: ["சப்ளையர் பதிவை நீக்க", "delete a supplier record"],
@@ -2441,7 +2503,7 @@
     document.querySelectorAll("#pinLangRow [data-pinlang]").forEach((b) => {
       b.addEventListener("click", () => { setLanguage(b.getAttribute("data-pinlang")); renderPin(); });
     });
-    pinEl("btnLock").addEventListener("click", lockNow);
+    pinEl("btnLock").addEventListener("click", () => { if (L.isWorkerMode(state.settings, pinSessionOk())) unlockOwner(); else lockNow(); });
     pinEl("shopUnlock").addEventListener("click", () => withPin("profit", {}, () => render(), "profit"));
     pinEl("btnPinSet").addEventListener("click", () => openPin({ kind: "create", reason: "settings" }));
     pinEl("btnPinChange").addEventListener("click", () => openPin({ kind: "verify", reason: "pinchange", cb: () => openPin({ kind: "change", reason: "pinchange" }) }));
@@ -2472,6 +2534,24 @@
     pinEl("btnPinChange").hidden = !on;
     pinEl("btnPinOff").hidden = !on;
     pinEl("btnLock").hidden = !on;
+    applyWorkerMode();
+  }
+  /* ---------- v18: worker view (PIN set, owner not unlocked) ---------- */
+  function applyWorkerMode() {
+    const w = L.isWorkerMode(state.settings, pinSessionOk());
+    document.body.classList.toggle("worker-mode", w);
+    const rib = document.getElementById("workerRibbon");
+    if (rib) rib.hidden = !w;
+    const lock = document.getElementById("btnLock");
+    if (lock) {
+      lock.hidden = !pinOn();
+      lock.textContent = w ? "🔓" : "🔒";
+      lock.setAttribute("aria-label", w ? S("உரிமையாளர் திற", "Owner unlock") : S("பூட்டு", "Lock"));
+    }
+    return w;
+  }
+  function unlockOwner() {
+    openPin({ kind: "verify", reason: "owner", cb: () => { touchPinSession(); render(); toast(S("உரிமையாளர் பார்வை ✓", "Owner view ✓")); } });
   }
 
   /* ---------- v10: recipes ---------- */
@@ -2631,7 +2711,7 @@
     renderBackupSettings();
   }
   async function backupNow(mode) {
-    const payload = L.buildBackupPayload(state.settings, state.entries, Date.now());
+    const payload = L.buildBackupPayload(state.settings, rawEntries(), Date.now());
     const text = JSON.stringify(payload, null, 2);
     const name = L.backupFileName(L.todayISO());
     if (mode !== "download") {
@@ -2909,6 +2989,7 @@
     const led = ledger();
     const actions = [];
     const ids = [];
+    const pm = state.menuPay === "upi" ? "upi" : "cash";
     for (const line of c.lines) {
       const m = (state.settings.menu || []).find((x) => x.id === line.menuId);
       if (!m || !Number(m.price)) continue;
@@ -2916,14 +2997,14 @@
       const name = m.nameTa || m.nameEn;
       const existing = led.all().find((e) =>
         e.date === state.date && e.type === "income" && e.item === name && e.unitPrice === price &&
-        L.payModeOf(e) === "cash" && !e.creditPaid && Number(e.amount) >= 0);
+        L.payModeOf(e) === pm && !e.creditPaid && Number(e.amount) >= 0);
       if (existing) {
         const prev = { qty: existing.qty, amount: existing.amount, unitPrice: existing.unitPrice, unit: existing.unit };
         const qty = (existing.qty || 1) + line.qty;
         const res = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
         if (res.ok) { actions.push({ kind: "revert", id: existing.id, prev }); ids.push(existing.id); }
       } else {
-        const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: L.roundMoney(line.qty * price), payMode: "cash" });
+        const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: L.roundMoney(line.qty * price), payMode: pm });
         if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
       }
     }
@@ -3683,13 +3764,15 @@
   // ---- restore: merge (default) or replace, always with a safety copy first ----
   const SNAP_KEY = "kadai-tracker-prerestore-v1";
   function takeSafetyCopy() {
-    const payload = L.buildBackupPayload(state.settings, state.entries, Date.now());
+    const payload = L.buildBackupPayload(state.settings, rawEntries(), Date.now());
     const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
     try { downloadJson("kadai-tracker-before-restore-" + stamp + ".json", payload); } catch (e) { /* ignore */ }
     try { localStorage.setItem(SNAP_KEY, JSON.stringify({ at: payload.exportedAt, payload })); state.snapshotKept = true; } catch (e) { state.snapshotKept = false; }
   }
   function replaceAllWith(data, keepPin) {
-    state.entries = data.entries;
+    const spd = L.splitTombstones(data.entries);
+    state.entries = spd.live;
+    state.tombs = spd.tombs;
     if (data.settings) applySettingsObject(data.settings);
     state.settings.pin = keepPin || null; // the PIN belongs to this phone, not to the backup file
     state.date = L.todayISO();
@@ -3701,7 +3784,7 @@
     reader.onload = function () {
       const data = L.parseBackupText(String(reader.result || ""));
       if (!data) { toast(S("இந்தக் கோப்பைப் படிக்க முடியவில்லை", "Could not read that file")); return; }
-      const mg = L.mergeBackups({ entries: state.entries, settings: state.settings }, data);
+      const mg = L.mergeBackups({ entries: rawEntries(), settings: state.settings }, data);
       const st = mg.stats;
       const body = `<div class="modal-q">${H("இந்தக் காப்பை என்ன செய்வது?", "What should we do with this backup?")}</div>
         <div class="dlg-stat"><span>${TL("கோப்பில் உள்ள பதிவுகள்", "Entries in the file")}</span><span><strong>${st.incoming}</strong></span></div>
@@ -3712,8 +3795,10 @@
       openDlg(body, [
         { html: H("இணை (பரிந்துரை)", "Merge (recommended)"), cls: "ok", fn: () => {
           takeSafetyCopy();
-          state.entries = mg.entries;
-          state.settings = L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(mg.settings), mg.entries)));
+          const spm = L.splitTombstones(mg.entries);
+          state.entries = spm.live;
+          state.tombs = spm.tombs;
+          state.settings = L.migrateV18(L.migrateV17(L.migrateV15(L.migrateV12(L.migrateV11(mg.settings), mg.entries))), mg.entries);
           L.setPersonMerges(state.settings.peopleMerges);
           audit("restore-merge", null, null, { count: st.added, note: st.updated + " updated", date: L.todayISO() });
           saveStore();
@@ -4236,6 +4321,7 @@
     if (t.kind === "paid-to") return P("கொடுத்தது", "Gave");
     if (t.kind === "received-from") return P("வந்தது", "Got");
     if (t.kind === "kadan-pay") return P("கடன் வசூல்", "Payment received");
+    if (t.kind === "owe-exp") return P("கடனில் வாங்கியது", "Bought on credit");
     return P("நான் கொடுக்கணும்", "I owe");
   }
   function txAmountText(t) { return (t.dir === "gave" ? "−" : "+") + formatMoney(t.amount); }
@@ -4431,7 +4517,11 @@
       state.settings.owes = r.owes;
       toastTxt = "📝 " + L.clipText(name, 18) + " — " + S("நான் கொடுக்கணும்", "I owe") + " " + formatMoney(amount);
     } else if (mv.kind === "gave") {
-      const res = ledger().add({ type: "expense", item: "கொடுத்தது", amount, date: today, payMode: via, customerName: name, category: "paid-to", note });
+      // v18: paying back a purchase that was bought on credit is cash out, but not a second expense in the profit
+      const pl = L.personLedger(state.entries, state.settings, name);
+      const hasExp = pl.txs.some((t) => t.kind === "owe-exp");
+      const hasPlain = pl.txs.some((t) => t.kind === "owe");
+      const res = ledger().add({ type: "expense", item: "கொடுத்தது", amount, date: today, payMode: via, customerName: name, category: "paid-to", note, settles: hasExp && !hasPlain && pl.bal < 0 && amount <= -pl.bal + 0.004 });
       if (!res.ok) { setMsg(err, S("சேமிக்க முடியவில்லை", "Could not save")); return false; }
       state.entries = res.entries;
       ids.push(res.entry.id);
@@ -4578,6 +4668,117 @@
     toast(H("நினைவூட்டல் முடிந்தது ✓", "Reminder done ✓") + '<span class="t-line">👤 ' + escapeHtml(L.clipText(r.rec.name, 18)) + "</span>", { html: true, undo: true });
   }
 
+  /* ---------- v18: shop wizard (first launch only), note counter, close day ---------- */
+  function showWizard() {
+    state.wizTpl = "tea";
+    const box = document.getElementById("shopFirst");
+    box.hidden = false;
+    document.getElementById("wizName").value = "";
+    document.getElementById("wizSub").value = "";
+    renderWizard();
+  }
+  function renderWizard() {
+    document.querySelectorAll("#wizGrid [data-tpl]").forEach((b) => {
+      const on = b.getAttribute("data-tpl") === state.wizTpl;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const tpl = L.shopTemplate(state.wizTpl);
+    const lang = curLang();
+    const nm = document.getElementById("wizName");
+    const sb = document.getElementById("wizSub");
+    nm.placeholder = tpl && tpl.defaultName ? (tpl.defaultName[lang] || tpl.defaultName.en) : shopTitle();
+    sb.placeholder = state.wizTpl === "tea" ? "இட்லி • தோசை • டீ — Mumbai" : (L.templateSub(tpl, lang) || "");
+  }
+  function finishWizard(apply) {
+    if (apply) {
+      const res = L.applyShopTemplate(state.settings, state.wizTpl || "tea", {
+        name: document.getElementById("wizName").value,
+        sub: document.getElementById("wizSub").value,
+        lang: curLang(),
+        entries: rawEntries()
+      });
+      if (res.ok) state.settings = res.settings;
+      else state.settings.wizardDone = true;
+    } else {
+      state.settings.wizardDone = true;
+    }
+    document.getElementById("shopFirst").hidden = true;
+    saveStore();
+    render();
+    applyStaticLang();
+    if (apply) toast(S("கடை தயார் ✓", "Shop ready ✓"));
+  }
+  function notesRead() {
+    const o = {};
+    document.querySelectorAll("#notesBox [data-note]").forEach((i) => { o[i.getAttribute("data-note")] = i.value; });
+    return L.countNotes(o);
+  }
+  function notesUpdate(fill) {
+    const r = notesRead();
+    document.getElementById("notesTotal").textContent = formatMoney(r.total);
+    if (fill && r.total > 0) document.getElementById("gallaActual").value = String(r.total);
+    return r;
+  }
+  function openCloseDay() {
+    const d = state.date;
+    const g = gallaInfo(d);
+    const plan = L.closeDayPlan(g, state.settings);
+    const resHtml = (actual) => {
+      const df = L.gallaDifference(g.expected, actual);
+      if (df.status === "none") return H("கையில் உள்ள ரொக்கத்தை எண்ணி எழுதுங்கள்", "Count the cash in hand and type it");
+      if (df.status === "even") return "✅ " + H("கல்லா சரியாக உள்ளது", "Cash box matches");
+      return (df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")) + " <strong>" + escapeHtml(formatMoney(Math.abs(df.diff))) + "</strong>";
+    };
+    const body = `<div class="modal-q">🌙 ${H("நாளை முடி", "Close day")} — ${escapeHtml(formatDateTa(d))}</div>
+      <div class="galla-line"><span>${TL("இருக்க வேண்டிய ரொக்கம்", "Expected cash")}</span><strong>${escapeHtml(formatMoney(g.expected))}</strong></div>
+      <label class="lab" for="cdActual">${H("கையில் உள்ள ரொக்கம் (எண்ணியது)", "Cash counted in hand")}</label>
+      <input class="full" id="cdActual" inputmode="decimal" autocomplete="off" value="${g.actual == null ? "" : escapeHtml(String(g.actual))}">
+      <div id="cdResult" class="galla-res-line" aria-live="polite">${resHtml(g.actual)}</div>
+      <p class="help cd-backup">${plan.backupDue ? "📦 " + H("இன்று காப்பு எடுக்கவில்லை — கீழே தட்டவும்", "No backup yet today — tap below") : "✅ " + H("இன்று காப்பு எடுத்தாயிற்று", "Backup already taken today")}</p>`;
+    const saveActual = () => {
+      const raw = (document.getElementById("cdActual").value || "").trim();
+      if (raw === "") return true;
+      let v = L.parseTamilNumber(raw);
+      if (!(v >= 0)) v = Number(raw.replace(",", "."));
+      if (!(v >= 0)) { toast(S("தொகை சரியாக இல்லை", "That amount is not valid")); return false; }
+      state.settings.galla = L.gallaSet(state.settings.galla, d, { actual: v });
+      saveStore();
+      render();
+      return true;
+    };
+    openDlg(body, [
+      { cls: "ok", id: "cdWhatsApp", html: "📤 " + S("வாட்ஸ்அப்பில் சுருக்கம்", "WhatsApp summary"), fn: () => { if (!saveActual()) return false; shareWhatsApp(); return false; } },
+      { cls: "save", id: "cdBackup", html: "💾 " + S("இப்போதே காப்பு எடு", "Back up now"), fn: () => { if (!saveActual()) return false; backupNow("share"); return false; } },
+      { cls: "ghost", id: "cdDone", html: S("முடிந்தது", "Done"), fn: () => { saveActual(); } }
+    ], { stack: true });
+    const inp = document.getElementById("cdActual");
+    inp.addEventListener("input", () => {
+      const raw = inp.value.trim();
+      let v = raw === "" ? null : L.parseTamilNumber(raw);
+      if (raw !== "" && !(v >= 0)) v = Number(raw.replace(",", "."));
+      document.getElementById("cdResult").innerHTML = resHtml(v >= 0 ? v : null);
+    });
+  }
+  function bindV18() {
+    document.querySelectorAll("#wizGrid [data-tpl]").forEach((b) => b.addEventListener("click", () => { state.wizTpl = b.getAttribute("data-tpl"); renderWizard(); }));
+    document.getElementById("wizStart").addEventListener("click", () => finishWizard(true));
+    document.getElementById("wizSkip").addEventListener("click", () => finishWizard(false));
+    const tg = document.getElementById("notesToggle");
+    tg.addEventListener("click", () => {
+      const box = document.getElementById("notesBox");
+      box.hidden = !box.hidden;
+      tg.setAttribute("aria-expanded", box.hidden ? "false" : "true");
+    });
+    document.getElementById("notesBox").addEventListener("input", () => notesUpdate(true));
+    document.getElementById("notesUse").addEventListener("click", () => {
+      const r = notesUpdate(true);
+      if (!(r.total > 0)) { toast(S("நோட்டுகளின் எண்ணிக்கையை எழுதுங்கள்", "Type how many notes")); return; }
+      saveGalla("actual");
+    });
+    document.getElementById("btnCloseDay").addEventListener("click", openCloseDay);
+  }
+
   function bindV17() {
     const kad = document.getElementById("panelKadan");
     kad.addEventListener("click", (e) => {
@@ -4649,6 +4850,8 @@
     bindV15();
     bindV16();
     bindV17();
+    bindV18();
+    try { if (window.KadaiSync) window.KadaiSync.init().then(renderCloudStatus, () => {}); } catch (e) { /* offline-safe */ }
     bindDlg();
     bindHelp();
     bindTheme();
@@ -4723,6 +4926,7 @@
       b.addEventListener("click", () => {
         setLanguage(b.getAttribute("data-firstlang"));
         document.getElementById("langFirst").hidden = true;
+        if (L.shopWizardNeeded(state.settings, rawEntries(), true)) showWizard();
       });
     });
     document.getElementById("bulkToggle").addEventListener("change", () => {
@@ -4768,6 +4972,16 @@
         if (entry) openForm({ mode: "edit", type: entry.type, id });
       } else if (act === "delete") askDelete(id);
       else if (act === "qty") changeQty(id, Number(btn.getAttribute("data-delta")));
+    });
+    document.getElementById("menuPaySeg").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mpay]");
+      if (!b) return;
+      state.menuPay = b.getAttribute("data-mpay") === "upi" ? "upi" : "cash";
+      document.querySelectorAll("#menuPaySeg [data-mpay]").forEach((x) => {
+        const on = x.getAttribute("data-mpay") === state.menuPay;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-pressed", on ? "true" : "false");
+      });
     });
     (function bindMenuGestures() {
       const grid = document.getElementById("menuGrid");
@@ -4840,6 +5054,7 @@
     document.getElementById("saveSettings").addEventListener("click", () => {
       const typedShop = document.getElementById("setShopName").value.trim();
       state.settings.shopName = isDefaultShopName(typedShop) ? DEFAULT_SHOP_TA : typedShop;
+      state.settings.shopSub = document.getElementById("setShopSub").value.trim().slice(0, 60);
       state.settings.menu = L.normalizeMenu(readMenuEditor());
       state.settings.deviceName = document.getElementById("setDevice").value.trim().slice(0, 40);
       const oldToday = L.todayISO();
@@ -5125,7 +5340,8 @@
       o.textContent = l === "ta" ? o.dataset.u : unitName(o.dataset.u);
     });
     const sub = document.querySelector("header.top .sub");
-    if (sub) sub.textContent = l === "ta" ? "இட்லி • தோசை • டீ — Mumbai" : [itemName("இட்லி"), itemName("தோசை"), itemName("டீ")].join(" • ") + " — Mumbai";
+    if (sub && String(state.settings.shopSub || "").trim()) sub.textContent = String(state.settings.shopSub).trim();
+    else if (sub) sub.textContent = l === "ta" ? "இட்லி • தோசை • டீ — Mumbai" : [itemName("இட்லி"), itemName("தோசை"), itemName("டீ")].join(" • ") + " — Mumbai";
     const mic = document.getElementById("micLabel");
     if (mic && !state.listening) syncMicLabel();
     syncTheme();

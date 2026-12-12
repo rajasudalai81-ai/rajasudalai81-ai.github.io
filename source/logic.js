@@ -1410,6 +1410,7 @@
     for (const e of entries || []) {
       if (!e || e.deleted) continue;
       if (e.type !== "income") continue;
+      if (e.category === "received-from" || e.category === "paid-to") continue; // v18: money a person handed back is not a "sale"
       if (!inRange(e.date, fr, toD)) continue;
       const amt = Number(e.amount);
       if (Number.isNaN(amt) || amt <= 0) continue;
@@ -2369,8 +2370,17 @@
   function createLedger(initialEntries) {
     let entries = Array.isArray(initialEntries) ? initialEntries.map((e) => ({ ...e })) : [];
 
+    // v18: remove() keeps a tombstone ({deleted:true, deletedAt, updatedAt}) so a delete can win a merge / cloud sync.
+    // snapshot() / .entries / all() are the LIVE entries only (every screen, total and list keeps working unchanged);
+    // rawAll() / tombstones() give the full list that is saved and merged.
     function snapshot() {
+      return entries.filter((e) => !e.deleted).map((e) => ({ ...e }));
+    }
+    function rawSnapshot() {
       return entries.map((e) => ({ ...e }));
+    }
+    function tombstones() {
+      return entries.filter((e) => e.deleted).map((e) => ({ ...e }));
     }
 
     function add(input) {
@@ -2406,12 +2416,19 @@
         nonCash: !!input.nonCash,
         refId: input.refId ? String(input.refId) : ""
       };
-      entries = entries.concat([entry]);
+      if (input.settles) entry.settles = true; // v18: repays an earlier credit purchase — cash goes out, but it is not a second expense
+      const dead = entry.id && entries.findIndex((e) => e.id === entry.id && e.deleted);
+      if (dead != null && dead !== false && dead >= 0) {
+        // undo / restore of a deleted entry: the same id comes back to life (newer updatedAt, no tombstone fields)
+        entry.updatedAt = new Date().toISOString();
+        entries = entries.slice();
+        entries[dead] = entry;
+      } else entries = entries.concat([entry]);
       return { ok: true, entry, entries: snapshot() };
     }
 
     function edit(id, patch) {
-      const idx = entries.findIndex((e) => e.id === id);
+      const idx = entries.findIndex((e) => e.id === id && !e.deleted);
       if (idx === -1) return { ok: false, errors: ["not-found"] };
       const merged = { ...entries[idx], ...patch, id };
       const v = validateEntry(merged);
@@ -2441,11 +2458,13 @@
     }
 
     function remove(id) {
-      const idx = entries.findIndex((e) => e.id === id);
+      const idx = entries.findIndex((e) => e.id === id && !e.deleted);
       if (idx === -1) return { ok: false, errors: ["not-found"] };
       const removed = entries[idx];
-      entries = entries.filter((e) => e.id !== id);
-      return { ok: true, removed, entries: snapshot() };
+      const now = new Date().toISOString();
+      entries = entries.slice();
+      entries[idx] = { ...removed, deleted: true, deletedAt: now, updatedAt: now };
+      return { ok: true, removed: { ...removed }, entries: snapshot() };
     }
 
     function totalsForDate(date) {
@@ -2454,7 +2473,7 @@
 
     function listForDate(date) {
       const d = normalizeDate(date);
-      return entries.filter((e) => e.date === d);
+      return entries.filter((e) => !e.deleted && e.date === d);
     }
 
     return {
@@ -2464,6 +2483,8 @@
       totalsForDate,
       listForDate,
       all: snapshot,
+      rawAll: rawSnapshot,
+      tombstones,
       replace(next) {
         entries = Array.isArray(next) ? next.map((e) => ({ ...e })) : [];
       }
@@ -2487,7 +2508,7 @@
       const amt = Number(e.amount);
       if (Number.isNaN(amt)) continue;
       if (e.type === "income") income += amt;
-      else if (e.type === "expense") expense += amt;
+      else if (e.type === "expense") { if (!e.settles) expense += amt; } // v18: repaying a credit purchase is not a second expense
     }
     income = roundMoney(income);
     expense = roundMoney(expense);
@@ -3580,7 +3601,7 @@
     let leftover = cleanLeftover(rest, menu);
     if (leftover) leftover = leftover.replace(/(^|\s)(per|prati|प्रति|प्रती|har|हर|each)(?=\s|$)/gi, " ").replace(/\s+/g, " ").trim();
 
-    if (payMode === "credit" && type === "income" && !name && leftover) {
+    if (payMode === "credit" && (type === "income" || (type === "expense" && hit)) && !name && leftover) { // v18: an expense on credit ("தக்காளி 500 ரமேஷ் கடன்") also names who it is owed to
       name = prettyName(leftover.split(" ").slice(0, 2).join(" "));
       leftover = "";
     }
@@ -3635,7 +3656,7 @@
     if (amount == null) {
       return Object.assign(base, { ok: false, error: "no-amount", needsCheck: true, uncertain: { amount: true }, uncertaintyReasons: ["missing-price"] });
     }
-    if (base.payMode === "credit" && type === "income" && base.amount > 0 && !name) {
+    if (base.payMode === "credit" && (type === "income" || type === "expense") && base.amount > 0 && !name) { // v18: an expense on credit also needs to know who is owed
       return Object.assign(base, { ok: false, error: "customer-required", needsCheck: true, uncertain: { customer: true }, uncertaintyReasons: ["credit-needs-name"] });
     }
     const uncertain = {};
@@ -3884,7 +3905,8 @@
     // v8: money given to / received from people ("ரவிக்கு 2000, முருகனுக்கு 350 கொடுத்தேன்")
     const joined = segs.join(", ");
     const payEntries = parsePayments(joined, menu, { calcs });
-    if (payEntries && payEntries.length) {
+    if (payEntries && payEntries.length && segs.some((sg) => parsePaymentsTouches(sg, menu))) {
+      // (v18: only when a piece really names a person — otherwise 'rest' would be the same text and recurse forever)
       // pieces of the sentence without a person keep the normal parse ("100 tea, Ravi ko 400 diye")
       const restSegs = segs.filter((sg) => !parsePaymentsTouches(sg, menu));
       const rest = restSegs.length ? parseCommand(restSegs.join(", "), Object.assign({}, options, { fuzzy: false })) : { entries: [], failed: [] };
@@ -3968,7 +3990,7 @@
   /** Lines listing entries saved with a person's name ("👤 Ravi: ₹100 — Tea"). */
   function namedSummaryLines(entries, date, lang) {
     const d = normalizeDate(date);
-    const named = (entries || []).filter((e) => e && e.date === d && String(e.customerName || "").trim());
+    const named = (entries || []).filter((e) => e && !e.deleted && e.date === d && String(e.customerName || "").trim());
     if (!named.length) return [];
     const out = ["", NAMES_HEAD[lang] || NAMES_HEAD.en + ":"];
     if (out[1].slice(-1) !== ":") out[1] += ":";
@@ -5723,6 +5745,8 @@
     if (e.type === "income" && payModeOf(e) === "credit") return "credit";
     if (e.type === "expense" && e.category === "paid-to") return "paid-to";
     if (e.type === "income" && e.category === "received-from") return "received-from";
+    // v18: a named expense bought on credit ("தக்காளி 500 ரமேஷ் கடன்") is money I owe that person
+    if (e.type === "expense" && payModeOf(e) === "credit") return "owe-exp";
     return "";
   }
   function localTimeHM(iso) {
@@ -5743,13 +5767,14 @@
       const name = String(e.customerName).trim();
       const amount = roundMoney(Number(e.amount));
       const at = e.createdAt && !Number.isNaN(Date.parse(e.createdAt)) ? new Date(e.createdAt).toISOString() : (normalizeDate(e.date) + "T12:00:00.000Z");
-      const gave = kind !== "received-from";
+      const oweExp = kind === "owe-exp";
+      const gave = kind !== "received-from" && !oweExp;
       const noteBits = [];
-      if (e.item && kind === "credit" && !/^(வரவு|Income)$/.test(String(e.item))) noteBits.push(itemLabel(e.item, "ta"));
+      if (e.item && (kind === "credit" || oweExp) && !/^(வரவு|செலவு|Income|Expense)$/.test(String(e.item))) noteBits.push(itemLabel(e.item, "ta"));
       if (e.note) noteBits.push(String(e.note));
       out.push({
-        id: "e:" + e.id, ref: e.id, kind, key: nameKey(name), name, effect: gave ? amount : -amount, amount, dir: gave ? "gave" : "got",
-        date: normalizeDate(e.date), at, time: localTimeHM(at), mode: kind === "credit" ? "credit" : payModeOf(e) === "upi" ? "upi" : "cash",
+        id: "e:" + e.id, ref: e.id, kind, key: nameKey(name), name, effect: gave ? amount : -amount, amount, dir: oweExp ? "owe" : gave ? "gave" : "got",
+        date: normalizeDate(e.date), at, time: localTimeHM(at), mode: kind === "credit" ? "credit" : oweExp ? "owe" : payModeOf(e) === "upi" ? "upi" : "cash",
         note: noteBits.join(" · ").slice(0, 120)
       });
     }
@@ -6028,6 +6053,182 @@
    * Stock counts: this phone's count + the effect of the other phone's manual stock moves (automatic sale moves are
    * recreated from the merged entries). A deleted entry on the other phone can come back (no delete markers).
    */
+  // ======================================================================
+  // v18: shop templates (first-launch wizard), note counter, worker mode
+  // ======================================================================
+  const SHOP_TEMPLATES = {
+    tea: {
+      id: "tea", icon: "☕", ta: "டீ & டிபன் கடை", en: "Tea & Tiffin stall",
+      sub: { ta: "இட்லி • தோசை • டீ — Mumbai", en: "Idli • Dosa • Tea — Mumbai" },
+      defaultName: null
+    },
+    kirana: {
+      id: "kirana", icon: "🛒", ta: "மளிகை / மினி மார்ட்", en: "Kirana / Mini mart",
+      defaultName: { ta: "மளிகைக் கடை", en: "Kirana Store", hi: "किराना दुकान", mr: "किराणा दुकान" },
+      menu: [
+        { id: "rice", nameTa: "அரிசி 1 கிலோ", nameEn: "Rice 1 kg", price: 60, unit: "பொட்டலம்", costPrice: 52 },
+        { id: "dal", nameTa: "பருப்பு 1 கிலோ", nameEn: "Dal 1 kg", price: 130, unit: "பொட்டலம்", costPrice: 115 },
+        { id: "oil", nameTa: "எண்ணெய் 1 லிட்டர்", nameEn: "Oil 1 L", price: 150, unit: "பொட்டலம்", costPrice: 135 },
+        { id: "sugar1", nameTa: "சக்கரை 1 கிலோ", nameEn: "Sugar 1 kg", price: 45, unit: "பொட்டலம்", costPrice: 40 },
+        { id: "milk1", nameTa: "பால் பாக்கெட்", nameEn: "Milk packet", price: 30, unit: "பொட்டலம்", costPrice: 27 },
+        { id: "bread", nameTa: "பிரெட் / முட்டை", nameEn: "Bread / Eggs", price: 40, unit: "எண்ணிக்கை", costPrice: 34 }
+      ],
+      stock: [
+        { id: "rice", nameTa: "அரிசி", nameEn: "Rice", qty: 0, unit: "கிலோ", minAlert: 10 },
+        { id: "dal", nameTa: "பருப்பு", nameEn: "Dal", qty: 0, unit: "கிலோ", minAlert: 5 },
+        { id: "oil", nameTa: "எண்ணெய்", nameEn: "Oil", qty: 0, unit: "லிட்டர்", minAlert: 5 },
+        { id: "sugar", nameTa: "சக்கரை", nameEn: "Sugar", qty: 0, unit: "கிலோ", minAlert: 5 },
+        { id: "paal", nameTa: "பால்", nameEn: "Milk", qty: 0, unit: "லிட்டர்", minAlert: 4 }
+      ]
+    },
+    snacks: {
+      id: "snacks", icon: "🧃", ta: "ஸ்நாக்ஸ் / சாட் / ஜூஸ்", en: "Snacks / Chaat / Juice",
+      defaultName: { ta: "ஸ்நாக்ஸ் கடை", en: "Snacks Corner", hi: "स्नैक्स कॉर्नर", mr: "स्नॅक्स कॉर्नर" },
+      menu: [
+        { id: "samosa", nameTa: "சமோசா", nameEn: "Samosa", price: 15, unit: "எண்ணிக்கை", costPrice: 8 },
+        { id: "vadapav", nameTa: "வடா பாவ்", nameEn: "Vada Pav", price: 20, unit: "எண்ணிக்கை", costPrice: 11 },
+        { id: "chai", nameTa: "சாய்", nameEn: "Chai", price: 10, unit: "கிளாஸ்", costPrice: 4 },
+        { id: "juice", nameTa: "ஜூஸ்", nameEn: "Juice", price: 40, unit: "கிளாஸ்", costPrice: 18 },
+        { id: "lassi", nameTa: "லஸ்ஸி", nameEn: "Lassi", price: 30, unit: "கிளாஸ்", costPrice: 14 },
+        { id: "colddrink", nameTa: "கூல் டிரிங்க்", nameEn: "Cold drink", price: 20, unit: "எண்ணிக்கை", costPrice: 16 }
+      ],
+      stock: [
+        { id: "oil", nameTa: "எண்ணெய்", nameEn: "Oil", qty: 0, unit: "லிட்டர்", minAlert: 3 },
+        { id: "potato", nameTa: "உருளைக்கிழங்கு", nameEn: "Potato", qty: 0, unit: "கிலோ", minAlert: 5 },
+        { id: "paal", nameTa: "பால்", nameEn: "Milk", qty: 0, unit: "லிட்டர்", minAlert: 4 },
+        { id: "fruit", nameTa: "பழங்கள்", nameEn: "Fruits", qty: 0, unit: "கிலோ", minAlert: 3 }
+      ]
+    },
+    blank: {
+      id: "blank", icon: "📝", ta: "வெற்று / என் சொந்தக் கடை", en: "Blank / My own shop",
+      defaultName: { ta: "என் கடை", en: "My Shop", hi: "मेरी दुकान", mr: "माझे दुकान" },
+      menu: [
+        { id: "item1", nameTa: "பொருள் 1", nameEn: "Item 1", price: 10, unit: "எண்ணிக்கை", costPrice: 0 },
+        { id: "item2", nameTa: "பொருள் 2", nameEn: "Item 2", price: 20, unit: "எண்ணிக்கை", costPrice: 0 }
+      ],
+      stock: [
+        { id: "stock1", nameTa: "இருப்பு 1", nameEn: "Stock item 1", qty: 0, unit: "எண்ணிக்கை", minAlert: 1 }
+      ]
+    }
+  };
+  const SHOP_TEMPLATE_ORDER = ["tea", "kirana", "snacks", "blank"];
+  function shopTemplateList() { return SHOP_TEMPLATE_ORDER.map((id) => SHOP_TEMPLATES[id]); }
+  function shopTemplate(id) { return SHOP_TEMPLATES[id] || null; }
+  /** The wizard is only for a brand-new shop: no entries at all (live or deleted), no earlier wizard run, no menu edits worth keeping. */
+  function shopWizardNeeded(settings, entries, firstRun) {
+    if (!firstRun) return false;
+    if (settings && settings.wizardDone) return false;
+    if (Array.isArray(entries) && entries.length) return false;
+    return true;
+  }
+  /** Sub title under the shop name: the shop's own text, else the tea-stall default (unchanged for existing shops). */
+  function shopSubText(settings, lang) {
+    const own = settings && String(settings.shopSub || "").trim();
+    if (own) return own;
+    return lang === "ta" ? SHOP_TEMPLATES.tea.sub.ta : null;
+  }
+  function templateSub(tpl, lang, settingsMenu) {
+    if (!tpl || tpl.id === "tea") return "";
+    const menu = (tpl.menu || settingsMenu || []).slice(0, 3);
+    return menu.map((m) => (lang === "ta" ? (m.nameTa || m.nameEn) : (m.nameEn || m.nameTa))).join(" • ");
+  }
+  /**
+   * Apply a template to (a copy of) the settings: menu, stock, name, sub title. Refuses when the shop already has entries
+   * (existing users' menus are never touched). opts: {name, sub, lang, entries}. Returns {ok, settings}.
+   */
+  function applyShopTemplate(settings, id, opts) {
+    opts = opts || {};
+    const tpl = SHOP_TEMPLATES[id];
+    if (!tpl) return { ok: false, error: "unknown-template" };
+    if (Array.isArray(opts.entries) && opts.entries.length) return { ok: false, error: "shop-has-data" };
+    const lang = ["ta", "en", "hi", "mr"].indexOf(opts.lang) !== -1 ? opts.lang : "ta";
+    const s = { ...(settings || {}) };
+    if (id !== "tea") {
+      s.menu = tpl.menu.map((m) => ({ ...m }));
+      s.stock = tpl.stock.map((x) => ({ ...x }));
+      s.stockMoves = [];
+    }
+    const typedName = String(opts.name || "").trim().slice(0, 80);
+    if (typedName) s.shopName = typedName;
+    else if (tpl.defaultName) s.shopName = tpl.defaultName[lang] || tpl.defaultName.en;
+    const typedSub = String(opts.sub == null ? "" : opts.sub).trim().slice(0, 60);
+    s.shopSub = typedSub || (id === "tea" ? "" : templateSub(tpl, lang));
+    s.shopTemplate = id;
+    s.wizardDone = true;
+    return { ok: true, settings: s };
+  }
+  /** Settings that predate v18: nothing changes (no wizard, tea sub title as before). */
+  function migrateV18(settings, entries) {
+    const s = { ...(settings || {}) };
+    if (typeof s.shopSub !== "string") s.shopSub = "";
+    // a shop that already chose a language or has entries is an existing shop: never show it the wizard
+    if (s.wizardDone == null) s.wizardDone = !!(s.lang || (Array.isArray(entries) && entries.length));
+    return s;
+  }
+
+  // ---- night cash: count the notes ----
+  const NOTE_DENOMS = [500, 200, 100, 50, 20, 10];
+  /** counts: {500: n, 200: n, …, coins: ₹amount}. Returns {total, lines:[{d, n, sub}], coins}. Bad / negative input counts as 0. */
+  function countNotes(counts) {
+    const c = counts || {};
+    let total = 0;
+    const lines = [];
+    for (const d of NOTE_DENOMS) {
+      let n = Math.floor(Number(c[d]));
+      if (!(n > 0)) n = 0;
+      if (n > 100000) n = 100000;
+      lines.push({ d, n, sub: d * n });
+      total += d * n;
+    }
+    let coins = Number(c.coins);
+    if (!(coins > 0)) coins = 0;
+    coins = roundMoney(coins);
+    total = roundMoney(total + coins);
+    return { total, lines, coins };
+  }
+
+  // ---- worker mode: a PIN is set and the owner has not unlocked this session ----
+  function isWorkerMode(settings, sessionOk) {
+    return pinEnabled(settings) && !sessionOk;
+  }
+
+  // ---- one-tap close day: what the dialog shows ----
+  function closeDayPlan(galla, settings, now) {
+    const g = galla || {};
+    const diff = gallaDifference(g.expected, g.actual);
+    return {
+      status: diff.status, diff: diff.diff == null ? null : diff.diff, expected: g.expected, actual: g.actual,
+      needActual: g.actual == null,
+      backupDue: backupReminderDue(settings || {}, 1, now)
+    };
+  }
+
+  /** Entry lists (live + tombstones): the copy with the newer updatedAt wins; equal stamps → the tombstone wins. */
+  function mergeEntryLists(a, b) {
+    return mergeById(a, b, (mine, theirs) => {
+      const sm = entryStamp(mine); const st = entryStamp(theirs);
+      if (st > sm) return theirs;
+      if (st === sm && theirs.deleted && !mine.deleted) return theirs;
+      return mine;
+    });
+  }
+  /** Drop tombstones older than `days` (default 60). Returns {entries, purged}. */
+  function purgeTombstones(entries, now, days) {
+    const limit = (now == null ? Date.now() : now) - (days == null ? 60 : days) * 86400000;
+    let purged = 0;
+    const out = [];
+    for (const e of Array.isArray(entries) ? entries : []) {
+      if (e && e.deleted && ts(e.deletedAt || e.updatedAt) < limit) { purged += 1; continue; }
+      out.push(e);
+    }
+    return { entries: out, purged };
+  }
+  /** Split a saved list into live entries and tombstones. */
+  function splitTombstones(list) {
+    const live = []; const tombs = [];
+    for (const e of Array.isArray(list) ? list : []) { if (!e || typeof e !== "object") continue; (e.deleted ? tombs : live).push(e); }
+    return { live, tombs };
+  }
   function mergeBackups(local, incoming) {
     const lEnt = (local && local.entries) || [];
     const iEnt = (incoming && incoming.entries) || [];
@@ -6043,7 +6244,8 @@
       else if (entryStamp(e) > entryStamp(mine)) updated += 1;
       else kept += 1;
     }
-    const entries = mergeById(lEnt, iEnt, (mine, theirs) => (entryStamp(theirs) > entryStamp(mine) ? theirs : mine));
+    // v18: a newer delete (tombstone) beats an older live copy and the other way round; on a tie the delete wins
+    const entries = mergeEntryLists(lEnt, iEnt);
     const s = { ...lSet };
     // suppliers: same name (case-insensitive) = same supplier
     const sups = normalizeSuppliers(lSet.suppliers);
@@ -6100,7 +6302,7 @@
     s.wages = mergeById(lSet.wages, iSet.wages);
     s.lastBackup = ts(iSet.lastBackup) > ts(lSet.lastBackup) ? iSet.lastBackup : lSet.lastBackup;
     const synced = syncCreditFlags(entries, s.kadanPay);
-    return { entries: synced.entries, settings: s, stats: { added, updated, kept, incoming: iEnt.length, total: entries.length, moves: newMoves.length } };
+    return { entries: synced.entries, settings: s, stats: { added, updated, kept, incoming: iEnt.filter((e) => e && !e.deleted).length, total: entries.filter((e) => e && !e.deleted).length, moves: newMoves.length } };
   }
   /** Read a backup file's text: returns {entries, settings} or null. */
   function parseBackupText(text) {
@@ -6232,7 +6434,8 @@
     needsKindChoice,
     isSentenceItem,
     clipText,
-    normalizeOwes, addOwe, removeOwe, personMoveKind, personTimeline, personBalances, twoWayTotals, filterPeople, personLedger,
+    mergeEntryLists, purgeTombstones, splitTombstones,
+    SHOP_TEMPLATES, shopTemplateList, shopTemplate, shopWizardNeeded, shopSubText, templateSub, applyShopTemplate, migrateV18, NOTE_DENOMS, countNotes, isWorkerMode, closeDayPlan, normalizeOwes, addOwe, removeOwe, personMoveKind, personTimeline, personBalances, twoWayTotals, filterPeople, personLedger,
     normalizeReminders, resolveDue, addReminder, markReminderDone, removeReminder, dueReminders, openReminderFor, daysBetweenISO,
     reminderMessage, whatsappUrl, normalizePhones, migrateV17,
     normalizeSpokenVerbs,
