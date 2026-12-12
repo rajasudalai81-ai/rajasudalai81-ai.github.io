@@ -6,9 +6,11 @@
  *    Everything else (Google speech, fonts, other origins, sw.js itself) goes straight to the network — untouched.
  *  - NETWORK-FIRST: ask the network (revalidated, never the HTTP cache); only if it fails or takes > 4 s use the copy saved last time.
  *  - The cache name carries the build id; old caches are deleted on activate, so nothing stale lives forever.
- *  - No skipWaiting on install: the page shows "Update available — tap to refresh" and then sends SKIP_WAITING. */
+ *  - No skipWaiting on install: the page shows "Update available — tap to refresh" and then sends SKIP_WAITING.
+ *  - v18: cloud sync (Firebase: firestore / identitytoolkit / securetoken / gstatic) is cross-origin, so it is NEVER intercepted here.
+ */
 "use strict";
-const BUILD = "27ddd32b";
+const BUILD = "7fc22a2e";
 const CACHE = "kadai-" + BUILD;
 const SCOPE = self.registration.scope;               // e.g. https://user.github.io/
 const INDEX = new URL("index.html", SCOPE).href;
