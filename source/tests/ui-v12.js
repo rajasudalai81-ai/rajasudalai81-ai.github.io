@@ -80,7 +80,7 @@ module.exports.run = async function run(ctx) {
     await sleep(300);
     assert(await p.evaluate(() => history.state && history.state.kadai === "top"), "v12 back: a guard history entry is in place");
     // layered close
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     await back(p);
     assert(!(await visible(p, "#settings")), "v12 back: Back closes Settings");
@@ -266,7 +266,7 @@ module.exports.run = async function run(ctx) {
     await sleep(150);
     assert(await p.$eval("#dateInput", (e) => e.value) === C, "v12 bizday: galla Today chip = business day " + C);
     // Settings: cutoff
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     assert(await p.$eval("#setCutoff", (e) => e.value) === "3", "v12 bizday: default cutoff 3:00 AM");
     await p.evaluate(() => document.getElementById("setCutoff").scrollIntoView({ block: "center" }));
@@ -287,7 +287,7 @@ module.exports.run = async function run(ctx) {
     await fresh(p, "en");
     await quickAdd(p, "tea 10 rupees");
     assert(!(await visible(p, "#storageBanner")), "v12 storage: no banner while usage is low");
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     assert(/%/.test(await text(p, "#storageBox")), "v12 storage: Settings shows the usage meter: " + (await text(p, "#storageBox")));
     await click(p, "#closeSettings").catch(() => {});
@@ -299,7 +299,7 @@ module.exports.run = async function run(ctx) {
     assert(await visible(p, "#storageBanner") && /getting full/.test(await text(p, "#storageBanner")) && /\d+(\.\d)?%/.test(await text(p, "#storageBanner")), "v12 storage: ≥75% shows the gentle banner: " + (await text(p, "#storageBanner")));
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.screenshot({ path: path.join(root, "shot-v12-storage-banner.png") });
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     assert(await p.$eval("#storageBox .store-bar", (e) => e.classList.contains("warn")), "v12 storage: the Settings bar turns amber");
     await p.evaluate(() => document.getElementById("storageBox").scrollIntoView({ block: "center" }));
@@ -346,7 +346,7 @@ module.exports.run = async function run(ctx) {
     }, ENTRIES, SETTINGS, old1, old2, old3);
     await p.reload({ waitUntil: "networkidle0" });
     await p.evaluate(() => { window.__dl = []; const oc = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__dl.push(this.download); return; } return oc.call(this); }; });
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await maybePin(p);
     await p.waitForSelector("#settings:not([hidden])");
     await p.select("#archMonths", "6");
@@ -391,7 +391,7 @@ module.exports.run = async function run(ctx) {
     const file = path.join(os.tmpdir(), "phoneB-backup.json");
     fs.writeFileSync(file, backup);
     await pa.evaluate(() => { window.__dl = []; const oc = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) { window.__dl.push(this.download); return; } return oc.call(this); }; });
-    await click(pa, "#btnSettings");
+    await click(pa, "#btnSettings"); await pa.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await pa.waitForSelector("#settings:not([hidden])");
     assert(/merge/i.test(await text(pa, "#settings")), "v12 restore: Settings says Restore or merge");
     const upload = async () => { const h = await pa.$("#importFile"); await h.uploadFile(file); await pa.waitForSelector("#dlg:not([hidden])"); };
@@ -409,13 +409,13 @@ module.exports.run = async function run(ctx) {
     assert((await pa.evaluate(() => window.__dl)).some((n) => /before-restore/.test(n)), "v12 restore: a safety backup was downloaded automatically");
     assert(await pa.evaluate(() => !!localStorage.getItem("kadai-tracker-prerestore-v1")), "v12 restore: a snapshot is kept in the app too");
     // merging the same file again changes nothing (idempotent)
-    await click(pa, "#btnSettings"); await pa.waitForSelector("#settings:not([hidden])");
+    await click(pa, "#btnSettings"); await pa.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; })); await pa.waitForSelector("#settings:not([hidden])");
     await upload();
     assert(/\+0 new/.test(await text(pa, "#dlgBody")), "v12 restore: merging the same file again adds nothing");
     await dlgAct(pa, 0);
     assert((await getEntries(pa)).length === 3, "v12 restore: still 3 entries after a second merge");
     // undo last restore
-    await click(pa, "#btnSettings"); await pa.waitForSelector("#settings:not([hidden])");
+    await click(pa, "#btnSettings"); await pa.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; })); await pa.waitForSelector("#settings:not([hidden])");
     assert(await visible(pa, "#btnUndoRestore"), "v12 restore: Undo last restore is offered");
     await click(pa, "#btnUndoRestore");
     await pa.waitForSelector("#dlg:not([hidden])");
@@ -423,7 +423,7 @@ module.exports.run = async function run(ctx) {
     ea = await getEntries(pa);
     assert(ea.length === 3 || ea.length === 2, "v12 restore: undo ran");
     // Replace needs a second confirmation
-    await click(pa, "#btnSettings"); await pa.waitForSelector("#settings:not([hidden])");
+    await click(pa, "#btnSettings"); await pa.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; })); await pa.waitForSelector("#settings:not([hidden])");
     await upload();
     await dlgAct(pa, 1);
     await pa.waitForSelector("#dlg:not([hidden])");
@@ -431,7 +431,7 @@ module.exports.run = async function run(ctx) {
     const nBefore = (await getEntries(pa)).length;
     await dlgAct(pa, 0); // cancel
     assert((await getEntries(pa)).length === nBefore, "v12 restore: cancelling the Replace confirmation changes nothing");
-    await click(pa, "#btnSettings"); await pa.waitForSelector("#settings:not([hidden])");
+    await click(pa, "#btnSettings"); await pa.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; })); await pa.waitForSelector("#settings:not([hidden])");
     await upload();
     await dlgAct(pa, 1);
     await pa.waitForSelector("#dlg:not([hidden])");
@@ -515,7 +515,7 @@ module.exports.run = async function run(ctx) {
     await p.waitForSelector("#sheet:not([hidden])");
     await chk("entry form with Today/Yesterday");
     await back(p);
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     await chk("Settings (business day, restore, storage)");
     const file = path.join(os.tmpdir(), "v12-hi-backup.json");
@@ -532,7 +532,7 @@ module.exports.run = async function run(ctx) {
       const es = JSON.parse(localStorage.getItem(k)); es.push({ id: "old1", type: "income", item: "tea", qty: null, unit: "", unitPrice: null, amount: 9, note: "", date: d, payMode: "cash", customerName: "", creditPaid: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }); localStorage.setItem(k, JSON.stringify(es));
     }, ENTRIES);
     await p.reload({ waitUntil: "networkidle0" });
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     await p.select("#archMonths", "3");
     await click(p, "#btnArchive");

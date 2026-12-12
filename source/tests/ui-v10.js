@@ -65,7 +65,7 @@ module.exports.run = async function run(ctx) {
   assert(!(await visible(p, "#btnLock")), "v10 pin: lock button hidden until a PIN exists");
 
   // set a PIN in Settings
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#settings:not([hidden])");
   assert(await visible(p, "#btnPinSet") && !(await visible(p, "#btnPinChange")), "v10 pin: Set PIN offered");
   await click(p, "#btnPinSet");
@@ -118,7 +118,7 @@ module.exports.run = async function run(ctx) {
   // lock again: settings, shop margins, stock, restore, summary share all need the PIN
   await click(p, "#btnLock");
   await click(p, "#todayBtn");
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#pinModal:not([hidden])");
   assert(await visible(p, "#pinLangRow"), "v10 pin: language buttons on the PIN screen for Settings");
   await p.evaluate(() => document.querySelector('[data-pinlang="hi"]').click());
@@ -146,7 +146,7 @@ module.exports.run = async function run(ctx) {
   await click(p, "#pinClose");
 
   // forgot PIN: wrong answer, right answer -> choose a new PIN; data untouched
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#pinModal:not([hidden])");
   await click(p, "#pinForgot");
   await p.waitForSelector("#pinViewForgot:not([hidden])");
@@ -162,7 +162,7 @@ module.exports.run = async function run(ctx) {
   await p.waitForFunction(() => document.getElementById("pinModal").hidden);
   assert((await getEntries(p)).length === n0, "v10 pin: recovery keeps every entry");
   await click(p, "#btnLock");
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#pinModal:not([hidden])");
   await pinType(p, "1234");
   assert(/தவறான PIN|Wrong PIN/.test(await p.$eval("#pinMsg", (e) => e.textContent)), "v10 pin: old PIN no longer works after recovery");
@@ -172,7 +172,7 @@ module.exports.run = async function run(ctx) {
 
   // lockout after 5 wrong tries
   await click(p, "#btnLock");
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#pinModal:not([hidden])");
   for (let i = 0; i < 5; i++) await pinType(p, "0000");
   assert(/காத்திருக்கவும்|wait/i.test(await p.$eval("#pinMsg", (e) => e.textContent)), "v10 pin: 5 wrong tries lock the pad for a while: " + await p.$eval("#pinMsg", (e) => e.textContent));
@@ -189,7 +189,7 @@ module.exports.run = async function run(ctx) {
   // simulate 25 hours later
   await p.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.pin.resetAt = Date.now() - 25 * 3600000; s.pin.lockUntil = 0; s.pin.failCount = 0; localStorage.setItem(k, JSON.stringify(s)); }, SETTINGS);
   await p.reload({ waitUntil: "networkidle0" });
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#pinModal:not([hidden])");
   await click(p, "#pinForgot");
   await click(p, "#pinNoAnswer");
@@ -199,14 +199,14 @@ module.exports.run = async function run(ctx) {
   await p.waitForFunction(() => document.getElementById("pinModal").hidden);
   const st3 = await getSettings(p);
   assert(!st3.pin && (await getEntries(p)).length === n0, "v10 pin: PIN removed after the wait, entries intact");
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#settings:not([hidden])");
   assert(!(await visible(p, "#btnLock")), "v10 pin: lock button hidden again with no PIN");
   assert((await p.$eval("#pinStatus", (e) => e.textContent)).length > 5, "v10 pin: status line shown in Settings");
   await click(p, "#closeSettings");
 
   // set again and turn off via Settings, then restore keeps the local PIN
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await click(p, "#btnPinSet");
   await pinType(p, "2468"); await pinType(p, "2468");
   await p.select("#pinQSel", "year"); await fillIn(p, "pinASet", "1980"); await click(p, "#pinSetupSave");
@@ -344,7 +344,7 @@ module.exports.run = async function run(ctx) {
   const stB = await getSettings(b);
   assert(stB.lastBackup && Math.abs(Date.now() - Date.parse(stB.lastBackup)) < 60000, "v10 backup: last backup time recorded");
   assert(!(await visible(b, "#backupBanner")), "v10 backup: reminder gone after backing up today");
-  await click(b, "#btnSettings");
+  await click(b, "#btnSettings"); await b.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   assert(/20\d\d/.test(await b.$eval("#lastBackupLine", (e) => e.textContent)), "v10 backup: Settings shows the last-backup date: " + await b.$eval("#lastBackupLine", (e) => e.textContent));
   assert(await visible(b, "#btnShareBackup") && await visible(b, "#btnExport"), "v10 backup: share and download buttons in Settings");
   await click(b, "#closeSettings");
@@ -478,7 +478,7 @@ module.exports.run = async function run(ctx) {
   const h = await newPage(hctx, herr);
   await fresh(h, "hi");
   await quickAdd(h, "tea 20 glass 10 rupees");
-  await click(h, "#btnSettings");
+  await click(h, "#btnSettings"); await h.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await click(h, "#btnPinSet");
   await h.waitForSelector("#pinModal:not([hidden])");
   const tamilIn = (page) => page.evaluate(() => {

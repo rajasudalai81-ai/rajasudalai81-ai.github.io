@@ -85,7 +85,7 @@ module.exports.run = async function run(ctx) {
     localStorage.setItem("kadai-tracker-v3", "[]"); // start the combo checks from an empty day
   }, SETTINGS, today);
   await reload(p);
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#settings:not([hidden])");
   await click(p, "#addCombo");
   await p.evaluate(() => {
@@ -175,7 +175,7 @@ module.exports.run = async function run(ctx) {
   await sleep(150);
   assert((await getSettings(p)).auditLog[0].action === "restore", "v11 audit: undo-of-delete is logged as restore");
   await hideToast(p);
-  await click(p, "#btnSettings");
+  await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await p.waitForSelector("#settings:not([hidden])");
   await click(p, "#btnAudit");
   assert(await visible(p, "#auditList .audit-row"), "v11 audit: log rows show in Settings");
@@ -426,7 +426,7 @@ module.exports.run = async function run(ctx) {
   await click(h, "#btnSupPay");
   await chk("Supplier payment form");
   await click(h, "#navToday");
-  await click(h, "#btnSettings");
+  await click(h, "#btnSettings"); await h.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await click(h, "#btnAudit");
   await chk("Settings (combos + audit)");
   assert(herr.length === 0, "v11 hindi: no JS errors: " + herr.join(" | "));

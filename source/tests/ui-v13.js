@@ -96,7 +96,7 @@ module.exports.run = async function run(ctx) {
     await back(p);
     assert(!(await visible(p, "#help")), "v13 back: second Back closes Help");
     // Settings button
-    await click(p, "#btnSettings");
+    await click(p, "#btnSettings"); await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
     await p.waitForSelector("#settings:not([hidden])");
     await click(p, "#btnHelpSet");
     await p.waitForSelector("#help:not([hidden]) .kh-card");
