@@ -70,6 +70,10 @@ const server = http.createServer((req, res) => {
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  if (process.argv.includes("--only-v181")) { // quick loop while developing v18.1
+    await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v18.1 only: passed"); return;
+  }
   if (process.argv.includes("--only-v18")) { // quick loop while developing v18
     await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v18 only: passed"); return;
@@ -490,7 +494,7 @@ const server = http.createServer((req, res) => {
     nav: document.getElementById("navKadan").innerText,
     btn: document.getElementById("btnIncome").innerText
   }));
-  assert(/आय/.test(hi.inc) && /Income/.test(hi.inc), "Hindi income label + English: " + hi.inc);
+  assert(/कमाई/.test(hi.inc) && /Income/.test(hi.inc), "Hindi income label + English: " + hi.inc);
   assert(/उधार/.test(hi.nav) && /Credit/i.test(hi.nav), "Hindi nav with English: " + hi.nav);
   assert(hi.lang === "hi" && hi.voice === "hi-IN", "html lang + speech hi-IN: " + JSON.stringify(hi));
   const tamilVisible = await page.evaluate(() => {
@@ -957,6 +961,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v16").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v17").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
