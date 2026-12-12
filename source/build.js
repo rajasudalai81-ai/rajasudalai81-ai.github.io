@@ -19,12 +19,14 @@ const src = fs.readFileSync(srcPath, "utf8");
 const logic = fs.readFileSync(logicPath, "utf8");
 const app = fs.readFileSync(appPath, "utf8");
 const i18n = fs.readFileSync(i18nPath, "utf8");
+const syncPath = path.join(root, "sync.js");
+const sync = fs.readFileSync(syncPath, "utf8"); // v18: cloud sync scaffold (OFF while FIREBASE_CONFIG is null)
 
-if (!src.includes("<!--LOGIC-->") || !src.includes("<!--APP-->") || !src.includes("<!--I18N-->")) {
-  console.error("index.src.html is missing <!--I18N-->, <!--LOGIC--> or <!--APP--> placeholders");
+if (!src.includes("<!--LOGIC-->") || !src.includes("<!--APP-->") || !src.includes("<!--I18N-->") || !src.includes("<!--SYNC-->")) {
+  console.error("index.src.html is missing <!--I18N-->, <!--SYNC-->, <!--LOGIC--> or <!--APP--> placeholders");
   process.exit(1);
 }
-if (/<\/script>/i.test(logic) || /<\/script>/i.test(app) || /<\/script>/i.test(i18n)) {
+if (/<\/script>/i.test(logic) || /<\/script>/i.test(app) || /<\/script>/i.test(i18n) || /<\/script>/i.test(sync)) {
   console.error("logic.js, i18n.js or app.js contains </script>, which would break the inlined page");
   process.exit(1);
 }
@@ -62,7 +64,7 @@ const iconMask = iconUri("icon-maskable-512.png");
 const helpFiles = ["help.html", "help-core.js", "help-img-ta.js", "help-img-en.js", "help-img-hi.js", "help-img-mr.js"];
 const helpBlob = helpFiles.map((f) => { const p = path.join(root, f); return f + "\n" + (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : ""); }).join("\n--\n");
 const build = crypto.createHash("sha256")
-  .update(src).update(logic).update(app).update(i18n).update(swSrc).update(manifestSrc)
+  .update(src).update(sync).update(logic).update(app).update(i18n).update(swSrc).update(manifestSrc)
   .update(icon192).update(icon512).update(iconMask).update(helpBlob)
   .digest("hex").slice(0, 8);
 function fill(text) {
@@ -71,7 +73,7 @@ function fill(text) {
 
 const out = fill(inject(
   inject(
-    inject(src, "<!--I18N-->", "<script>\n" + banner + i18n + "\n</script>"),
+    inject(inject(src, "<!--I18N-->", "<script>\n" + banner + i18n + "\n</script>"), "<!--SYNC-->", "<script>\n" + banner + sync + "\n</script>"),
     "<!--LOGIC-->", "<script>\n" + banner + logic + "\n</script>"),
   "<!--APP-->",
   "<script>\n" + banner + app + "\n</script>"
