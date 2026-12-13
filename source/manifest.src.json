@@ -11,10 +11,69 @@
   "orientation": "portrait",
   "background_color": "#F3E6D0",
   "theme_color": "#3A2416",
-  "categories": ["business", "finance"],
+  "categories": [
+    "business",
+    "finance"
+  ],
   "icons": [
-    { "src": "__ICON192__", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "__ICON512__", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "__ICONMASK__", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "__ICON192__",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "__ICON512__",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "__ICONMASK__",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "🎤 குரலில் போடு · Voice",
+      "short_name": "🎤 குரல்",
+      "description": "பேசி பதிவு செய்ய — Speak to add an entry",
+      "url": "./?go=voice",
+      "icons": [
+        {
+          "src": "__ICON192__",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "வரவு போடு · Sale",
+      "short_name": "வரவு",
+      "description": "புதிய விற்பனை — Add a sale",
+      "url": "./?go=sale",
+      "icons": [
+        {
+          "src": "__ICON192__",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "செலவு போடு · Expense",
+      "short_name": "செலவு",
+      "description": "புதிய செலவு — Add an expense",
+      "url": "./?go=expense",
+      "icons": [
+        {
+          "src": "__ICON192__",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
