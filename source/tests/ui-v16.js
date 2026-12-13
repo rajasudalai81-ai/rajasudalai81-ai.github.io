@@ -144,10 +144,16 @@ module.exports.run = async function run(ctx) {
     for (const [phrase, amt] of [["பத்தாயிரம் போடு", 10000], ["இரண்டாயிரம் கழி", 2000], ["ஐயாயிரம் போடு", 5000], ["ரெண்டாயிரம் செலவு", 2000]]) {
       const n0 = (await entries(p)).length;
       await speak(p, phrase);
+      // v19: a spoken EXPENSE always waits on the check card (Raja: never auto-save a payment); a plain income still saves at once
+      if (/கழி|செலவு/.test(phrase)) {
+        await p.waitForFunction(() => { const c = document.getElementById("voiceReview"); return c && !c.hidden; });
+        assert((await entries(p)).length === n0, "v19: spoken expense not saved before Save: " + phrase);
+        await p.evaluate(() => document.getElementById("vrSaveAll").click());
+      }
       await p.waitForFunction((n) => { try { const d = JSON.parse(localStorage.getItem("kadai-tracker-v3") || "[]"); return (Array.isArray(d) ? d : d.entries || []).length > n; } catch (e) { return false; } }, {}, n0);
       const e2 = await entries(p);
       assert(Number(e2[e2.length - 1].amount) === amt, "v16: voice '" + phrase + "' saved ₹" + amt + " (got " + e2[e2.length - 1].amount + ")");
-      assert(!(await reviewShown(p)), "v16: single normal voice amount needs no review");
+      assert(!(await reviewShown(p)), "v16: single normal voice amount needs no review (expense: closed after Save)");
     }
     await p.close();
   }

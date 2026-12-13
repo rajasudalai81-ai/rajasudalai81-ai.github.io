@@ -47,7 +47,7 @@ module.exports.run = async function run(ctx) {
     await fresh(p, "en");
     // old data written in different scripts (as it would be on an existing phone)
     await p.evaluate(() => {
-      const day = new Date().toISOString().slice(0, 10);
+      const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
       const mk = (i, name, item, amt) => ({ id: "s" + i, type: "income", date: day, item, qty: null, unit: "", unitPrice: null, amount: amt, vehicleNo: "", note: "", payMode: "credit", customerName: name, createdAt: "2026-02-0" + i + "T10:00:00.000Z" });
       localStorage.setItem("kadai-tracker-v3", JSON.stringify([mk(1, "Ravi", "டீ", 100), mk(2, "ரவி", "இட்லி", 50), mk(3, "रवि", "வடை", 30), mk(4, "ravii", "டீ", 20), mk(5, "Murugan", "டீ", 40)]));
     });
@@ -293,7 +293,7 @@ module.exports.run = async function run(ctx) {
     const p = await newPage(bctx);
     await fresh(p, "en");
     await p.evaluate(() => {
-      const e = [{ id: "a1", type: "income", date: new Date().toISOString().slice(0, 10), item: "டீ", qty: null, unit: "", unitPrice: null, amount: 100, vehicleNo: "", note: "", payMode: "credit", customerName: "ரவி", createdAt: "2026-01-01T00:00:00.000Z" }];
+      const e = [{ id: "a1", type: "income", date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), item: "டீ", qty: null, unit: "", unitPrice: null, amount: 100, vehicleNo: "", note: "", payMode: "credit", customerName: "ரவி", createdAt: "2026-01-01T00:00:00.000Z" }];
       localStorage.setItem("kadai-tracker-v3", JSON.stringify({ entries: e }));
     });
     await p.goto(url, { waitUntil: "networkidle0" });
@@ -315,7 +315,7 @@ module.exports.run = async function run(ctx) {
       await fresh(p, lang);
       await p.evaluate((m, a) => {
         localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a }));
-        const day = new Date().toISOString().slice(0, 10);
+        const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const mk = (i, name, amt) => ({ id: "c" + i, type: "income", date: day, item: "டீ", qty: null, unit: "", unitPrice: null, amount: amt, vehicleNo: "", note: "", payMode: "credit", customerName: name, createdAt: "2026-02-0" + i + "T10:00:00.000Z" });
         localStorage.setItem("kadai-tracker-v3", JSON.stringify([mk(1, "Priya", 50), mk(2, "பிரியா", 30), mk(3, "Ravi", 20), mk(4, "रवि", 20)]));
       }, mode, accent);
