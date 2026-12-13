@@ -1100,6 +1100,45 @@
     .pc-det > summary h3 { margin: 0; font-size: 16px; }
     .pc-det .pc-n { color: var(--muted); font-weight: 700; }
     .pc-det[open] { padding-bottom: 8px; }
+    /* ===== v19: simple screen (first principles) — Today shows only the must-haves; everything else is under ☰ More ===== */
+    body:not(.simple) .simple-only { display: none !important; }
+    body.simple .head-row .kicker, body.simple .head-row .sub,
+    body.simple #btnHelp, body.simple #btnTheme, body.simple #btnSettings,
+    body.simple #navShop, body.simple #navSummary,
+    body.simple #payLine, body.simple #stockAlert, body.simple #bizHint,
+    body.simple #btnPeople, body.simple #btnAdd, body.simple #personCard,
+    body.simple #voicePanel .lang-tog, body.simple .menu-sec-h, body.simple .app > .foot,
+    body.simple:not(.show-due) #dueStrip, body.simple #installBanner, body.simple:not(.pay-switch) #menuPaySeg,
+    body.simple:not(.show-date):not(.not-today) .date-bar { display: none !important; }
+    body.simple .tabbar { grid-template-columns: 1fr 1fr 1fr; }
+    body.simple .today-top { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
+    body.simple .today-top .quick { grid-column: 2 / span 2; }
+    body.simple .today-top .add-menu, body.simple .today-top .add-menu[hidden] { display: contents !important; }
+    body.simple .today-top #btnIncome { grid-column: 2; grid-row: 2; }
+    body.simple .today-top #btnExpense { grid-column: 3; grid-row: 2; }
+    body.simple .today-top .hero-btn { min-height: 48px; width: auto; margin: 0; border-radius: 14px; padding: 4px 10px; justify-content: center; }
+    body.simple .today-top .hero-btn .ta { font-size: 18px; }
+    body.simple #liveBox:not(.has-text) { display: none; }
+    .lang-quick #langQuickGlyph { font-size: 21px; font-weight: 700; line-height: 1; }
+    #navMore { position: relative; }
+    #navMore .ico svg { color: #FFF8EE; }
+    .more-dot { position: absolute; top: 8px; right: calc(50% - 20px); width: 10px; height: 10px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 0 2px var(--coffee); }
+    .more-dot[hidden], .mi-n[hidden] { display: none; }
+    .more-list { display: grid; gap: 8px; }
+    .more-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; text-align: left; font-weight: 700; color: var(--ink); }
+    .more-item .mi-ico { font-size: 24px; width: 30px; flex: 0 0 30px; text-align: center; }
+    .more-item .bi { flex: 1; min-width: 0; align-items: flex-start; }
+    .more-item .ta { font-size: 17px; }
+    .more-item .mi-n { background: #F59E0B; color: #2A1C12; border-radius: 999px; padding: 2px 9px; font-size: 14px; font-weight: 700; }
+    .lang-sheet .lang-grid button { min-height: 64px; }
+    .lang-sheet .lang-grid .lg-n { font-size: 20px; }
+    /* v19: voice payment confirm — one line "Murugan · ₹500 · Selavu", then the type chips */
+    .vr-sum { grid-column: 1 / -1; font-weight: 700; font-size: 17px; }
+    .vr-kinds { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .vr-kinds button { flex: 1 1 auto; min-height: 44px; min-width: 0; padding: 4px 10px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; color: var(--ink); }
+    .vr-kinds button.on { background: var(--coffee); color: #FFF8EE; border-color: var(--coffee); }
+    .vr-kinds button .en { font-size: 11px; }
+    .mic-giant.mic-call { animation: micRing 1s ease-in-out 3; }
   </style>
 </head>
 <body>
@@ -1112,6 +1151,8 @@
           <div class="sub">இட்லி • தோசை • டீ — Mumbai</div>
         </div>
         <div class="head-btns">
+          <button type="button" class="icon-btn simple-only lang-quick" id="btnLangQuick" aria-label="மொழி / Language" data-i18n-aria="மொழி|Language" aria-haspopup="dialog"><span id="langQuickGlyph" aria-hidden="true">அ</span></button>
+          <button type="button" class="icon-btn simple-only" id="btnBackupQuick" aria-label="காப்பு / Backup" data-i18n-aria="காப்பு|Backup">💾</button>
           <button type="button" class="icon-btn" id="btnHelp" aria-label="உதவி / Help" data-i18n-aria="உதவி|Help">?</button>
           <button type="button" class="icon-btn" id="btnTheme" aria-label="தீம் / Theme">🌙</button>
           <button type="button" class="icon-btn" id="btnLock" hidden aria-label="பூட்டு / Lock" data-i18n-aria="பூட்டு|Lock">🔒</button>
@@ -1241,7 +1282,7 @@
         <p class="voice-note" id="voiceNote" hidden><span class="bi"><span class="ta">குரல் இந்த தொலைபேசியில் இல்லை — கீழே தட்டச்சு செய்தால் போதும்.</span><span class="en">Voice not available — type the same sentence below.</span></span></p>
       </div>
 
-      <h2 class="sec bi"><span class="ta">விரைவு மெனு</span><span class="en">Quick menu — tap once to add 1, long-press for qty</span></h2>
+      <h2 class="sec bi menu-sec-h"><span class="ta">விரைவு மெனு</span><span class="en">Quick menu — tap once to add 1, long-press for qty</span></h2>
       <div class="qty-pick" id="qtyPick" hidden>
         <div class="qty-top">
           <span class="lab bi"><span class="ta">அளவு</span><span class="en">Qty</span></span>
@@ -1597,6 +1638,7 @@
     <button type="button" id="navKadan" data-tab="Kadan"><span class="ico" data-ico="credit" aria-hidden="true"></span><span class="bi" style="align-items:center"><span class="ta">கடன்</span><span class="en">Credit</span></span></button>
     <button type="button" id="navShop" data-tab="Shop"><span class="ico" data-ico="stock" aria-hidden="true"></span><span class="bi" style="align-items:center"><span class="ta">கடை</span><span class="en">Shop</span></span></button>
     <button type="button" id="navSummary" data-tab="Summary"><span class="ico" data-ico="summary" aria-hidden="true"></span><span class="bi" style="align-items:center"><span class="ta">சுருக்கம்</span><span class="en">Summary</span></span></button>
+    <button type="button" id="navMore" class="simple-only" aria-haspopup="dialog" aria-controls="moreSheet"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg></span><span class="more-dot" id="moreDot" hidden></span><span class="bi" style="align-items:center"><span class="ta">இன்னும்</span><span class="en">More</span></span></button>
   </nav>
 
   <div class="backdrop" id="backdrop" hidden></div>
@@ -1779,6 +1821,39 @@
     </div>
   </div>
 
+  <div class="settings more-sheet" id="moreSheet" hidden role="dialog" aria-modal="true">
+    <div class="set-h">
+      <h3 class="bi"><span class="ta">இன்னும்</span><span class="en">More</span></h3>
+      <button type="button" class="x" id="closeMore" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+    </div>
+    <div class="more-list" id="moreList">
+      <button type="button" class="more-item" data-more="summary"><span class="mi-ico" aria-hidden="true">📊</span><span class="bi"><span class="ta">கணக்கு அறிக்கை</span><span class="en">Reports — week, month, cash box</span></span></button>
+      <button type="button" class="more-item" data-more="shop"><span class="mi-ico" aria-hidden="true">🏪</span><span class="bi"><span class="ta">கடை — இருப்பு, சப்ளையர், சம்பளம்</span><span class="en">Shop — stock, suppliers, staff</span></span></button>
+      <button type="button" class="more-item" data-more="people"><span class="mi-ico" aria-hidden="true">👥</span><span class="bi"><span class="ta">மக்கள் கணக்கு</span><span class="en">People ledger</span></span></button>
+      <button type="button" class="more-item" data-more="due"><span class="mi-ico" aria-hidden="true">⏰</span><span class="bi"><span class="ta">நினைவூட்டல்</span><span class="en">Reminders</span></span><span class="mi-n" id="moreDueN" hidden></span></button>
+      <button type="button" class="more-item" data-more="date"><span class="mi-ico" aria-hidden="true">📅</span><span class="bi"><span class="ta">வேறு நாள் பார்</span><span class="en">Another day</span></span></button>
+      <button type="button" class="more-item" data-more="backup"><span class="mi-ico" aria-hidden="true">💾</span><span class="bi"><span class="ta">காப்பு & மீட்பு</span><span class="en">Backup & restore</span></span></button>
+      <button type="button" class="more-item" data-more="settings"><span class="mi-ico" aria-hidden="true">⚙️</span><span class="bi"><span class="ta">அமைப்புகள்</span><span class="en">Settings</span></span></button>
+      <button type="button" class="more-item" data-more="help"><span class="mi-ico" aria-hidden="true">📖</span><span class="bi"><span class="ta">உதவி</span><span class="en">Help</span></span></button>
+      <button type="button" class="more-item" data-more="theme"><span class="mi-ico" aria-hidden="true">🌙</span><span class="bi"><span class="ta">இருள் / வெளிச்சம்</span><span class="en">Dark / light</span></span></button>
+      <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">ஆப்பாக நிறுவு</span><span class="en">Install as an app</span></span></button>
+      <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை (எல்லா பொத்தான்களும்)</span><span class="en">Full screen — all buttons</span></span></button>
+    </div>
+  </div>
+
+  <div class="settings lang-sheet" id="langSheet" hidden role="dialog" aria-modal="true">
+    <div class="set-h">
+      <h3 class="bi"><span class="ta">மொழி</span><span class="en">Language</span></h3>
+      <button type="button" class="x" id="closeLangSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+    </div>
+    <div class="lang-grid" id="quickLangGrid">
+      <button type="button" data-quicklang="ta"><span class="lg-n">தமிழ்</span></button>
+      <button type="button" data-quicklang="en"><span class="lg-n">English</span></button>
+      <button type="button" data-quicklang="hi"><span class="lg-n">हिंदी</span></button>
+      <button type="button" data-quicklang="mr"><span class="lg-n">मराठी</span></button>
+    </div>
+  </div>
+
   <div class="settings" id="settings" hidden role="dialog" aria-modal="true">
     <div class="set-h">
       <h3 class="bi"><span class="ta">அமைப்புகள்</span><span class="en">Settings</span></h3>
@@ -1820,6 +1895,13 @@
     <p class="help"><span class="bi"><span class="ta">கூட்டத்தில்: போனை வாய்க்கு அருகில் வைத்து, அழுத்திப் பிடித்து பேசுங்கள்.</span><span class="en">In a crowd: hold the phone close to your mouth and use Hold to talk.</span></span></p>
     <label class="check-row" id="subToggleRow"><input type="checkbox" id="setShowEnSub" checked> <span class="bi"><span class="ta">லேபிள்களின் கீழ் சிறிய ஆங்கில வரி காட்டு</span><span class="en">Show small English text under labels</span></span></label>
     <p class="help"><span class="bi"><span class="ta">அணைத்தால் ஆங்கில வரிகள் மறைந்து தமிழ் / இந்தி / மராத்தி எழுத்து சற்றுப் பெரிதாகும்.</span><span class="en">Turn off to hide the English lines and make the main text a little bigger.</span></span></p>
+    <label class="check-row" id="simpleRow"><input type="checkbox" id="setSimpleUI" checked> <span class="bi"><span class="ta">எளிய திரை (முக்கியமானவை மட்டும்)</span><span class="en">Simple screen — only the must-haves</span></span></label>
+    <p class="help"><span class="bi"><span class="ta">அணைத்தால் பழைய முழு திரை — எல்லா பொத்தான்களும் இன்று திரையில் தெரியும்.</span><span class="en">Turn off for the full screen with every button on Today.</span></span></p>
+    <div id="shakeBox">
+      <label class="check-row" id="shakeRow"><input type="checkbox" id="setShake"> <span class="bi"><span class="ta">📳 போனை குலுக்கினால் குரல் பதிவு</span><span class="en">Shake the phone for voice entry</span></span></label>
+      <p class="help" id="shakeHelp"><span class="bi"><span class="ta">இரண்டு முறை வேகமாகக் குலுக்குங்கள் (1½ வினாடிக்குள்). ஆப் திரையில் திறந்திருக்கும்போது மட்டுமே வேலை செய்யும் — மூடியிருந்தாலோ திரை அணைந்திருந்தாலோ வேலை செய்யாது.</span><span class="en">Shake twice, quickly (within 1½ s). Works only while the app is open on the screen — not when it is closed or the screen is off.</span></span></p>
+      <p class="help" id="shakeNoSensor" hidden><span class="bi"><span class="ta">இந்த போனில் அசைவு சென்சார் கிடைக்கவில்லை — மைக் பொத்தானைத் தட்டுங்கள்.</span><span class="en">No motion sensor found on this phone — tap the mic button instead.</span></span></p>
+    </div>
       </div>
     </details>
     <details class="set-group" id="setGrpShop">

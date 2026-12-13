@@ -139,7 +139,7 @@
   const state = {
     date: L.todayISO(),
     entries: [],
-    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, showEnSub: true, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
+    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, showEnSub: true, simpleUI: true, simpleEnSub: false, shakeVoice: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
     pinUnlockedAt: 0,
     personFilter: "", openRow: "",
     pendingCalc: null,
@@ -206,6 +206,9 @@
       voiceMode: parsed && parsed.voiceFixV9 && parsed.voiceMode === "hold" ? "hold" : "tap",
       micPulse: !!(parsed && parsed.voiceFixV9 && parsed.micPulse === true),
       showEnSub: !(parsed && parsed.showEnSub === false), // v18.2: small English lines under labels (default ON)
+      simpleUI: !(parsed && parsed.simpleUI === false), // v19: simple Today screen (default ON); OFF = the full v18 screen
+      simpleEnSub: !!(parsed && parsed.simpleEnSub === true), // v19: English lines on the simple screen (default OFF — Tamil / Hindi / Marathi only)
+      shakeVoice: !!(parsed && parsed.shakeVoice === true), // v19: shake the phone twice → voice entry (default OFF)
       voiceFixV9: true,
       recipes: parsed && parsed.recipes,
       autoStockSince: parsed && parsed.autoStockSince,
@@ -566,8 +569,9 @@
     const nf = document.getElementById("setMicPulse");
     if (nf) nf.checked = state.settings.micPulse === true;
     const sf = document.getElementById("setShowEnSub");
-    if (sf) sf.checked = state.settings.showEnSub !== false;
-    document.body.classList.toggle("no-en-sub", state.settings.showEnSub === false);
+    if (sf) sf.checked = enSubOn();
+    document.body.classList.toggle("no-en-sub", !enSubOn());
+    renderSimple();
     syncMicLabel();
     renderPersons();
     renderKindCard();
@@ -637,7 +641,7 @@
       const quLocal = L.qtyUnitLabel(e, curLang());
       const quEn = L.qtyUnitLabel(e);
       const qtyBit = e.qty != null && !Number.isNaN(Number(e.qty))
-        ? `<span class="meta">${escapeHtml(quLocal)}${curLang() !== "en" && quEn !== quLocal && state.settings.showEnSub !== false ? " (" + escapeHtml(quEn) + ")" : ""}${e.unitPrice != null ? " × " + formatMoney(e.unitPrice) : ""}</span>`
+        ? `<span class="meta">${escapeHtml(quLocal)}${curLang() !== "en" && quEn !== quLocal && enSubOn() ? " (" + escapeHtml(quEn) + ")" : ""}${e.unitPrice != null ? " × " + formatMoney(e.unitPrice) : ""}</span>`
         : "";
       const calcBit = e.calc ? `<span class="meta calc">🧮 ${escapeHtml(e.calc)}</span>` : "";
       const veh = e.type === "expense" && e.vehicleNo ? `<span class="meta">${escapeHtml(S("வாகனம்", "Vehicle"))}: ${escapeHtml(e.vehicleNo)}</span>` : "";
@@ -984,6 +988,7 @@
     const box = document.getElementById("liveBox");
     const fin = escapeHtml(state.finalText.trim());
     const inter = escapeHtml(state.interimText.trim());
+    box.classList.toggle("has-text", !!(fin || inter || state.listening));
     if (!fin && !inter) {
       box.innerHTML = state.listening
         ? H("கேட்கிறேன்… ஒரே வாக்கியத்தில் சொல்லுங்கள்", "Listening… say it in one sentence")
@@ -1278,7 +1283,8 @@
     // v15: an item that is not in the menu / known words and has no podu / kazhi: ask, don't guess income
     const split = L.splitUnknownItems(result.entries, state.settings.itemKinds);
     // v16: a spoken sentence with several amounts, or one huge amount: show what was heard and let the person check first
-    if (opts.source === "voice" && !opts.reviewed && split.ready.length && (split.ready.length >= 2 || split.ready.some((p) => Math.abs(Number(p.amount) || 0) > L.VOICE_CONFIRM_ABOVE))) {
+    // v19: a spoken payment (a person, an expense, credit or "I owe") ALWAYS shows the confirm card — never auto-saved
+    if (opts.source === "voice" && !opts.reviewed && split.ready.length && (split.ready.length >= 2 || L.voiceNeedsConfirm(split.ready) || split.ready.some((p) => Math.abs(Number(p.amount) || 0) > L.VOICE_CONFIRM_ABOVE))) {
       hideCalc();
       openVoiceReview(split.ready, split.pending, result, raw, opts);
       return true;
@@ -3445,6 +3451,8 @@
     if (open("modal")) { closeModal(); resetDeleteButtons(); return true; }
     if (open("sheet")) { closeForm(); return true; }
     if (open("settings")) { closeSettings(); return true; }
+    if (open("moreSheet")) { closeMore(); return true; }
+    if (open("langSheet")) { closeLangSheet(); return true; }
     if (open("pledger")) { closePledger(); return true; }
     if (open("qtyPick")) { hideQtyPick(); return true; }
     if (open("addMenu")) { setAddMenuOpen(false); return true; }
@@ -4088,7 +4096,8 @@
       rows: ready.map((p) => {
         const hasName = !!p.customerName || (p.uncertain && p.uncertain.customer);
         const text0 = hasName ? p.customerName || "" : (p.itemEn && curLang() === "en" ? p.itemEn : itemName(p.item));
-        return { id: "v" + (++vrSeq), parsed: p, type: p.type === "income" ? "income" : "expense", amount: Math.abs(Number(p.amount) || 0), isName: hasName, text0, text: text0, removed: false, okBig: false };
+        const pay = L.voiceNeedsConfirm([p]);
+        return { id: "v" + (++vrSeq), parsed: p, type: p.type === "income" ? "income" : "expense", amount: Math.abs(Number(p.amount) || 0), isName: hasName, text0, text: text0, removed: false, okBig: false, pay, kind: L.payKindOf(p), kind0: L.payKindOf(p) };
       })
     };
     if (state.voiceReview.pending.length) queueKinds(state.voiceReview.pending, state.date, raw);
@@ -4101,9 +4110,12 @@
     const inc = r.type === "income";
     const amtWarn = r.amount > L.VOICE_CONFIRM_ABOVE;
     const unclear = r.isName && !String(r.text || "").trim();
-    return `<div class="vr-row${amtWarn && !r.okBig ? " big" : ""}${unclear ? " unclear" : ""}" data-vid="${escapeHtml(r.id)}">
+    const payUi = r.pay && r.kind !== "owe";
+    return `<div class="vr-row${amtWarn && !r.okBig ? " big" : ""}${unclear ? " unclear" : ""}${r.pay ? " pay" : ""}" data-vid="${escapeHtml(r.id)}">
+      ${r.pay ? `<div class="vr-sum" data-vsum="${escapeHtml(r.id)}">${escapeHtml(vrSumText(r))}</div>` : ""}
+      ${payUi ? vrKindsHtml(r) : ""}
       ${r.parsed && r.parsed.ledgerKind === "owe" ? `<span class="vr-type exp" style="display:grid;place-items:center">${H("நான் கொடுக்கணும்", "I owe")}</span>` : ""}
-      <button type="button" ${r.parsed && r.parsed.ledgerKind === "owe" ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
+      <button type="button" ${(r.parsed && r.parsed.ledgerKind === "owe") || payUi ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
       <input class="vr-amt" type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.amount))}" data-vamt="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("தொகை", "Amount"))}">
       <input class="vr-name" type="text" value="${escapeHtml(r.text)}" data-vname="${escapeHtml(r.id)}" placeholder="${escapeHtml(r.isName ? S("யாருக்கு?", "Who?") : S("பொருள்", "Item"))}" aria-label="${escapeHtml(r.isName ? S("பெயர்", "Name") : S("பொருள்", "Item"))}">
       <button type="button" class="vr-del" data-vdel="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("நீக்கு", "Remove"))}">✕</button>
@@ -4111,6 +4123,30 @@
       ${unclear ? `<div class="vr-note">${H("❓ யாருக்கு என்று தெரியவில்லை — பெயரைப் போடலாம் அல்லது அப்படியே விடலாம்", "❓ Not sure who this is — type a name or leave it blank")}</div>` : ""}
     </div>`;
   }
+  /* v19: payment confirm — "Murugan · ₹500 · செலவு" plus the kind chips (செலவு / கடன் கொடுத்தேன் / வாங்கினேன் / வரவு) */
+  const VR_KINDS = [
+    ["exp", "செலவு", "Expense · Selavu"],
+    ["gave", "கடன் கொடுத்தேன்", "Gave · Kadan"],
+    ["got", "வாங்கினேன்", "Got money"],
+    ["inc", "வரவு", "Income · Varavu"]
+  ];
+  function vrKindLabel(k) {
+    if (k === "credit") return P("கடனில் விற்றது", "Sold on credit");
+    if (k === "owe") return P("நான் கொடுக்கணும்", "I owe");
+    const f = VR_KINDS.find((x) => x[0] === k);
+    return f ? P(f[1], f[2]) : "";
+  }
+  function vrSumText(r) {
+    const who = String(r.text || "").trim() || (r.isName ? "?" : "");
+    return [who, formatMoney(r.amount), vrKindLabel(r.kind)].filter(Boolean).join(" · ");
+  }
+  function vrKindsHtml(r) {
+    const list = VR_KINDS.slice();
+    if (r.kind0 === "credit") list.push(["credit", "கடனில் விற்றது", "Sold on credit"]);
+    return `<div class="vr-kinds" role="group" aria-label="${escapeHtml(S("வகை", "Type"))}">` + list.map((k) =>
+      `<button type="button" class="${r.kind === k[0] ? "on" : ""}" data-vkind="${escapeHtml(r.id)}:${k[0]}" aria-pressed="${r.kind === k[0] ? "true" : "false"}">${H(k[1], k[2])}</button>`).join("") + "</div>";
+  }
+  function vrSyncSum(r) { const el = document.querySelector('[data-vsum="' + r.id + '"]'); if (el) el.textContent = vrSumText(r); }
   function renderVoiceReview() {
     const card = document.getElementById("voiceReview");
     if (!card) return;
@@ -4128,10 +4164,11 @@
     const btn = document.getElementById("vrSaveAll");
     const blocked = live.some(vrIsBig);
     const bad = live.some((r) => !(r.amount > 0));
-    btn.disabled = !live.length || blocked || bad;
+    const noName = live.some((r) => r.pay && r.kind === "credit" && r.kind !== r.kind0 && !String(r.text || "").trim());
+    btn.disabled = !live.length || blocked || bad || noName;
     const hint = document.getElementById("vrHint");
-    hint.hidden = !(blocked || bad);
-    hint.innerHTML = blocked ? H("பெரிய தொகையை முதலில் உறுதி செய்யுங்கள்", "Confirm the large amount first") : bad ? H("தொகையைச் சரிபாருங்கள்", "Check the amount") : "";
+    hint.hidden = !(blocked || bad || noName);
+    hint.innerHTML = blocked ? H("பெரிய தொகையை முதலில் உறுதி செய்யுங்கள்", "Confirm the large amount first") : bad ? H("தொகையைச் சரிபாருங்கள்", "Check the amount") : noName ? H("கடனுக்கு பெயர் வேண்டும்", "Credit needs a name") : "";
     const n = live.length;
     document.getElementById("vrSaveLabel").innerHTML = H("அனைத்தையும் சேமி", "Save all") + " (" + n + ")";
   }
@@ -4144,8 +4181,17 @@
     const v = state.voiceReview;
     if (!v) return;
     const live = v.rows.filter((r) => !r.removed);
-    if (!live.length || live.some(vrIsBig) || live.some((r) => !(r.amount > 0))) { syncVoiceReviewActions(); return; }
+    if (!live.length || live.some(vrIsBig) || live.some((r) => !(r.amount > 0)) || document.getElementById("vrSaveAll").disabled) { syncVoiceReviewActions(); return; }
     const list = live.map((r) => {
+      if (r.pay && r.kind !== r.kind0) {
+        // v19: the person picked another kind on the confirm card
+        const q = L.applyPayKind(r.parsed, r.kind);
+        if (Math.abs(Number(q.amount) || 0) !== r.amount) { q.amount = r.amount; if (q.qty != null && Number(q.qty) > 0) q.unitPrice = L.roundMoney(r.amount / Number(q.qty)); q.calc = ""; }
+        const t = String(r.text || "").trim();
+        if (r.isName || r.kind === "gave" || r.kind === "got" || r.kind === "credit") { q.customerName = t; if (t && q.uncertain && q.uncertain.customer) { q.uncertain = Object.assign({}, q.uncertain); delete q.uncertain.customer; q.uncertaintyReasons = (q.uncertaintyReasons || []).filter((x) => x !== "person-unclear"); q.needsCheck = q.uncertaintyReasons.length > 0; q.note = ""; } }
+        else if (t && t !== r.text0) { q.item = t; q.itemEn = ""; }
+        return q;
+      }
       const p = Object.assign({}, r.parsed);
       const flipped = r.type !== (p.type === "income" ? "income" : "expense");
       p.type = r.type;
@@ -4194,6 +4240,13 @@
       const v = state.voiceReview;
       if (!v) return;
       const row = (id) => v.rows.find((r) => r.id === id);
+      const kb = e.target.closest("[data-vkind]");
+      if (kb) {
+        const [rid, k] = kb.getAttribute("data-vkind").split(":");
+        const r = row(rid);
+        if (r) { r.kind = k; r.type = (k === "exp" || k === "gave") ? "expense" : "income"; if ((k === "gave" || k === "got") && !r.isName) { r.isName = true; r.text = r.parsed && r.parsed.customerName ? r.parsed.customerName : ""; } renderVoiceReview(); }
+        return;
+      }
       const t = e.target.closest("[data-vtype]");
       if (t) { const r = row(t.getAttribute("data-vtype")); if (r) { r.type = r.type === "income" ? "expense" : "income"; renderVoiceReview(); } return; }
       const d = e.target.closest("[data-vdel]");
@@ -4219,11 +4272,12 @@
           const msg = rowEl.querySelector("[data-vbig]");
           if (msg) { msg.hidden = !big; const q = msg.querySelector(".vr-bigq"); if (q) q.innerHTML = "⚠ " + escapeHtml(formatMoney(r.amount)) + " " + H("சரியா?", "Correct?"); }
         }
+        vrSyncSum(r);
         syncVoiceReviewActions();
         return;
       }
       const nm = e.target.closest("[data-vname]");
-      if (nm) { const r = row(nm.getAttribute("data-vname")); if (r) { r.text = nm.value; const rowEl = nm.closest(".vr-row"); if (rowEl) rowEl.classList.toggle("unclear", r.isName && !String(r.text).trim()); } }
+      if (nm) { const r = row(nm.getAttribute("data-vname")); if (r) { r.text = nm.value; const rowEl = nm.closest(".vr-row"); if (rowEl) rowEl.classList.toggle("unclear", r.isName && !String(r.text).trim()); vrSyncSum(r); syncVoiceReviewActions(); } }
     });
     document.getElementById("vrSaveAll").addEventListener("click", saveVoiceReview);
     const cancel = () => closeVoiceReview(S("சேமிக்கவில்லை", "Not saved"));
@@ -5209,8 +5263,9 @@
       saveStore();
     });
     document.getElementById("setShowEnSub").addEventListener("change", (e) => {
-      state.settings.showEnSub = !!e.target.checked;
-      document.body.classList.toggle("no-en-sub", !state.settings.showEnSub);
+      // v19: the simple screen and the full screen each remember their own choice
+      if (simpleOn()) state.settings.simpleEnSub = !!e.target.checked; else state.settings.showEnSub = !!e.target.checked;
+      document.body.classList.toggle("no-en-sub", !enSubOn());
       saveStore();
       render();
     });
@@ -5339,6 +5394,167 @@
   }
 
   /* ---------- v7: language switch ---------- */
+  /* ---------- v19: simple screen, ☰ More sheet, quick language, shake-to-speak, home-screen shortcuts ---------- */
+  /** Simple screen is ON unless turned off in Settings. The guided demo (Help → Watch) and the older layout tests use the full screen. */
+  function simpleOn() {
+    if (window.__KADAI_CLASSIC__ || DEMO) return false;
+    return state.settings.simpleUI !== false;
+  }
+  /** Small English lines under labels: full screen → showEnSub (default ON); simple screen → simpleEnSub (default OFF). */
+  function enSubOn() { return simpleOn() ? state.settings.simpleEnSub === true : state.settings.showEnSub !== false; }
+  function renderSimple() {
+    const on = simpleOn();
+    const b = document.body;
+    b.classList.toggle("simple", on);
+    b.classList.toggle("not-today", state.date !== L.todayISO());
+    const cb = document.getElementById("setSimpleUI");
+    if (cb) cb.checked = state.settings.simpleUI !== false;
+    const g = document.getElementById("langQuickGlyph");
+    if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म" })[curLang()] || "அ";
+    const nm = document.getElementById("navMore");
+    if (nm) nm.classList.toggle("on", on && (state.tab === "Summary" || state.tab === "Shop"));
+    const nDue = dueCountForMore();
+    const dot = document.getElementById("moreDot");
+    if (dot) dot.hidden = !(on && nDue > 0 && !b.classList.contains("show-due"));
+    const nEl = document.getElementById("moreDueN");
+    if (nEl) { nEl.hidden = !nDue; nEl.textContent = String(nDue); }
+    // Cash / UPI switch: only for shops that use UPI (a UPI entry in the last 30 days, or the switch already on UPI)
+    const since = L.addDaysISO ? L.addDaysISO(L.todayISO(), -30) : "";
+    const upi = state.menuPay === "upi" || (state.entries || []).some((e) => e && !e.deleted && e.payMode === "upi" && (!since || String(e.date) >= since));
+    b.classList.toggle("pay-switch", upi);
+    const ins = document.querySelector('#moreList [data-more="install"]');
+    if (ins) ins.hidden = !state.installEvt;
+    const th = document.querySelector('#moreList [data-more="theme"]');
+    const bt = document.getElementById("btnTheme");
+    if (th && bt) th.hidden = !!bt.hidden;
+    const sb = document.getElementById("shakeBox");
+    if (sb) sb.hidden = !shakeSupported();
+    const sc = document.getElementById("setShake");
+    if (sc) sc.checked = state.settings.shakeVoice === true;
+    syncShake();
+  }
+  function dueCountForMore() {
+    const box = document.getElementById("dueStrip");
+    if (!box || box.hidden) return 0;
+    const m = /\((\d+)\)/.exec(box.querySelector(".ds-title") ? box.querySelector(".ds-title").textContent : "");
+    return m ? Number(m[1]) : box.querySelectorAll(".ds-row").length;
+  }
+  function anyLayerOpen() {
+    return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
+  }
+  function hideBackdropIfFree() {
+    const busy = ["sheet", "modal", "confirmCard", "settings", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
+    if (!busy) document.getElementById("backdrop").hidden = true;
+  }
+  function openMore() {
+    renderSimple();
+    document.getElementById("moreSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeMore() { document.getElementById("moreSheet").hidden = true; hideBackdropIfFree(); }
+  function openLangSheet() {
+    document.querySelectorAll("[data-quicklang]").forEach((x) => { const on = x.getAttribute("data-quicklang") === curLang(); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    document.getElementById("langSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeLangSheet() { document.getElementById("langSheet").hidden = true; hideBackdropIfFree(); }
+  function moreAction(key) {
+    closeMore();
+    if (key === "summary") setTab("Summary");
+    else if (key === "shop") setTab("Shop");
+    else if (key === "people") document.getElementById("btnPeople").click();
+    else if (key === "due") { document.body.classList.add("show-due"); state.tab = "Today"; render(); const d = document.getElementById("dueStrip"); if (d && !d.hidden) { try { d.scrollIntoView({ block: "start" }); } catch (e) { /* ignore */ } } else toast(S("இன்று நினைவூட்டல் இல்லை", "No reminders today")); }
+    else if (key === "date") { document.body.classList.add("show-date"); state.tab = "Today"; render(); const inp = document.getElementById("dateInput"); if (inp) { try { inp.focus(); if (inp.showPicker) inp.showPicker(); } catch (e) { /* ignore */ } } }
+    else if (key === "backup") openSettingsAt("btnShareBackup");
+    else if (key === "settings") openSettings();
+    else if (key === "help") openHelp();
+    else if (key === "theme") { const bt = document.getElementById("btnTheme"); if (bt) bt.click(); }
+    else if (key === "install") { const ib = document.getElementById("installBtn"); if (ib) ib.click(); }
+    else if (key === "classic") { state.settings.simpleUI = false; saveStore(); render(); toast(S("முழு திரை — அமைப்புகளில் மீண்டும் எளிய திரைக்கு மாற்றலாம்", "Full screen — switch back to the simple screen in Settings")); }
+  }
+
+  /* shake: two strong shakes within 1.5 s (logic.createShakeDetector) → open voice entry; only while the app is open and visible */
+  const SHAKE = { det: null, on: false, seen: false, timer: 0, lastFire: 0 };
+  function shakeSupported() { return typeof window.DeviceMotionEvent !== "undefined"; }
+  function onMotion(ev) {
+    if (document.visibilityState !== "visible") return;
+    const a = ev.acceleration && ev.acceleration.x != null ? ev.acceleration : null;
+    const g = ev.accelerationIncludingGravity && ev.accelerationIncludingGravity.x != null ? ev.accelerationIncludingGravity : null;
+    const src = a || g;
+    if (!src) return;
+    SHAKE.seen = true;
+    if (SHAKE.det.feed(src.x, src.y, src.z, ev.timeStamp || performance.now(), !a)) onShake();
+  }
+  function onShake() {
+    if (state.listening || anyLayerOpen() || state.voiceReview) return;
+    SHAKE.lastFire = Date.now();
+    buzz();
+    openVoiceEntry("shake");
+  }
+  function syncShake() {
+    const want = state.settings.shakeVoice === true && shakeSupported();
+    if (want && !SHAKE.on) {
+      SHAKE.det = L.createShakeDetector();
+      window.addEventListener("devicemotion", onMotion);
+      SHAKE.on = true;
+      SHAKE.seen = false;
+      clearTimeout(SHAKE.timer);
+      // honest: if the phone never reports motion, say so under the toggle
+      SHAKE.timer = setTimeout(() => { const n = document.getElementById("shakeNoSensor"); if (n) n.hidden = SHAKE.seen; }, 2500);
+    } else if (!want && SHAKE.on) {
+      window.removeEventListener("devicemotion", onMotion);
+      SHAKE.on = false;
+      clearTimeout(SHAKE.timer);
+      const n = document.getElementById("shakeNoSensor"); if (n) n.hidden = true;
+    }
+  }
+  window.__kadaiShake = { fire: () => onShake(), state: () => ({ on: SHAKE.on, lastFire: SHAKE.lastFire }) };
+  /** Voice entry from a shake or the 🎤 home-screen shortcut: go to Today and start the mic (Chrome may still want one tap). */
+  function openVoiceEntry(from) {
+    if (state.tab !== "Today") { state.tab = "Today"; render(); }
+    const mic = document.getElementById("micBig");
+    try { window.scrollTo(0, 0); } catch (e) { /* ignore */ }
+    if (mic) { mic.classList.remove("mic-call"); void mic.offsetWidth; mic.classList.add("mic-call"); setTimeout(() => mic.classList.remove("mic-call"), 3200); }
+    if (!speechSupported()) { toast(S("குரல் இந்த போனில் இல்லை — கீழே தட்டச்சு செய்யுங்கள்", "Voice is not available here — type below")); return; }
+    try { startListen(); } catch (e) { /* ignore */ }
+    setTimeout(() => { if (!state.listening) toast(S("🎤 மைக் பொத்தானைத் தட்டிப் பேசுங்கள்", "🎤 Tap the mic and speak")); }, 1500);
+    state.lastVoiceEntryFrom = from || "";
+  }
+  /** "?go=voice|sale|expense" from a home-screen shortcut: open that screen once, then clean the address. */
+  function routeShortcut() {
+    const go = L.shortcutRoute(location.search, location.hash);
+    if (!go) return "";
+    try { history.replaceState(history.state, "", location.pathname); } catch (e) { /* ignore */ }
+    state.shortcutGo = go;
+    setTimeout(() => {
+      if (go === "sale") openForm({ mode: "add", type: "income" });
+      else if (go === "expense") openForm({ mode: "add", type: "expense" });
+      else openVoiceEntry("shortcut");
+    }, 250);
+    return go;
+  }
+  function bindV19() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("navMore", openMore);
+    on("closeMore", closeMore);
+    on("btnLangQuick", openLangSheet);
+    on("closeLangSheet", closeLangSheet);
+    on("btnBackupQuick", () => openSettingsAt("btnShareBackup"));
+    document.getElementById("moreList").addEventListener("click", (e) => { const b = e.target.closest("[data-more]"); if (b) moreAction(b.getAttribute("data-more")); });
+    document.getElementById("quickLangGrid").addEventListener("click", (e) => { const b = e.target.closest("[data-quicklang]"); if (!b) return; setLanguage(b.getAttribute("data-quicklang")); closeLangSheet(); });
+    document.getElementById("backdrop").addEventListener("click", () => { closeMore(); closeLangSheet(); });
+    document.getElementById("setSimpleUI").addEventListener("change", (e) => { state.settings.simpleUI = !!e.target.checked; saveStore(); render(); });
+    document.getElementById("setShake").addEventListener("change", (e) => {
+      const want = !!e.target.checked;
+      const apply = (ok) => { state.settings.shakeVoice = want && ok; saveStore(); render(); if (want && !ok) toast(S("அசைவு அனுமதி கிடைக்கவில்லை", "Motion permission was not given")); };
+      // iPhone Safari asks first; Android Chrome needs no permission
+      if (want && window.DeviceMotionEvent && typeof window.DeviceMotionEvent.requestPermission === "function") {
+        window.DeviceMotionEvent.requestPermission().then((r) => apply(r === "granted")).catch(() => apply(false));
+      } else apply(true);
+    });
+    document.getElementById("dateInput").addEventListener("change", () => { setTimeout(() => { if (state.date === L.todayISO()) document.body.classList.remove("show-date"); renderSimple(); }, 0); });
+  }
+
   function setLanguage(lang) {
     if (LANGS.indexOf(lang) === -1) return;
     state.settings.lang = lang;
@@ -5427,6 +5643,7 @@
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch (e) { /* ignore */ }
   }
   bind();
+  bindV19();
   watchBanners();
   bindPin();
   bindRecipes();
@@ -5434,6 +5651,7 @@
   setupPwa();
   measureStorageNow();
   render();
+  routeShortcut();
   setupBackButton();
   if (DEMO) {
     document.body.classList.add("demo");

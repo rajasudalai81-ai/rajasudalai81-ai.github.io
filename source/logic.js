@@ -3815,8 +3815,20 @@
     }
     return out + t.slice(from);
   }
+  /* v19: voice payment words — "Murugan-ku" / "முருகன்கிட்ட" split off the case word, Tanglish "vanginen / vangunen" spellings */
+  const V19_PAY_FORMS = [
+    [/([A-Za-z\u0B80-\u0BFF]{2,})\s*-\s*(ukku|kku|ku|kitta|kitte|kittae|kittendhu|enakku)(?![A-Za-z])/gi, "$1 $2"],
+    [/([\u0B80-\u0BFF]{2,}?)(கிட்டயிருந்து|கிட்டேருந்து|கிட்டே|கிட்ட)(?![\u0B80-\u0BFF])/g, "$1 $2"],
+    [/\bva{1,2}ng(?:i|u|e)n{1,2}(?:en|aen|een)\b/gi, "vaanginen"],
+    [/\b(?:kudu|kodu)t{1,2}h?en{1,2}\b/gi, "koduthen"]
+  ];
+  function normalizePayWords(text) {
+    let t = String(text || "");
+    for (const [re, to] of V19_PAY_FORMS) t = t.replace(re, to);
+    return t;
+  }
   function normalizeSpokenVerbs(text) {
-    let t = tamilCompose(text);
+    let t = tamilCompose(normalizePayWords(text));
     t = normalizeSlangNumbers(t);
     // "paper cup / पेपर कप" is one item, not a "cup" (glass) unit
     t = t.replace(/\bpaper\s*(cups?|plates?)\b/gi, "paperkap").replace(/पेपर\s*(कप|प्लेट)/g, "पेपरकैप");
@@ -6450,7 +6462,79 @@
   }
   const FOOD_KEYS = FOOD_RE.map((r) => r[0]);
 
+
+  /* =====================================================================
+   * v19: voice payment confirm card, shake-to-speak detector, home-screen shortcut routes
+   * ===================================================================== */
+  const GENERIC_PAY_ITEMS = ["கொடுத்தது", "பெற்றது", "வரவு", "செலவு", "Paid to", "Received from", "Income", "Expense"];
+  /** Which of the confirm-card choices a parsed line is: exp (செலவு) · gave (கடன் கொடுத்தேன் — they owe me) · got (வாங்கினேன் — money from them) · inc (வரவு) · credit (கடனில் விற்றது) · owe (நான் கொடுக்கணும்). */
+  function payKindOf(p) {
+    if (!p) return "exp";
+    if (p.ledgerKind === "owe") return "owe";
+    if (p.category === "paid-to") return "gave";
+    if (p.category === "received-from") return "got";
+    if (p.type === "income") return String(p.payMode || "") === "credit" ? "credit" : "inc";
+    return "exp";
+  }
+  /** Turn a parsed line into the chosen kind (keeps qty / price / note; swaps only type, category, pay mode and a generic item word). */
+  function applyPayKind(p, kind) {
+    const q = Object.assign({}, p || {});
+    if (!kind || kind === payKindOf(p) || kind === "owe") return q;
+    const generic = !q.item || GENERIC_PAY_ITEMS.indexOf(String(q.item)) >= 0;
+    if (q.ledgerKind === "owe") { delete q.ledgerKind; }
+    if (q.category === "wage") { q.wageKind = ""; q.staffHint = false; }
+    const set = (type, cat, item, itemEn, pay) => {
+      q.type = type; q.direction = type; q.category = cat;
+      if (pay) q.payMode = pay; else if (q.payMode === "credit") q.payMode = "cash";
+      if (generic) { q.item = item; q.itemEn = itemEn; }
+    };
+    if (kind === "exp") set("expense", "", "செலவு", "Expense");
+    else if (kind === "gave") set("expense", "paid-to", "கொடுத்தது", "Paid to");
+    else if (kind === "got") set("income", "received-from", "பெற்றது", "Received from");
+    else if (kind === "inc") set("income", "", "வரவு", "Income");
+    else if (kind === "credit") set("income", "", "வரவு", "Income", "credit");
+    return q;
+  }
+  /** A spoken line that moves money with a person, is an expense, is on credit or is a payable: always show the confirm card (never auto-save). */
+  function voiceNeedsConfirm(list) {
+    return (list || []).some((p) => p && (p.type === "expense" || String(p.customerName || "").trim() || String(p.payMode || "") === "credit" || p.ledgerKind === "owe" || p.category === "paid-to" || p.category === "received-from" || (p.uncertain && p.uncertain.customer)));
+  }
+  /**
+   * Shake detector (pure, testable): feed(x, y, z, tMs, hasGravity) → true once when two strong shakes land within windowMs.
+   * One "shake" = a jolt above `threshold` m/s² (gravity removed); jolts closer than minGapMs are the same shake; after a trigger it rests for cooldownMs.
+   */
+  function createShakeDetector(opts) {
+    const o = Object.assign({ threshold: 12, windowMs: 1500, minGapMs: 300, cooldownMs: 3000, need: 2 }, opts || {});
+    let peaks = [];
+    let lastPeak = -Infinity;
+    let restUntil = -Infinity;
+    return {
+      opts: o,
+      feed(x, y, z, t, hasGravity) {
+        x = Number(x) || 0; y = Number(y) || 0; z = Number(z) || 0; t = Number(t) || 0;
+        if (t < restUntil) return false;
+        let mag = Math.sqrt(x * x + y * y + z * z);
+        if (hasGravity) mag = Math.abs(mag - 9.81);
+        if (!(mag >= o.threshold)) return false;
+        if (t - lastPeak < o.minGapMs) return false;
+        lastPeak = t;
+        peaks = peaks.filter((p) => t - p <= o.windowMs);
+        peaks.push(t);
+        if (peaks.length >= o.need) { peaks = []; restUntil = t + o.cooldownMs; return true; }
+        return false;
+      },
+      reset() { peaks = []; lastPeak = -Infinity; restUntil = -Infinity; }
+    };
+  }
+  /** Home-screen shortcut / link: "?go=voice|sale|expense" (also #go=…) → that screen; anything else → "". */
+  function shortcutRoute(search, hash) {
+    const pick = (str) => { const m = /(?:^|[?&#])go=([a-z]+)/i.exec(String(str || "")); return m ? m[1].toLowerCase() : ""; };
+    const g = pick(search) || pick(hash);
+    return ({ voice: "voice", speak: "voice", mic: "voice", sale: "sale", income: "sale", varavu: "sale", expense: "expense", selavu: "expense" })[g] || "";
+  }
+
   const api = {
+    payKindOf, applyPayKind, voiceNeedsConfirm, createShakeDetector, shortcutRoute, normalizePayWords, GENERIC_PAY_ITEMS,
     foodKey,
     FOOD_KEYS,
     sha256Hex, hashSecret, normalizePin, normalizeAnswer, PIN_QUESTIONS, PIN_ITER, PIN_FREE_FAILS, PIN_RESET_WAIT_MS, PIN_SESSION_MS,
