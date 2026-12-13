@@ -7,10 +7,11 @@
  *  - NETWORK-FIRST: ask the network (revalidated, never the HTTP cache); only if it fails or takes > 4 s use the copy saved last time.
  *  - The cache name carries the build id; old caches are deleted on activate, so nothing stale lives forever.
  *  - No skipWaiting on install: the page shows "Update available — tap to refresh" and then sends SKIP_WAITING.
+ *  - v19: home-screen shortcuts open "./?go=voice|sale|expense": the query is ignored below, so they get the same cached page offline.
  *  - v18: cloud sync (Firebase: firestore / identitytoolkit / securetoken / gstatic) is cross-origin, so it is NEVER intercepted here.
  */
 "use strict";
-const BUILD = "167cf9b7";
+const BUILD = "1ac04216";
 const CACHE = "kadai-" + BUILD;
 const SCOPE = self.registration.scope;               // e.g. https://user.github.io/
 const INDEX = new URL("index.html", SCOPE).href;
