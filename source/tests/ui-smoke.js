@@ -65,11 +65,29 @@ const server = http.createServer((req, res) => {
   const port = server.address().port;
   const url = LIVE_URL || "http://127.0.0.1:" + port + "/index.html";
   console.log("Testing", url);
-  const browser = await puppeteer.launch({
+  const rawBrowser = await puppeteer.launch({
     executablePath: "/usr/bin/google-chrome",
     headless: "new",
     args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
   });
+  // v19: the app opens on the new simple screen. The older modules (v8 … v18.2) test the full screen, which is still one
+  // Settings switch away, so every page they open gets window.__KADAI_CLASSIC__ = true. ui-v19 uses rawBrowser (simple screen).
+  const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; }); return pg; };
+  const wrapCtx = (c) => new Proxy(c, { get(t, k) {
+    if (k === "newPage") return async (...a) => markClassic(await t.newPage(...a));
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const browser = new Proxy(rawBrowser, { get(t, k) {
+    if (k === "newPage") return async (...a) => markClassic(await t.newPage(...a));
+    if (k === "createBrowserContext" || k === "createIncognitoBrowserContext") return async (...a) => wrapCtx(await t[k](...a));
+    if (k === "defaultBrowserContext") return () => wrapCtx(t.defaultBrowserContext());
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+  if (process.argv.includes("--only-v19")) {
+    await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await rawBrowser.close(); server.close(); console.log("v19 only: passed"); return;
+  }
+  if (process.argv.includes("--only-main")) global.__onlyMain = true;
   if (process.argv.includes("--only-v182")) { // quick loop while developing v18.2
     await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v18.2 only: passed"); return;
@@ -105,6 +123,10 @@ const server = http.createServer((req, res) => {
   if (process.argv.includes("--only-v12")) { // quick loop while developing v12
     await require("./ui-v12").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
     await browser.close(); server.close(); console.log("v12 only: passed"); return;
+  }
+  if (process.argv.includes("--only-v10")) {
+    await require("./ui-v10").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await browser.close(); server.close(); console.log("v10 only: passed"); return;
   }
   if (process.argv.includes("--only-v11")) { // quick loop while developing v11
     await require("./ui-v11").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
@@ -957,6 +979,7 @@ const server = http.createServer((req, res) => {
   assert(vErrors.length === 0, "v9 no JS errors on the voice page: " + vErrors.join(" | "));
   await vp.close();
 
+  if (global.__onlyMain) { await browser.close(); server.close(); console.log("main flow only: passed"); return; }
   await require("./ui-v10").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await require("./ui-v11").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
@@ -969,6 +992,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

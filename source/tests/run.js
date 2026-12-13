@@ -3021,6 +3021,97 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   assert(/navigator\.vibrate\(20\)/.test(app), "v18.2 haptic buzz");
 }
 
+// ---------- v19: voice payment words, confirm-card kinds, shake detector, shortcut routes, simple screen ----------
+{
+  const L19 = require("../logic.js");
+  const fs = require("fs"), path = require("path");
+  const E = (t) => { const r = L19.parseCommand(t, {}); return r.ok ? r.entries : []; };
+  const one = (t) => E(t)[0] || {};
+  // Tanglish / Tamil payments → name, amount, kind
+  for (const [t, who, amt, kind] of [
+    ["Murugan-ku 500 kuduthen", "Murugan", 500, "gave"], ["murugan ku 500 kuduthen", "Murugan", 500, "gave"], ["murugan ku 500 kudutten", "Murugan", 500, "gave"],
+    ["Murugan kitta 300 vaanginen", "Murugan", 300, "got"], ["murugan kitta 300 vangunen", "Murugan", 300, "got"], ["Murugan-kitta 300 vanginen", "Murugan", 300, "got"], ["murugan kitte 300 vanginen", "Murugan", 300, "got"],
+    ["முருகனுக்கு 500 கொடுத்தேன்", "முருகன்", 500, "gave"], ["ஐநூறு முருகனுக்கு கொடுத்தேன்", "முருகன்", 500, "gave"], ["முருகன் கிட்ட 300 வாங்கினேன்", "முருகன்", 300, "got"], ["முருகன்கிட்ட 300 வாங்கினேன்", "முருகன்", 300, "got"],
+    ["murugan ku five hundred kuduthen", "Murugan", 500, "gave"], ["murugan ku anju nooru kuduthen", "Murugan", 500, "gave"], ["murugan 300 kuduthaan", "Murugan", 300, "got"], ["ravi-enakku 200 kuduthan", "Ravi", 200, "got"],
+    ["murugan 500 kadan", "Murugan", 500, "credit"], ["முருகன் கிட்ட 500 கடன் வாங்கினேன்", "முருகன்", 500, "owe"]
+  ]) {
+    const e = one(t);
+    assert(e.customerName === who && e.amount === amt && L19.payKindOf(e) === kind, "v19 pay parse: " + t + " → " + JSON.stringify({ w: e.customerName, a: e.amount, k: L19.payKindOf(e) }));
+    assert(L19.voiceNeedsConfirm([e]), "v19 pay needs confirm: " + t);
+  }
+  for (const [t, item, amt] of [["paal 200 selavu", "பால்", 200], ["பால் 200 செலவு", "பால்", 200], ["paal irunooru selavu", "பால்", 200], ["milk 200 expense", "பால்", 200], ["paal 200 vanginen", "பால்", 200], ["டீ தூள் 150 செலவு", "டீ தூள்", 150]]) {
+    const e = one(t);
+    assert(e.type === "expense" && e.item === item && e.amount === amt && L19.payKindOf(e) === "exp" && L19.voiceNeedsConfirm([e]), "v19 expense parse: " + t + " → " + JSON.stringify({ t: e.type, i: e.item, a: e.amount }));
+  }
+  // plain menu sale is not held for confirm
+  assert(!L19.voiceNeedsConfirm(E("இட்லி 2")) && !L19.voiceNeedsConfirm(E("tea 3")), "v19: a plain sale is not held for confirm");
+  // the normaliser does not eat ordinary words
+  assert(L19.normalizePayWords("Murugan-ku 500") === "Murugan ku 500" && L19.normalizePayWords("kuduthan") === "kuduthan" && L19.normalizePayWords("vangunen") === "vaanginen", "v19 normalizePayWords");
+  // applyPayKind: each kind maps to the existing ledger model
+  {
+    const g = one("Murugan-ku 500 kuduthen");
+    const ex = L19.applyPayKind(g, "exp"); assert(ex.type === "expense" && ex.category === "" && ex.customerName === "Murugan" && ex.amount === 500, "v19 kind → exp");
+    const got = L19.applyPayKind(g, "got"); assert(got.type === "income" && got.category === "received-from" && got.item === "பெற்றது", "v19 kind → got");
+    const inc = L19.applyPayKind(g, "inc"); assert(inc.type === "income" && inc.category === "" && inc.payMode !== "credit", "v19 kind → inc");
+    const cr = L19.applyPayKind(g, "credit"); assert(cr.type === "income" && cr.payMode === "credit", "v19 kind → credit");
+    const back = L19.applyPayKind(got, "gave"); assert(back.type === "expense" && back.category === "paid-to" && back.item === "கொடுத்தது", "v19 kind → gave");
+    const milk = L19.applyPayKind(one("paal 200 selavu"), "gave"); assert(milk.item === "பால்" && milk.category === "paid-to", "v19 kind change keeps a real item name");
+    assert(L19.applyPayKind(g, "gave") !== g && L19.applyPayKind(g, "gave").category === "paid-to", "v19 same kind is a copy");
+    // saved entries land in the people ledger the same way as typed ones
+    const entry = L19.parsedToEntry(got, "2026-12-14");
+    assert(L19.personMoveKind(Object.assign({ id: "x" }, entry)) === "received-from", "v19 got → people ledger received-from");
+    const entry2 = L19.parsedToEntry(ex, "2026-12-14");
+    assert(L19.personMoveKind(Object.assign({ id: "y" }, entry2)) === "", "v19 plain expense stays out of the people ledger");
+  }
+  // shake detector: two strong shakes within 1.5 s, debounced
+  {
+    const d = L19.createShakeDetector();
+    assert(d.opts.windowMs === 1500 && d.opts.cooldownMs >= 2000, "v19 shake defaults");
+    let fired = 0;
+    for (let t = 0; t < 5000; t += 100) if (d.feed(2, 3, 9.8 + Math.sin(t) * 4, t, true)) fired++;
+    assert(fired === 0, "v19 shake: walking / handling (small jolts) never fires");
+    assert(!d.feed(30, 0, 9.8, 6000, true), "v19 shake: one shake alone does not fire");
+    assert(!d.feed(30, 0, 9.8, 6100, true), "v19 shake: jitter within 300 ms is the same shake");
+    assert(d.feed(30, 0, 9.8, 6800, true), "v19 shake: second shake within 1.5 s fires");
+    assert(!d.feed(30, 0, 9.8, 7200, true) && !d.feed(30, 0, 9.8, 7700, true), "v19 shake: rests 3 s after firing");
+    assert(!d.feed(30, 0, 9.8, 12000, true) && !d.feed(30, 0, 9.8, 13800, true), "v19 shake: shakes 1.8 s apart do not fire");
+    assert(d.feed(30, 0, 9.8, 14500, true), "v19 shake: …but the next quick one does (window restarts)");
+    const d2 = L19.createShakeDetector();
+    assert(!d2.feed(13, 0, 0, 0, false) && d2.feed(13, 0, 0, 500, false), "v19 shake: works with gravity-free acceleration too");
+    d2.reset(); assert(!d2.feed(13, 0, 0, 600, false), "v19 shake reset");
+  }
+  // shortcut routes
+  assert(L19.shortcutRoute("?go=voice") === "voice" && L19.shortcutRoute("?x=1&go=sale") === "sale" && L19.shortcutRoute("?go=expense") === "expense" && L19.shortcutRoute("", "#go=selavu") === "expense", "v19 shortcutRoute");
+  assert(L19.shortcutRoute("?go=") === "" && L19.shortcutRoute("?go=drop") === "" && L19.shortcutRoute("") === "" && L19.shortcutRoute("?gox=voice") === "", "v19 shortcutRoute rejects others");
+  // manifest shortcuts inside the scope; service worker ignores the query (same cached page offline)
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "manifest.src.json"), "utf8"));
+  assert(man.start_url === "./" && man.scope === "./" && Array.isArray(man.shortcuts) && man.shortcuts.length === 3, "v19 manifest shortcuts");
+  for (const sc of man.shortcuts) {
+    assert(/^\.\/\?go=(voice|sale|expense)$/.test(sc.url) && L19.shortcutRoute(sc.url.slice(1)) && sc.name && sc.short_name && sc.icons && sc.icons.length, "v19 shortcut " + sc.url);
+    assert(/[\u0B80-\u0BFF]/.test(sc.name), "v19 shortcut Tamil-first: " + sc.name);
+  }
+  const sw = fs.readFileSync(path.join(__dirname, "..", "sw.src.js"), "utf8");
+  assert(/url\.pathname\.slice/.test(sw) && /rel === "" \|\| rel === "index\.html"/.test(sw), "v19 sw: ?go= pages map to the cached index (query ignored)");
+  // simple screen + settings keys + i18n
+  const html = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const app = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const DICT = require("../i18n.js").DICT;
+  for (const id of ["navMore", "moreSheet", "moreList", "langSheet", "btnLangQuick", "btnBackupQuick", "setSimpleUI", "setShake", "shakeBox", "shakeNoSensor"]) assert(html.indexOf('id="' + id + '"') >= 0, "v19 html id " + id);
+  for (const k of ["summary", "shop", "people", "due", "date", "backup", "settings", "help", "theme", "install", "classic"]) assert(html.indexOf('data-more="' + k + '"') >= 0, "v19 More item " + k);
+  // nothing removed: the old Today controls are still in the page (full screen + More reach them)
+  for (const id of ["btnHelp", "btnTheme", "btnSettings", "navShop", "navSummary", "btnPeople", "btnAdd", "btnIncome", "btnExpense", "dateInput", "dueStrip", "payLine", "menuPaySeg", "personCard", "langTog"]) assert(html.indexOf('id="' + id + '"') >= 0, "v19 still present: " + id);
+  assert(/simpleUI: true/.test(app) && /shakeVoice: false/.test(app) && /simpleEnSub: false/.test(app), "v19 settings defaults (simple ON, shake OFF, English lines OFF on the simple screen)");
+  assert(/shakeVoice: !!\(parsed && parsed\.shakeVoice === true\)/.test(app) && /simpleUI: !\(parsed && parsed\.simpleUI === false\)/.test(app), "v19 settings load");
+  assert(/works only while|Works only while/.test(html) && /மட்டுமே வேலை செய்யும்/.test(html), "v19: honest 'only while the app is open' text");
+  for (const k of ["More", "Reports — week, month, cash box", "Another day", "Backup & restore", "Full screen — all buttons", "Simple screen — only the must-haves", "Shake the phone for voice entry", "Gave · Kadan", "Got money", "Install as an app"])
+    assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19 hi/mr for: " + k);
+  // help FAQ (en / hi / mr Tamil-free)
+  const HC = require("../help-core.js");
+  const fq = HC.SECTIONS.find((x) => x.id === "faq").qa.find((q) => /shake/i.test(q.q.en));
+  assert(fq && /only while the app is open/.test(fq.a.en), "v19 FAQ: shake works only while the app is open");
+  for (const lang of ["en", "hi", "mr"]) assert(!/[\u0B80-\u0BFF]/.test(fq.q[lang] + fq.a[lang]), "v19 FAQ (" + lang + "): no Tamil");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
