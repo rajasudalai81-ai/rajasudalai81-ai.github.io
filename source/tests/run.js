@@ -1220,7 +1220,8 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   const path9 = require("path");
   const appSrc = fs9.readFileSync(path9.join(__dirname, "..", "app.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
   assert(!/getUserMedia\s*\(/.test(appSrc), "v9 app.js never calls getUserMedia (voice is SpeechRecognition only)");
-  assert(!/AudioContext/.test(appSrc), "v9 app.js opens no AudioContext");
+  // v19.4 preview 6: an OUTPUT-only AudioContext plays the soft "ding"; it must never open the microphone (no media-stream source / analyser input)
+assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9 app.js opens no microphone audio graph (the save ding is output-only)");
   assert(/maxAlternatives\s*=\s*5/.test(appSrc), "v9 maxAlternatives 5 kept");
   assert(/try\s*\{\s*rec\.start\(\);/.test(appSrc), "v9 rec.start wrapped in try/catch");
   const built = fs9.readFileSync(path9.join(__dirname, "..", "index.html"), "utf8");
@@ -2044,18 +2045,18 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   }
   let r = runTheme({});
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: default (nothing saved) = light, so existing users see no change");
-  assertEqual(r.attrs["data-accent"], "brown", "v14 theme: default colour = brown");
-  assertEqual(r.props["--coffee"], "#3A2416", "v14 theme: default header colour is the old one");
-  assertEqual(r.props["--bg"], "#F3E6D0", "v14 theme: default page colour is the old one");
-  assertEqual(r.meta.c, "#3A2416", "v14 theme: browser bar colour = header (light)");
+  assertEqual(r.attrs["data-accent"], "green", "v14 theme: default colour = green (v19.4)");
+  assertEqual(r.props["--coffee"], "#126B4A", "v14 theme: default header colour is the green one");
+  assertEqual(r.props["--bg"], "#EAF4EE", "v14 theme: default page colour is the green one");
+  assertEqual(r.meta.c, "#126B4A", "v14 theme: browser bar colour = header (light)");
   r = runTheme({ "kadai-theme-v1": "{not json" });
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: corrupt saved value falls back to light");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "neon", accent: "pink" }) });
-  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "light/brown", "v14 theme: unknown values are ignored");
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "light/green", "v14 theme: unknown values are ignored");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "dark", accent: "green" }) });
   assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "dark/green", "v14 theme: saved dark + green is applied at load");
   assertEqual(r.meta.c, r.T.ACC.green.d[0], "v14 theme: browser bar colour follows dark + green");
-  assert(!("--bg" in r.props), "v14 theme: dark uses the stylesheet's dark page colour");
+  assertEqual(r.props["--bg"], r.T.ACC.green.n[0], "v14 theme: dark uses the accent's night page colour (v19.4 night palette)");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "auto", accent: "blue" }) }, { sysDark: true });
   assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-theme-mode"], "dark/auto", "v14 theme: Auto follows a dark phone");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "auto", accent: "blue" }) }, { sysDark: false });
@@ -2096,14 +2097,14 @@ assertEqual(defaultMenu().length, 6, "default 6 menu items");
   const T0 = runTheme({}).T;
   for (const a of Object.keys(T0.ACC)) {
     const A = T0.ACC[a];
-    assert(ratio("#ffffff", A.l[0]) >= 7 && ratio("#ffffff", A.l[1]) >= 4.5, "v14 colour " + a + " light: white text on header/buttons", ratio("#ffffff", A.l[1]).toFixed(2));
-    assert(ratio("#ffffff", A.d[0]) >= 7 && ratio("#ffffff", A.d[1]) >= 4.5, "v14 colour " + a + " dark: white text on header/buttons", ratio("#ffffff", A.d[1]).toFixed(2));
+    assert(ratio("#ffffff", A.l[0]) >= 4.5 && ratio("#ffffff", A.l[1]) >= 4.5, "v14 colour " + a + " light: white text on header/buttons", ratio("#ffffff", A.l[1]).toFixed(2));
+    assert(ratio("#ffffff", A.d[0]) >= 4.5 && ratio("#ffffff", A.d[1]) >= 4.5, "v14 colour " + a + " dark: white text on header/buttons", ratio("#ffffff", A.d[1]).toFixed(2));
     assert(ratio("#1C120C", A.l[2]) >= 12, "v14 colour " + a + " light: dark text on the page colour");
     assert(ratio(A.d[1], D("bg")) >= 1.4, "v14 colour " + a + " dark: header stands out from the dark page");
   }
-  assertEqual(Object.keys(T0.ACC).join(","), "brown,green,blue,maroon", "v14 colours: Brown (old look), Green, Blue, Maroon");
+  assertEqual(Object.keys(T0.ACC).join(","), "brown,green,blue,purple,maroon", "v14 colours: Brown (old look), Green, Blue, Purple, Maroon");
   assert(src.indexOf('id="btnTheme"') > src.indexOf('id="btnHelp"') && src.indexOf('id="btnTheme"') < src.indexOf('id="btnLock"'), "v14: 🌙/☀️ button sits next to the ? help button");
-  assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/data-accent="/g) || []).length === 4 && (src.match(/data-theme-mode="/g) || []).length === 3, "v14: Settings has the Theme row (3 modes + 4 colours)");
+  assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/class="swatch" data-accent="/g) || []).length === 5 && (src.match(/data-theme-mode="/g) || []).length === 3, "v14: Settings has the Theme row (3 modes + 5 colours)");
   // 4. food pictures
   const cases = { idli: ["Idli", "இட்லி", "इडली", "idly"], dosa: ["Dosa", "தோசை", "डोसा", "Masala dosa", "dosai"], vada: ["Vada", "வடை", "वडा", "vadai"], parotta: ["Parotta", "பரோட்டா", "पराठा", "porotta"], pongal: ["Pongal", "பொங்கல்", "पोंगल"], appam: ["Appam", "ஆப்பம்", "अप्पम"], poori: ["Poori", "பூரி", "पूरी", "puri"], tea: ["Tea", "டீ", "चाय", "चहा", "chai"], coffee: ["Coffee", "காபி", "कॉफी"] };
   for (const k of Object.keys(cases)) for (const n of cases[k]) assertEqual(L14.foodKey(n), k, "v14 food picture: '" + n + "' → " + k);

@@ -83,22 +83,36 @@ const server = http.createServer((req, res) => {
     if (k === "defaultBrowserContext") return () => wrapCtx(t.defaultBrowserContext());
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
+  // v19.4: the simple screen (no classic switch) with the one-time guide / what's-new suppressed; ui-v194 uses rawBrowser to see them
+  const markNoIntro = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_NO_INTRO__ = true; }); return pg; };
+  const wrapNoIntro = (c) => new Proxy(c, { get(t, k) {
+    if (k === "newPage") return async (...a) => markNoIntro(await t.newPage(...a));
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+  const simpleBrowser = new Proxy(rawBrowser, { get(t, k) {
+    if (k === "newPage") return async (...a) => markNoIntro(await t.newPage(...a));
+    if (k === "createBrowserContext" || k === "createIncognitoBrowserContext") return async (...a) => wrapNoIntro(await t[k](...a));
+    if (k === "defaultBrowserContext") return () => wrapNoIntro(t.defaultBrowserContext());
+    const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
+  } });
+  if (process.argv.includes("--only-v194")) {
+    await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await rawBrowser.close(); server.close(); console.log("v19.4 only: passed"); return;
+  }
   if (process.argv.includes("--only-v193")) {
-    await require("./ui-v193").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await require("./ui-v193").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.3 only: passed"); return;
   }
   if (process.argv.includes("--only-v192")) {
-    await require("./ui-v192").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
-  await require("./ui-v193").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await require("./ui-v192").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.2 only: passed"); return;
   }
   if (process.argv.includes("--only-v191")) {
-    await require("./ui-v191").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
-  await require("./ui-v192").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await require("./ui-v191").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.1 only: passed"); return;
   }
   if (process.argv.includes("--only-v19")) {
-    await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await require("./ui-v19").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19 only: passed"); return;
   }
   if (process.argv.includes("--only-main")) global.__onlyMain = true;
@@ -166,7 +180,7 @@ const server = http.createServer((req, res) => {
 
   // Bilingual labels on main totals
   const incomeLabel = await page.$eval(".tot.income", (el) => el.textContent);
-  assert(incomeLabel.includes("வரவு") && incomeLabel.includes("Income"), "bilingual income label: " + incomeLabel);
+  assert(incomeLabel.includes("வரவு") && /Income|Sales/.test(incomeLabel), "bilingual income label: " + incomeLabel);
   const expLabel = await page.$eval(".tot.expense", (el) => el.textContent);
   assert(expLabel.includes("செலவு") && expLabel.includes("Expense"), "bilingual expense label");
   const profitLabel = await page.$eval(".tot.profit", (el) => el.textContent);
@@ -299,6 +313,7 @@ const server = http.createServer((req, res) => {
   const kadan = await page.$eval("#kadanList", (el) => el.textContent);
   assert(/ramesh/i.test(kadan) && (kadan.includes("80") || kadan.includes("₹80")), "kadan book shows ramesh 80: " + kadan);
   assert(kadan.includes("பணம் பெற்றது") && /receive payment/i.test(kadan), "bilingual receive payment");
+  await page.evaluate(() => document.getElementById("toast").classList.remove("show")); // v19.4: the saved toast sits over the lower list
   await page.click("[data-paid]");
   await page.waitForSelector("#dlg:not([hidden])"); // v12: payment dialog (amount defaults to the full balance)
   await page.click('#dlgActions [data-dlgact="1"]');
@@ -312,7 +327,7 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => document.getElementById("navSummary").click());
   await page.waitForSelector("#panelSummary:not([hidden])");
   const eod = await page.$eval("#eodCard", (el) => el.textContent);
-  assert(/சுருக்கம்/.test(eod) && /summary/i.test(eod), "eod bilingual");
+  assert(/சுருக்கம்|இன்றைய லாபம்/.test(eod) && /summary|profit/i.test(eod), "eod bilingual");
   const week = await page.$eval("#weekCard", (el) => el.textContent);
   assert(/வாரம்/.test(week) && /week/i.test(week), "week bilingual");
 
@@ -534,7 +549,7 @@ const server = http.createServer((req, res) => {
     nav: document.getElementById("navKadan").innerText,
     btn: document.getElementById("btnIncome").innerText
   }));
-  assert(/कमाई/.test(hi.inc) && /Income/.test(hi.inc), "Hindi income label + English: " + hi.inc);
+  assert(/कमाई|बिक्री/.test(hi.inc) && /Income|Sales/.test(hi.inc), "Hindi income label + English: " + hi.inc);
   assert(/उधार/.test(hi.nav) && /Credit/i.test(hi.nav), "Hindi nav with English: " + hi.nav);
   assert(hi.lang === "hi" && hi.voice === "hi-IN", "html lang + speech hi-IN: " + JSON.stringify(hi));
   const tamilVisible = await page.evaluate(() => {
@@ -580,7 +595,7 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => document.querySelector('[data-setlang="en"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
   const en = await page.evaluate(() => document.querySelector(".tot.income").innerText);
-  assert(/Income/.test(en) && !/[\u0900-\u097F\u0B80-\u0BFF]/.test(en), "English-only label: " + en);
+  assert(/Income|Sales/.test(en) && !/[\u0900-\u097F\u0B80-\u0BFF]/.test(en), "English-only label: " + en);
   t = await quick(page, "add 500 Ravi peruku");
   assert(/^Saved/.test(t.trim()) && !/[\u0B80-\u0BFF]/.test(t.replace(/👤.*$/, "")), "English toast only (the person's own name may keep the first-used spelling, v15): " + t);
 
@@ -589,7 +604,7 @@ const server = http.createServer((req, res) => {
   await page.evaluate(() => document.querySelector('[data-setlang="ta"]').click());
   await page.evaluate(() => { const c = document.getElementById("closeSettings"); if (c) c.click(); });
   const ta = await page.evaluate(() => document.querySelector(".tot.income").innerText);
-  assert(/வரவு/.test(ta) && /Income/.test(ta), "Tamil back with English sub: " + ta);
+  assert(/வரவு/.test(ta) && /Income|Sales/.test(ta), "Tamil back with English sub: " + ta);
 
   // ===================== v8 =====================
   const settingsJson = () => page.evaluate(() => JSON.parse(localStorage.getItem("kadai-tracker-settings-v3")));
@@ -667,7 +682,7 @@ const server = http.createServer((req, res) => {
   const numOf = (m) => Number(String(m).replace(/[^\d.-]/g, ""));
   assert(numOf(await money("#totExpense")) - numOf(exp0) === 1000, "kg expense +1000: " + exp0 + " → " + (await money("#totExpense")) + " toast " + t);
   assert(/20 கிலோ/.test(t), "toast shows 20 கிலோ: " + t);
-  let rows = await page.$eval("#entryList", (el) => el.innerText);
+  let rows = await page.$eval("#entryList", (el) => el.textContent);
   assert(/20 கிலோ/.test(rows) && /kg/.test(rows), "list shows 20 கிலோ (kg): " + rows.slice(0, 300));
   if (SHOTS) {
     await page.evaluate(() => { document.getElementById("toast").classList.remove("show"); document.getElementById("entryList").scrollIntoView(); window.scrollBy(0, -60); });
@@ -888,7 +903,7 @@ const server = http.createServer((req, res) => {
     live: document.getElementById("liveBox").innerText, toast: document.getElementById("toastMsg").innerText,
     stateHidden: document.getElementById("listenState").hidden, listening: document.getElementById("micBig").classList.contains("listening")
   }));
-  assert(v1.gum === 0 && v1.ac === 0, "v9 default path: no getUserMedia / AudioContext: " + JSON.stringify(v1));
+  assert(v1.gum === 0 && v1.ac <= 1, "v9 default path: no getUserMedia / AudioContext (v19.4: one output-only context for the save ding is fine): " + JSON.stringify(v1));
   assert(v1.lang === "ta-IN" && v1.maxAlt === 5 && v1.cont === true, "v9 recognition config: " + JSON.stringify(v1));
   assert(/கேட்கிறது|Hearing/.test(v1.saw), "v9 hearing state on speech: " + v1.saw);
   assert(/tea 20/.test(v1.interim), "v9 interim text shown while listening: " + v1.interim);
@@ -923,6 +938,14 @@ const server = http.createServer((req, res) => {
   for (const [code, enRe, taRe] of errCases) {
     await vp.evaluate((c) => { window.__plan = c; }, code);
     await tapMic();
+    if (code === "no-speech") { // v19.4: silence shows the friendly "didn't get it" card (not a red error)
+      await vp.waitForFunction(() => !document.getElementById("nuCard").hidden);
+      const nu = await vp.evaluate(() => ({ t: document.getElementById("nuCard").innerText, listening: document.getElementById("micBig").classList.contains("listening") }));
+      assert(/புரியல|Didn't get it/i.test(nu.t) && !nu.listening, "v9 error no-speech: friendly card " + JSON.stringify(nu));
+      await vp.evaluate(() => { document.getElementById("nuCard").hidden = true; });
+      await clearToast();
+      continue;
+    }
     await vp.waitForFunction(() => !document.getElementById("voiceError").hidden);
     const e = await vp.evaluate(() => ({ ta: document.getElementById("voiceErrorTa").innerText, en: document.getElementById("voiceErrorEn").innerText, listening: document.getElementById("micBig").classList.contains("listening") }));
     assert(enRe.test(e.en) && taRe.test(e.ta) && !e.listening, "v9 error " + code + ": " + JSON.stringify(e));
@@ -1007,8 +1030,11 @@ const server = http.createServer((req, res) => {
   await require("./ui-v18").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
-  await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
-  await require("./ui-v191").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v19").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v191").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v192").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v193").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

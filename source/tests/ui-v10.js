@@ -7,6 +7,8 @@ module.exports.run = async function run(ctx) {
   const { browser, url, assert, SHOTS, root, LIVE_URL, bump } = ctx;
   const SETTINGS = "kadai-tracker-settings-v3";
   const ENTRIES = "kadai-tracker-v3";
+  // v19.4: the backup reminder only appears 3+ days after the first entry / last backup, so the tests age the entries
+  const ageEntries = async (pg, days) => { await pg.evaluate((k, d) => { const a = JSON.parse(localStorage.getItem(k)); const t = new Date(); t.setDate(t.getDate() - d); const iso = t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); a.forEach((e) => { e.date = iso; }); localStorage.setItem(k, JSON.stringify(a)); }, ENTRIES, days); await pg.reload({ waitUntil: "networkidle0" }); };
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function newPage(browserCtx, errors) {
@@ -313,6 +315,7 @@ module.exports.run = async function run(ctx) {
   await fresh(b, "ta");
   assert(!(await visible(b, "#backupBanner")), "v10 backup: no reminder when there is no data");
   await quickAdd(b, "tea 20 glass 10 rupees");
+  await ageEntries(b, 4);
   await b.waitForSelector("#backupBanner:not([hidden])");
   assert(/இன்னும் காப்பு|Back up/.test(await b.$eval("#backupBanner", (e) => e.textContent)), "v10 backup: reminder shown with data and no backup");
   if (SHOTS) {
@@ -344,10 +347,10 @@ module.exports.run = async function run(ctx) {
   assert(await visible(b, "#btnShareBackup") && await visible(b, "#btnExport"), "v10 backup: share and download buttons in Settings");
   await click(b, "#closeSettings");
   // user closes the share sheet (AbortError) → not counted as a backup
-  await b.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.lastBackup = new Date(Date.now() - 2 * 86400000).toISOString(); localStorage.setItem(k, JSON.stringify(s)); }, SETTINGS);
+  await b.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.lastBackup = new Date(Date.now() - 4 * 86400000).toISOString(); localStorage.setItem(k, JSON.stringify(s)); }, SETTINGS);
   await b.reload({ waitUntil: "networkidle0" });
   await b.waitForSelector("#backupBanner:not([hidden])");
-  assert(/கடைசி|Last/.test(await b.$eval("#backupBanner", (e) => e.textContent)), "v10 backup: next day the reminder returns with the last date");
+  assert(/கடைசி|Last|நாளா காப்பு|days without backup/.test(await b.$eval("#backupBanner", (e) => e.textContent)), "v10 backup: next day the reminder returns with the last date");
   await b.evaluate(() => {
     navigator.canShare = () => true;
     navigator.share = async () => { const e = new Error("closed"); e.name = "AbortError"; throw e; };
@@ -473,6 +476,7 @@ module.exports.run = async function run(ctx) {
   const h = await newPage(hctx, herr);
   await fresh(h, "hi");
   await quickAdd(h, "tea 20 glass 10 rupees");
+  await ageEntries(h, 4);
   await click(h, "#btnSettings"); await h.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
   await click(h, "#btnPinSet");
   await h.waitForSelector("#pinModal:not([hidden])");
