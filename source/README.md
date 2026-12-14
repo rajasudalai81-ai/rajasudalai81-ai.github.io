@@ -101,9 +101,22 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - Not included: a recorded MP4/WebM (the GitHub connector cannot upload binaries); the live guided demo replaces it.
 
 ## Themes and food pictures (v14)
-- **Dark mode / colours:** tap **🌙** (☀️) on the Today header, or ⚙ Settings → **Theme**: Light · Dark · Auto (follows the phone) and a colour: Brown (default, the old look), Green, Blue, Maroon. Remembered on that phone only (key `kadai-theme-v1`, not in backups). The page never flashes the wrong theme on load.
+- **Dark mode / colours:** tap **🌙** (☀️) on the Today header, or ⚙ Settings → **Theme**: Light · Dark · Auto (follows the phone) and a colour: Green (default since v19.4), Blue, Purple, Brown (the old look), Maroon. Remembered on that phone only (key `kadai-theme-v1`, not in backups). The page never flashes the wrong theme on load.
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
+
+## v19.4 — calm redesign (previews 1–7, released)
+
+Minimal, voice-first, big numbers, few words, Tamil first with a small grey English line (Settings → "English sub-labels"), 5 colours (Green default, Blue, Purple, Brown, Maroon) × day / night, tactile press, a ding + spoken confirmation after every save.
+
+- **Today:** one big profit card, a giant mic, a small ⌨ Type, "Cash / UPI" with **UPI the default for sales** (change to Cash in the toast chip or Settings → Default payment; **expenses stay Cash**). Item buttons moved to Settings.
+- **Credit (கடன்) tab (preview 7):** one big "நமக்கு வர வேண்டியது / They owe me" card, a big mic (`#micCredit`: say "முருகன் 50 கடன்" or "முருகன் 50 கொடுத்தார்") + small ⌨ Type (`#kEntry`, `#kQuickBtn`), people as simple rows (initial avatar, name, amount, last date), tap → person screen with two big buttons **கடன் கொடு / வாங்கு** (Give / Received) and clean history. Same ding + speak-back as Today. All old ids and credit logic are unchanged (`#twRecTile`, `#peopleView`, `#kadanBookWrap`, `L.kadanBook`, `L.personBalances` …).
+- **☰ More / Summary (preview 7):** More = 2-column borderless tiles (icon + 1–2 words, fits one screen, new **Guide** tile). Summary = 🌙 கணக்கு முடி (Close day) first, then today's profit / income / expense as big numbers; cash box, WhatsApp and all reports are inside one collapsed "மேலும் / More".
+- **First-run guide (preview 7):** a brand-new install (language just chosen, no earlier data) sees 3 full-screen steps once — mic "இட்லி 5", Undo, "கணக்கு முடி" — each read aloud when speak-back is on; Skip / Next. Re-open: ☰ More → Guide. Flags `guidePending` / `guideSeen` in settings.
+- **What's new (preview 7):** people who already had the app see one card once (big mic + sound · UPI by default, change to Cash · item buttons are in Settings) with an OK button (`introV194`). Never shown on a fresh install.
+- Backup reminder strip: shown from 3 days without a backup, now with the English line too.
+- Test hooks: `window.__KADAI_NO_INTRO__ = true` hides the guide / what's-new (the old suites set it), `window.__KADAI_CLASSIC__` keeps the pre-v19 screen for the old suites.
+- Tests: `node tests/run.js` (unit) and `node tests/ui-smoke.js` (all browser suites incl. `--only-v194` = guide, what's-new, Credit tab, More, Summary). Screenshots `p3-*` … `p7-*.png` in this folder.
 
 ## v19.3 — review fixes (build ff4349d9)
 

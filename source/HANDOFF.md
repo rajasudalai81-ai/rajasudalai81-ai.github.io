@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Dec 14, 2026) — v19.3 review fixes on v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
+# Kadai Tracker – Project Handoff (Dec 14, 2026) — v19.4 calm redesign (released) on v19.3 review fixes on v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -17,6 +17,15 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - `sw.src.js`, `manifest.src.json`, `icons/*.png`, `tools/make-icons.py` — v10 PWA sources (`python3 tools/make-icons.py` regenerates the PNG icons; needs Pillow).
 - `kadai-tracker-full.zip` — project zip (Python `zipfile`; the `zip` CLI is not available). Does not include `DEPLOY.json` (claim tokens) or `shot-*.png` (sample-data screenshots only, not shipped).
 - Data stays compatible with localStorage key `kadai-tracker-v3` (settings: `kadai-tracker-settings-v3`). Older entries without `payMode` still load as cash. Shop data (stock, staff, wages, stock moves, menu `costPrice`) is stored inside settings. If this phone already ran Raja’s Phase 2 HTML, stock/staff are migrated from `kadai-tracker-stock-v2` / `kadai-tracker-staff-v2`.
+
+## v19.4 (Dec 14, 2026) — calm redesign, released as v19.4 (build 91bbd828) after Raja approved
+
+See README "v19.4". Where things are:
+- `index.src.html`: `window.KADAI_VERSION = "19.4"`, More footer `#appVer`; preview CSS blocks are appended per preview (the last one, "preview 7", sits just before `</style>`); overlays `#guide` and `#whatsNew`; Credit tab `#kMicBlock` (`#micCredit`, `#kQuickRow`/`#kEntry`/`#kQuickBtn`, `#btnKTypeToggle`); `#voiceSlotToday` / `#voiceSlotKadan` hold the shared `#voiceZone`.
+- `app.js`: `GUIDE` / `openGuide` / `closeGuide` / `guideNext` / `maybeIntro` / `closeWhatsNew`; `placeVoiceZone`, `setKTyping`; `spokenEntry` + `feedback` + `markSaved` (ding, speak-back, count-up); `renderTwoWay` (simple default = People view); pledger buttons relabelled in simple mode; `renderBanners` (3-day backup strip with English line).
+- Settings keys added: `guidePending`, `guideSeen`, `introV194`, `sound`, `speakBack`, `defaultPay`, `showEnSub`. Theme key `kadai-theme-v1` gets `mig:1` (one-time brown → green move for old installs; picking brown later is kept).
+- Tests: `tests/ui-v194.js` (new), the old suites were updated for the intentional changes (green default, 5 colours, UPI default, 3-day backup strip, friendly "didn't get it" card instead of the red no-speech error / confirm sheet, collapsed rows, flat header). `ui-smoke.js` now runs v19 – v19.4 in the full run; `simpleBrowser` = simple screen with the guide suppressed, `rawBrowser` = untouched (guide / what's-new visible).
+- Fixed on the way: People link clipped at 320 px; "English sub-labels OFF" left the Sales / Expense stat labels visible; 5th theme swatch wrapped / overflowed at 320 px; small English lines under 4.5:1 in dark mode; a `state.mv` race in `openMove`.
 
 ## v19.3 (Dec 14, 2026) — review fixes, build ff4349d9
 
@@ -73,7 +82,7 @@ Review claims were verified in the code first; see README "v19.3". Summary of wh
 - **v6 (latest — paired spend/earn phrases, minimized Today UI, inline SVG tiles):** https://lacy-taurus-haq94.ship.place/ — deployed 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Expires **25 Nov 2026, 12:29 PM IST (Asia/Calcutta)** unless claimed. New anonymous drop because no ship.page API key was available (same-slug update of the claimed v1 still returns 401).
 
 Claim URL (Raja only — anyone with this link can claim the page):
-https://ship.page/claim?slug=lacy-taurus-haq94&token=[redacted]&via=api
+https://ship.page/claim?slug=lacy-taurus-haq94&token=spc_REDACTED&via=api
 
 ## Screenshots (v6, 390×844, sample data only — not in the zip)
 Taken 18 Nov 2026, 12:29 PM IST (Asia/Calcutta). Sample entries and stock quantities were seeded only in the headless browser; they are not shipped in `index.html`. Tamil is clean and readable (weights ≤ 700, no Oi blobs). Menu and tab icons are inline SVGs, not emoji.

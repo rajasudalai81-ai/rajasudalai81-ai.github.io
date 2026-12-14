@@ -32,7 +32,7 @@
     fg = blend({ r: fg.r, g: fg.g, b: fg.b, a: fg.a * op }, base);
     const L1 = lum(fg), L2 = lum(base);
     const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
-    if (ratio < minRatio) out.push({ t: t.slice(0, 30), r: +ratio.toFixed(2), fg: `${Math.round(fg.r)},${Math.round(fg.g)},${Math.round(fg.b)}`, bg: `${Math.round(base.r)},${Math.round(base.g)},${Math.round(base.b)}`, cls: (el.className || el.tagName).toString().slice(0, 30), px: cs.fontSize });
+    if (ratio < minRatio) out.push({ t: t.slice(0, 30), r: +ratio.toFixed(2), op: +op.toFixed(2), col: cs.color, fg: `${Math.round(fg.r)},${Math.round(fg.g)},${Math.round(fg.b)}`, bg: `${Math.round(base.r)},${Math.round(base.g)},${Math.round(base.b)}`, cls: (el.className || el.tagName).toString().slice(0, 30), px: cs.fontSize });
   }
   return out;
 })
