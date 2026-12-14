@@ -2,8 +2,8 @@
 
 Tamil / English / Hindi / Marathi sales and expense tracker for a Mumbai-area idli / dosa / tea stall.
 
-Live: https://rajasudalai81-ai.github.io/
-User manual (printable, any language): https://rajasudalai81-ai.github.io/help.html
+Live: https://galla.rajalabs.in/
+User manual (printable, any language): https://galla.rajalabs.in/help.html
 
 Open `index.html` on a phone (or the public link). Data stays in that phone's browser (`kadai-tracker-v3`). Older entries still load.
 
@@ -92,7 +92,7 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 
     node tests/run.js
     node tests/ui-smoke.js                                   # local, also writes shot-v7-*.png and shot-v8-*.png
-    node tests/ui-smoke.js https://rajasudalai81-ai.github.io/  # against the live site
+    node tests/ui-smoke.js https://galla.rajalabs.in/  # against the live site
 
 ## User manual (v13)
 - **In the app:** the small **?** on the Today header, or **📖 Help** at the top of Settings. Pick a section and tap **Read** (steps + an annotated screenshot) or **Watch** (a practice shop that plays the steps by itself, with captions and optional spoken narration; play / pause / next / previous). The practice shop uses sample data in memory only — your real entries are never touched.
@@ -104,6 +104,9 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Dark mode / colours:** tap **🌙** (☀️) on the Today header, or ⚙ Settings → **Theme**: Light · Dark · Auto (follows the phone) and a colour: Brown (default, the old look), Green, Blue, Maroon. Remembered on that phone only (key `kadai-theme-v1`, not in backups). The page never flashes the wrong theme on load.
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
+
+## v19.1 — custom domain
+- The app now lives at **https://galla.rajalabs.in/** (CNAME file at the repo root, written by `node build.js`; the old github.io address redirects there). Browser data is kept per address, so each phone must **restore its backup once** on the new link: open the link → 💾 → Restore. An old home-screen icon from github.io should be removed and the app installed again from the new link.
 
 ## v19 — simple screen (first principles), shake to speak, icon shortcuts, voice payment confirm
 - **Simple screen (default ON):** Today keeps only what a stall worker needs every day — 🎤 Speak, the type box + Save, **＋ Sale** and **− Expense** buttons, today's Sale / Expense / Profit, the menu tiles (tap = 1 × price, long-press = qty), today's entries (tap a row → ✏️ / 🗑️), and the tabs **Today · Credit · ☰ More**. The header has only the shop name, a **language** button (அ / A / अ / म) and **💾 Backup & restore**. The backup reminder banner, update and storage-full banners still appear (one at a time).

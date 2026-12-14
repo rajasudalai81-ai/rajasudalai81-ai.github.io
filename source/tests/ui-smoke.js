@@ -83,6 +83,10 @@ const server = http.createServer((req, res) => {
     if (k === "defaultBrowserContext") return () => wrapCtx(t.defaultBrowserContext());
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
+  if (process.argv.includes("--only-v191")) {
+    await require("./ui-v191").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await rawBrowser.close(); server.close(); console.log("v19.1 only: passed"); return;
+  }
   if (process.argv.includes("--only-v19")) {
     await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19 only: passed"); return;
@@ -993,6 +997,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v181").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v182").run({ browser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v19").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v191").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
