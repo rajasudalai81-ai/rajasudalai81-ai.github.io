@@ -84,5 +84,7 @@ const swOut = "/* built by node build.js from sw.src.js — do not edit */\n" + 
 fs.writeFileSync(path.join(root, "sw.js"), swOut);
 const manifestOut = JSON.stringify(JSON.parse(fill(manifestSrc)), null, 1) + "\n";
 fs.writeFileSync(path.join(root, "manifest.webmanifest"), manifestOut);
+// v19.1: custom domain — GitHub Pages reads the domain from this file (exactly the host name, no newline, no scheme)
+fs.writeFileSync(path.join(root, "CNAME"), "galla.rajalabs.in");
 const bytes = Buffer.byteLength(out);
 console.log("Wrote index.html (" + bytes + " bytes), sw.js (" + Buffer.byteLength(swOut) + "), manifest.webmanifest (" + Buffer.byteLength(manifestOut) + ") — build " + build);
