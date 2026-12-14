@@ -698,6 +698,9 @@
       SECTIONS.forEach(function (sec) { h += sectionHtml(sec, lang, {}); });
       h += "</div>";
     }
+    /* v19.2: quiet rights-reserved line at the end of the Help / manual page (in-app Help and help.html) */
+    var RIGHTS = t("© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை", "© 2026 Raja Labs · All rights reserved", "© 2026 Raja Labs · सर्वाधिकार सुरक्षित", "© 2026 Raja Labs · सर्व हक्क राखीव");
+    h += '<div class="kh-rights" id="khRights" style="text-align:center;font-size:12px;opacity:.6;margin:14px 0 6px"><div>' + esc(RIGHTS[lang] || RIGHTS.en) + "</div>" + (lang !== "en" ? '<div style="font-size:11px;opacity:.85">' + esc(RIGHTS.en) + "</div>" : "") + "</div>";
     h += "</div>";
     el.innerHTML = h;
     fillImgs(el, lang);

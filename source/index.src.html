@@ -1124,6 +1124,8 @@
     #navMore .ico svg { color: #FFF8EE; }
     .more-dot { position: absolute; top: 8px; right: calc(50% - 20px); width: 10px; height: 10px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 0 2px var(--coffee); }
     .more-dot[hidden], .mi-n[hidden] { display: none; }
+    .more-foot { margin-top: 12px; text-align: center; font-size: 12px; font-weight: 500; color: var(--ink); opacity: 0.6; }
+    .more-foot .bi { align-items: center; }
     .more-list { display: grid; gap: 8px; }
     .more-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; text-align: left; font-weight: 700; color: var(--ink); }
     .more-item .mi-ico { font-size: 24px; width: 30px; flex: 0 0 30px; text-align: center; }
@@ -1839,6 +1841,7 @@
       <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">ஆப்பாக நிறுவு</span><span class="en">Install as an app</span></span></button>
       <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை (எல்லா பொத்தான்களும்)</span><span class="en">Full screen — all buttons</span></span></button>
     </div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span></div>
   </div>
 
   <div class="settings lang-sheet" id="langSheet" hidden role="dialog" aria-modal="true">

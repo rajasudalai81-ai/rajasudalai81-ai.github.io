@@ -84,6 +84,8 @@ const swOut = "/* built by node build.js from sw.src.js — do not edit */\n" + 
 fs.writeFileSync(path.join(root, "sw.js"), swOut);
 const manifestOut = JSON.stringify(JSON.parse(fill(manifestSrc)), null, 1) + "\n";
 fs.writeFileSync(path.join(root, "manifest.webmanifest"), manifestOut);
+// v19.2: rights reserved — LICENSE at the repo root
+fs.writeFileSync(path.join(root, "LICENSE"), "Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission is granted to copy, modify, redistribute or host this software or its derivatives without written permission.\n");
 // v19.1: custom domain — GitHub Pages reads the domain from this file (exactly the host name, no newline, no scheme)
 fs.writeFileSync(path.join(root, "CNAME"), "galla.rajalabs.in");
 const bytes = Buffer.byteLength(out);
