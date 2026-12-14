@@ -125,6 +125,8 @@
   function paintChromeIcons() {
     const mic = document.getElementById("micIcon");
     if (mic) mic.innerHTML = iconSvg("mic");
+    const mic2 = document.getElementById("micCreditIcon");
+    if (mic2) mic2.innerHTML = iconSvg("mic");
     const add = document.getElementById("addIcon");
     if (add) add.innerHTML = iconSvg("plus");
     const inc = document.getElementById("icoIncome");
@@ -170,7 +172,7 @@
     shopSection: "stock",
     undoEntry: null,
     tombs: [],
-    menuPay: "cash",
+    menuPay: null, // v19.4 preview 5: null = follow settings.defaultPay (UPI unless the owner changed it)
     undoAction: null,
     lastSavedIds: [],
     qtyForMenuId: null,
@@ -207,7 +209,15 @@
       micPulse: !!(parsed && parsed.voiceFixV9 && parsed.micPulse === true),
       showEnSub: !(parsed && parsed.showEnSub === false), // v18.2: small English lines under labels (default ON)
       simpleUI: !(parsed && parsed.simpleUI === false), // v19: simple Today screen (default ON); OFF = the full v18 screen
-      simpleEnSub: !!(parsed && parsed.simpleEnSub === true), // v19: English lines on the simple screen (default OFF — Tamil / Hindi / Marathi only)
+      simpleEnSub: !(parsed && parsed.simpleEnSub === false), // v19.4 preview 2: small English lines on the simple screen default ON (ta / hi / mr); a saved OFF choice is kept
+      defaultPay: parsed && parsed.defaultPay === "cash" ? "cash" : "upi", // v19.4 preview 5: new sales default to UPI (a saved "cash" choice is kept)
+      guidePending: !!(parsed && parsed.guidePending === true), // v19.4 preview 7: first-run guide waiting to be shown
+      guideSeen: !!(parsed && parsed.guideSeen === true),
+      introV194: !!(parsed && parsed.introV194 === true), // v19.4 preview 7: the one-time "What's new" card has been handled (fresh installs get the guide instead)
+      sound: !(parsed && parsed.sound === false), // v19.4 preview 6: soft ding after a save (default ON)
+      speakBack: !(parsed && parsed.speakBack === false), // v19.4 preview 6: the app says the entry back (default ON)
+      haptics: !(parsed && parsed.haptics === false), // v19.4 preview 5: tiny vibration on taps (default ON)
+      showItems: !!(parsed && parsed.showItems === true), // v19.4 preview 4: item (idli / dosa) tiles on Today — default OFF (voice / typed entries still use the item list)
       shakeVoice: !!(parsed && parsed.shakeVoice === true), // v19: shake the phone twice → voice entry (default OFF)
       voiceFixV9: true,
       recipes: parsed && parsed.recipes,
@@ -380,8 +390,241 @@
   const UNDO_MS = 5000; // v11: undo window after a voice / quick save
 
   /** v18.2: a short buzz when something is saved (menu tile, quick entry, voice, combos) — silently ignored where unsupported. */
+  /** v19.4 preview 5: current Cash / UPI choice for new sales (follows Settings → default payment until the person picks one) */
+  function curPay() { return state.menuPay ? (state.menuPay === "upi" ? "upi" : "cash") : (state.settings && state.settings.defaultPay === "cash" ? "cash" : "upi"); }
+  /** default for a NEW entry of this type: sales follow the default (UPI); expenses stay Cash */
+  function defaultPayFor(type) { return type === "income" ? curPay() : "cash"; }
   function buzz() {
     try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
+  }
+
+
+
+  /* ---------- v19.4 preview 7: first-run guide (3 steps) + one-time "What's new" for people who update ---------- */
+  const GUIDE = [
+    { art: "mic", ta: "மைக்கை தொடுங்க, 'இட்லி 5' சொல்லுங்க", en: "Tap the mic, say 'Idli 5'" },
+    { art: "undo", ta: "தப்பா போனா 'திரும்பப் பெறு'", en: "Mistake? Tap Undo" },
+    { art: "moon", ta: "இரவு 'கணக்கு முடி'", en: "At night, Close Day" }
+  ];
+  function guideArt(i) {
+    if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">“' + escapeHtml(P("இட்லி 5", "Idli 5")) + '”</div><div class="g-ok">✓ ₹50</div>';
+    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + escapeHtml(P("சேமிக்கப்பட்டது", "Saved")) + ' ✓</span><span class="g-undo">↩ ' + escapeHtml(P("திரும்பப் பெறு", "Undo")) + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
+    return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + escapeHtml(P("கணக்கு முடி", "Close day")) + '</b></div>';
+  }
+  function paintGuide() {
+    const i = state.guideStep || 0;
+    const g = GUIDE[i];
+    document.getElementById("guideArt").innerHTML = guideArt(i);
+    document.getElementById("guideTa").textContent = P(g.ta, g.en);
+    const en = document.getElementById("guideEn");
+    en.textContent = g.en;
+    en.hidden = curLang() === "en";
+    document.querySelectorAll("#guideDots i").forEach((d, k) => d.classList.toggle("on", k === i));
+    const last = i === GUIDE.length - 1;
+    document.getElementById("guideNextTa").textContent = last ? P("ஆரம்பிக்கலாம்", "Let's start") : P("அடுத்து", "Next");
+    const ne = document.getElementById("guideNextEn");
+    ne.textContent = last ? "Let's start" : "Next";
+    ne.hidden = curLang() === "en";
+    document.getElementById("guideSkip").hidden = last;
+    document.getElementById("guide").setAttribute("data-step", String(i + 1));
+    speak(P(g.ta, g.en));
+  }
+  function openGuide() {
+    state.guideStep = 0;
+    document.getElementById("guide").hidden = false;
+    document.body.classList.add("guide-open");
+    paintGuide();
+  }
+  function closeGuide() {
+    document.getElementById("guide").hidden = true;
+    document.body.classList.remove("guide-open");
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    if (state.settings.guidePending || !state.settings.guideSeen) { state.settings.guidePending = false; state.settings.guideSeen = true; saveStore(); }
+  }
+  function guideNext() {
+    if ((state.guideStep || 0) >= GUIDE.length - 1) { closeGuide(); return; }
+    state.guideStep = (state.guideStep || 0) + 1;
+    paintGuide();
+  }
+  function closeWhatsNew() {
+    document.getElementById("whatsNew").hidden = true;
+    document.body.classList.remove("guide-open");
+    state.settings.introV194 = true;
+    saveStore();
+  }
+  /** brand-new installs get the guide once; people who already had data get the "What's new" card once */
+  function maybeIntro() {
+    if (window.__KADAI_NO_INTRO__ || window.__KADAI_CLASSIC__ || DEMO) return;
+    if (!state.settings.lang) return;
+    const wiz = document.getElementById("shopFirst");
+    if (wiz && !wiz.hidden) return;
+    if (!document.getElementById("guide").hidden || !document.getElementById("whatsNew").hidden) return;
+    if (state.settings.guidePending) { openGuide(); return; }
+    if (!state.settings.introV194) {
+      document.getElementById("whatsNew").hidden = false;
+      document.body.classList.add("guide-open");
+    }
+  }
+
+  /* ---------- v19.4 preview 7: voice cards follow the active tab (Today / Credit) ---------- */
+  function placeVoiceZone() {
+    const z = document.getElementById("voiceZone");
+    if (!z) return;
+    const slot = document.getElementById(state.tab === "Kadan" ? "voiceSlotKadan" : "voiceSlotToday");
+    if (slot && z.parentNode !== slot) slot.appendChild(z);
+  }
+  function setKTyping(on) {
+    const row = document.getElementById("kQuickRow");
+    if (row) row.hidden = !on;
+    document.body.classList.toggle("k-typing", !!on);
+    const b = document.getElementById("btnKTypeToggle");
+    if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) setTimeout(() => { const q = document.getElementById("kEntry"); if (q && q.focus) q.focus(); }, 60);
+  }
+
+  /* ---------- v19.4 preview 6: instant reward — ding, count-up, green check, speak-back ---------- */
+  function reducedMotion() { try { return !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; } }
+  let _audioCtx = null;
+  /** soft two-note "ding" made with WebAudio (no sound files); silent if switched off or unsupported */
+  function ding() {
+    state.lastDing = Date.now();
+    if (state.settings && state.settings.sound === false) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!_audioCtx) _audioCtx = new AC();
+      if (_audioCtx.state === "suspended" && _audioCtx.resume) _audioCtx.resume();
+      const t = _audioCtx.currentTime;
+      [[880, 0], [1318.5, 0.09]].forEach((n) => {
+        const o = _audioCtx.createOscillator();
+        const g = _audioCtx.createGain();
+        o.type = "sine";
+        o.frequency.value = n[0];
+        g.gain.setValueAtTime(0.0001, t + n[1]);
+        g.gain.exponentialRampToValueAtTime(0.16, t + n[1] + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + n[1] + 0.3);
+        o.connect(g); g.connect(_audioCtx.destination);
+        o.start(t + n[1]); o.stop(t + n[1] + 0.32);
+      });
+    } catch (e) { /* ignore */ }
+  }
+  const TTS_LANG = { ta: "ta-IN", hi: "hi-IN", mr: "mr-IN", en: "en-IN" };
+  /** say a short line in the current language; skipped silently when the phone has no speech / no voice for it */
+  function speak(text) {
+    state.lastSpoken = text;
+    if (!text || (state.settings && state.settings.speakBack === false)) return;
+    try {
+      const ss = window.speechSynthesis;
+      if (!ss || typeof SpeechSynthesisUtterance === "undefined") return;
+      const lang = TTS_LANG[curLang()] || "en-IN";
+      const voices = (ss.getVoices && ss.getVoices()) || [];
+      const pre = lang.slice(0, 2);
+      if (voices.length && !voices.some((v) => String(v.lang || "").toLowerCase().replace("_", "-").indexOf(pre) === 0)) return;
+      ss.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang;
+      u.rate = 0.95;
+      ss.speak(u);
+    } catch (e) { /* ignore */ }
+  }
+  /** "இட்லி 5, 50 ரூபாய்" / "Expense milk, 40 rupees" */
+  function spokenEntry(e) {
+    const l = curLang();
+    const item = itemName(e.item) || "";
+    const q = e.qty != null && e.unitPrice != null && Number(e.qty) > 0 ? " " + e.qty : "";
+    const amt = L.roundMoney(Math.abs(Number(e.amount) || 0));
+    const rs = { ta: "ரூபாய்", hi: "रुपये", mr: "रुपये", en: "rupees" }[l] || "rupees";
+    const ex = { ta: "செலவு", hi: "खर्च", mr: "खर्च", en: "Expense" }[l] || "Expense";
+    const who = String(e.customerName || "").trim();
+    if (who && e.category === "received-from") {
+      const got = { ta: "வந்தது", hi: "मिला", mr: "मिळाले", en: "received" }[l] || "received";
+      return who + ", " + amt + " " + rs + " " + got;
+    }
+    if (who && (L.payModeOf(e) === "credit" || e.category === "paid-to")) {
+      const cr = e.category === "paid-to" ? ({ ta: "கொடுத்தது", hi: "दिया", mr: "दिले", en: "paid" }[l] || "paid") : ({ ta: "கடன்", hi: "उधार", mr: "उधार", en: "credit" }[l] || "credit");
+      return who + ", " + amt + " " + rs + " " + cr;
+    }
+    const base = (item + q).trim() + (item || q ? ", " : "") + amt + " " + rs;
+    return e.type === "expense" ? ex + " " + base : base;
+  }
+  /** sounds + words after a save; the green check and the count-up are drawn by render() */
+  function feedback(entries) {
+    const list = (entries || []).filter(Boolean);
+    if (!list.length) return;
+    ding();
+    speak(list.slice(0, 3).map(spokenEntry).join(". "));
+  }
+  /** call BEFORE render(): the new rows get a green check and the totals count up */
+  function markSaved(ids) {
+    state.justSaved = new Set(ids || []);
+    state.animTotals = true;
+    state.animCredit = true;
+    clearTimeout(markSaved._t);
+    markSaved._t = setTimeout(() => { state.justSaved = null; }, 2400);
+  }
+  let _countRaf = 0;
+  /** totals tick up from the old number to the new one (~400 ms); skipped for reduced motion / automation */
+  function countUpTotals(vals) {
+    const prev = state.lastTotals;
+    state.lastTotals = vals;
+    if (!state.animTotals) return;
+    state.animTotals = false;
+    if (!prev || prev.date !== vals.date || reducedMotion() || navigator.webdriver) return;
+    const keys = Object.keys(vals.n).filter((k) => prev.n[k] != null && prev.n[k] !== vals.n[k] && !vals.skip[k]);
+    if (!keys.length) return;
+    cancelAnimationFrame(_countRaf);
+    const t0 = performance.now(), DUR = 420;
+    const step = (now) => {
+      const f = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - f, 3);
+      keys.forEach((k) => {
+        const el = document.getElementById(k);
+        if (!el) return;
+        el.textContent = formatMoney(f >= 1 ? vals.n[k] : prev.n[k] + (vals.n[k] - prev.n[k]) * e);
+      });
+      if (f < 1) _countRaf = requestAnimationFrame(step);
+    };
+    _countRaf = requestAnimationFrame(step);
+    keys.forEach((k) => { const el = document.getElementById(k); if (el) { el.classList.remove("tick"); void el.offsetWidth; el.classList.add("tick"); } });
+  }
+  /** big friendly "didn't get it" card with a retry mic (no technical text) */
+  function showNotUnderstood() {
+    const c = document.getElementById("nuCard");
+    if (!c) { toast(S("புரியல, மீண்டும் சொல்லுங்க", "Didn't get it, say again")); return; }
+    c.hidden = false;
+    state.nuShown = true;
+    speak(P("புரியல, மீண்டும் சொல்லுங்க", "Didn't get it, say again"));
+    buzz();
+  }
+  function hideNotUnderstood() {
+    const c = document.getElementById("nuCard");
+    if (c) c.hidden = true;
+    state.nuShown = false;
+  }
+  function setTyping(on) {
+    document.body.classList.toggle("typing", !!on);
+    const b = document.getElementById("btnTypeToggle");
+    if (b) b.setAttribute("aria-expanded", on ? "true" : "false");
+    if (on) setTimeout(() => { const q = document.getElementById("quickEntry"); if (q && q.focus) q.focus({ preventScroll: false }); }, 60);
+  }
+  /** v19.4 preview 5: tactile taps — a 10 ms buzz (if supported and not switched off) + a quick ripple; the press-down scale is pure CSS */
+  const TAP_SEL = "button, [role=button], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row";
+  function bindTactile() {
+    document.addEventListener("pointerdown", (ev) => {
+      const t = ev.target && ev.target.closest ? ev.target.closest(TAP_SEL) : null;
+      if (!t || t.disabled) return;
+      if (!state.settings || state.settings.haptics !== false) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ } }
+      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      try {
+        const r = t.getBoundingClientRect();
+        const d = Math.max(r.width, r.height) * 1.6;
+        const sp = document.createElement("span");
+        sp.className = "ripple";
+        sp.style.cssText = "width:" + d + "px;height:" + d + "px;left:" + (ev.clientX - r.left - d / 2) + "px;top:" + (ev.clientY - r.top - d / 2) + "px";
+        t.classList.add("rip-host");
+        t.appendChild(sp);
+        setTimeout(() => { sp.remove(); if (!t.querySelector(".ripple")) t.classList.remove("rip-host"); }, 480);
+      } catch (e) { /* ignore */ }
+    }, { passive: true });
   }
 
   function toast(msg, opts) {
@@ -391,6 +634,8 @@
     const undoBtn = document.getElementById("toastUndo");
     const editBtn = document.getElementById("toastEdit");
     msgEl.innerHTML = opts.html ? msg : msgHtml(msg);
+    const pcb0 = document.getElementById("toastPay");
+    if (pcb0) pcb0.hidden = true;
     if (undoBtn) undoBtn.hidden = !(opts.undo && (state.undoAction || state.undoEntry));
     if (editBtn) editBtn.hidden = !(opts.edit && state.lastSavedIds && state.lastSavedIds.length);
     el.classList.add("show");
@@ -407,6 +652,8 @@
         if (undoBtn) undoBtn.hidden = true;
       }
       if (editBtn) editBtn.hidden = true;
+      const pcb = document.getElementById("toastPay");
+      if (pcb) pcb.hidden = true;
     }, ms);
   }
 
@@ -418,6 +665,8 @@
     if (u) u.hidden = true;
     const e = document.getElementById("toastEdit");
     if (e) e.hidden = true;
+    const pcb = document.getElementById("toastPay");
+    if (pcb) pcb.hidden = true;
   }
 
   function undoLast() {
@@ -539,6 +788,14 @@
     card.classList.toggle("masked", profitHidden());
 
     const pay = L.paymentBreakdown(state.entries, state.date);
+    // v19.4 preview 3: Credit due (everything still owed to us in the credit book) + today's UPI sales
+    let creditDue = 0;
+    try { creditDue = (L.kadanBook(state.entries, state.settings.kadanPay) || []).reduce((a, g) => a + (Number(g.owed) || 0), 0); } catch (err) { creditDue = 0; }
+    const cEl = document.getElementById("totCredit");
+    if (cEl) cEl.textContent = formatMoney(L.roundMoney ? L.roundMoney(creditDue) : creditDue);
+    const uEl = document.getElementById("totUpi");
+    if (uEl) uEl.textContent = formatMoney(pay.upi);
+    countUpTotals({ date: state.date, n: { totIncome: t.income, totExpense: t.expense, totUpi: pay.upi, totProfit: t.profit }, skip: { totProfit: profitHidden() } });
     document.getElementById("payLine").innerHTML =
       `<span>${TL("ரொக்கம்", "Cash")} ${formatMoney(pay.cash)}</span>` +
       `<span>UPI ${formatMoney(pay.upi)}</span>` +
@@ -546,6 +803,7 @@
 
     document.getElementById("panelToday").hidden = state.tab !== "Today";
     document.getElementById("panelKadan").hidden = state.tab !== "Kadan";
+    placeVoiceZone();
     document.getElementById("panelSummary").hidden = state.tab !== "Summary";
     document.getElementById("panelShop").hidden = state.tab !== "Shop";
     renderBizHint();
@@ -612,6 +870,15 @@
     }).join("");
   }
 
+  /** v19.4 preview 3: "10:12 AM" for the GPay-style row sub line (from createdAt) */
+  function rowTime(e) {
+    try {
+      const d = new Date(e.createdAt);
+      if (!e.createdAt || Number.isNaN(d.getTime())) return "";
+      const t = d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true }).replace(/\s?(am|pm)/i, (m) => " " + m.trim().toUpperCase());
+      return `<span class="tm">${escapeHtml(t)}</span>`;
+    } catch (err) { return ""; }
+  }
   function renderList() {
     const pf = String(state.personFilter || "").trim().toLowerCase();
     const pfk = L.nameKey(state.personFilter);
@@ -660,11 +927,11 @@
         ? `<button type="button" class="qty-btn" data-act="qty" data-delta="-1" data-id="${escapeHtml(e.id)}">−</button><button type="button" class="qty-btn" data-act="qty" data-delta="1" data-id="${escapeHtml(e.id)}">+</button>`
         : "";
       const isOpen = state.openRow === e.id;
-      return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
+      return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}${state.justSaved && state.justSaved.has(e.id) ? " saved-ok" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
         <div class="row-main">
           <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
           <div class="row-sub">
-            <span class="row-top"><span class="kind">${kind}</span>${pay}${adj}</span>
+            <span class="row-top"><span class="kind">${kind}</span>${pay}${rowTime(e)}${adj}</span>
             <span class="row-meta">${qtyBit}${calcBit}${veh}${cust}${note}${fx}</span>
           </div>
         </div>
@@ -740,17 +1007,15 @@
     const t = L.computeTotals(state.entries, d);
     const pay = L.paymentBreakdown(state.entries, d);
     document.getElementById("eodCard").innerHTML =
-      `${H("இன்றைய சுருக்கம்", "End-of-day summary")}<div class="help">${escapeHtml(formatDateTa(d))}</div>
-       <p style="font-weight:700;margin:10px 0 6px">${escapeHtml(shopTitle())}</p>
-       <div>${TL("வரவு", "Income")}: <strong>${formatMoney(t.income)}</strong></div>
-       <div>${TL("செலவு", "Expense")}: <strong>${formatMoney(t.expense)}</strong></div>
-       <div>${TL("லாபம்", "Profit")}: <strong>${profitText(t.profit)}</strong></div>
+      `<div class="eod-k"><span>${TL("இன்றைய லாபம்", "Today's profit")}</span><span class="eod-date">${escapeHtml(formatDateTa(d))}</span></div>
+       <div class="eod-v${!profitHidden() && t.profit < 0 ? " neg" : ""}">${profitText(t.profit)}</div>
+       <div class="eod-stats"><div class="in"><span class="k">${TL("வரவு", "Income")}</span><b>${formatMoney(t.income)}</b></div><div class="ex"><span class="k">${TL("செலவு", "Expense")}</span><b>${formatMoney(t.expense)}</b></div></div>
        <div class="pay-line">
          <span>${TL("ரொக்கம்", "Cash")} ${formatMoney(pay.cash)}</span>
          <span>UPI ${formatMoney(pay.upi)}</span>
          <span>${TL("கடன்", "Credit")} ${formatMoney(pay.credit)}</span>
        </div>
-       <div style="margin-top:8px;color:var(--muted)">${TL("நிலுவைக் கடன்", "Unpaid credit")}: ${formatMoney(pay.unpaidCredit)}</div>`;
+       <div class="eod-un">${TL("நிலுவைக் கடன்", "Unpaid credit")}: ${formatMoney(pay.unpaidCredit)}</div>`;
     document.getElementById("weekCard").innerHTML = rangeCard("இந்த வாரம்", "This week", L.startOfWeek(d), L.endOfWeek(d));
     document.getElementById("monthCard").innerHTML = rangeCard("இந்த மாதம்", "This month", L.startOfMonth(d), L.endOfMonth(d));
     const top = L.topSelling(state.entries, L.startOfMonth(d), L.endOfMonth(d), 8);
@@ -802,7 +1067,7 @@
     const name = m.nameTa || m.nameEn;
     const shown = curLang() === "en" ? (m.nameEn || name) : (curLang() === "ta" ? name : (L.itemLabel(m.nameTa, curLang()) !== m.nameTa ? L.itemLabel(m.nameTa, curLang()) : (m.nameEn || name)));
     const addQty = Math.max(1, Number(qtyOverride != null ? qtyOverride : 1) || 1);
-    const pm = state.menuPay === "upi" ? "upi" : "cash"; // v18: the Cash / UPI switch above the menu tiles
+    const pm = curPay(); // v18: the Cash / UPI switch above the menu tiles
     const pmTag = pm === "upi" ? " · UPI" : "";
     const existing = state.entries.find((e) =>
       e.date === state.date &&
@@ -820,8 +1085,10 @@
       const result = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
       state.undoAction = { kind: "revert", id: existing.id, prev };
       state.lastSavedIds = [existing.id];
+      markSaved([existing.id]);
       applyLedger(result, null, { skipToast: true });
       toast(savedToast(shown + " × " + qty + pmTag), { undo: true, edit: true });
+      feedback([{ type: "income", item: name, qty: addQty, unitPrice: price, amount: addQty * price }]);
       return;
     }
     const result = led.add({
@@ -837,9 +1104,11 @@
     if (result.ok && result.entry) {
       state.undoAction = { kind: "remove", id: result.entry.id };
       state.lastSavedIds = [result.entry.id];
+      markSaved([result.entry.id]);
     }
     applyLedger(result, null, { skipToast: true });
     toast(savedToast(shown + " × " + addQty + pmTag), { undo: true, edit: true });
+    if (result.ok && result.entry) feedback([result.entry]);
   }
 
   function setMenuQty(n) {
@@ -912,6 +1181,7 @@
   }
 
   function showVoiceError(code) {
+    if (code === "no-speech" || code === "aborted") { showNotUnderstood(); return; }
     const msg = L.voiceErrorMessage(code);
     const l = curLang();
     const primary = msg[l] || msg.en;
@@ -934,13 +1204,17 @@
     const en = document.getElementById("micLabelEn");
     if (!ta) return;
     let pair = ["பேசு", "Speak"];
-    if (state.listening) pair = ["நிறுத்து", "Stop"];
+    if (state.listening) pair = ["சொல்லுங்க…", "Tap when done"];
     else if ((state.settings.voiceMode || "tap") === "hold") pair = ["பிடித்து பேசு", "Hold & speak"];
     ta.textContent = P(pair[0], pair[1]);
     if (en) {
       en.textContent = pair[1];
       en.hidden = curLang() === "en" || P(pair[0], pair[1]) === pair[1];
     }
+    const c1 = document.getElementById("micCredit");
+    if (c1) c1.classList.toggle("listening", !!state.listening);
+    const c2 = document.getElementById("micCreditLabel");
+    if (c2) { c2.textContent = P(pair[0], pair[1]); const c3 = document.getElementById("micCreditLabelEn"); if (c3) { c3.textContent = pair[1]; c3.hidden = curLang() === "en" || P(pair[0], pair[1]) === pair[1]; } }
   }
 
   /* ---------- v9: listening state (SpeechRecognition events only — no second mic stream) ---------- */
@@ -954,6 +1228,8 @@
     const box = document.getElementById("listenState");
     const mic = document.getElementById("micBig");
     if (mic) mic.classList.toggle("hearing", phase === "hearing");
+    const mic2 = document.getElementById("micCredit");
+    if (mic2) mic2.classList.toggle("hearing", phase === "hearing");
     const wrap = document.getElementById("levelWrap");
     if (wrap) wrap.hidden = !phase;
     const meter = document.getElementById("levelMeter");
@@ -1032,7 +1308,7 @@
     showLive();
     if (!was) return;
     if (text) runCommand(text, { source: "voice", speechConfidence: state.speechConfidence });
-    else if (reason && reason !== "user") showVoiceError(reason === true ? "no-speech" : reason);
+    else if (reason) showVoiceError(reason === true || reason === "user" ? "no-speech" : reason);
   }
 
   /**
@@ -1041,6 +1317,7 @@
    */
   function startListen() {
     hideVoiceError();
+    hideNotUnderstood();
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     const unsup = L.unsupportedVoiceCode(navigator.userAgent || "", !!SR);
     if (unsup) {
@@ -1281,7 +1558,7 @@
         toast(S("விலையைப் போடவும் (கிலோ விலை அல்லது மொத்தம்)", "Enter the price (per unit or total)"));
         return false;
       }
-      openConfirmation(raw);
+      if (opts.source === "voice") showNotUnderstood(); else openConfirmation(raw);
       return false;
     }
     // v15: an item that is not in the menu / known words and has no podu / kazhi: ask, don't guess income
@@ -1335,6 +1612,8 @@
         continue;
       }
       let data = L.parsedToEntry(parsed, state.date);
+      // v19.4 preview 5: a sale with no payment word is UPI by default; "cash" / "ரொக்கம்" said or typed keeps it Cash (credit / UPI words are untouched)
+      if (data.type === "income" && data.payMode === "cash" && curPay() === "upi" && !L.saysCash(raw)) data = Object.assign({}, data, { payMode: "upi" });
       const member = staffFor(parsed);
       if (member) {
         const wr = L.recordWage(state.settings.wages, state.settings.staff, {
@@ -1390,7 +1669,7 @@
       return true;
     }
     if (!ids.length && !oweCount && !payIds.length) {
-      openConfirmation(raw);
+      if (opts.source === "voice") showNotUnderstood(); else openConfirmation(raw);
       return false;
     }
     state.undoEntry = null;
@@ -1398,11 +1677,18 @@
     state.lastSavedIds = ids.slice();
     if (last) state.entries = last.entries;
     saveStore();
+    markSaved(ids.concat(payIds));
     render();
     if (q && opts.source !== "voice") q.value = "";
+    if (opts.source !== "voice") setTyping(false);
     hideCalc();
     const nSaved = saved.length + oweCount + payIds.length;
     if (nSaved) buzz();
+    if (saved.length) feedback(saved);
+    else if (payIds.length) {
+      const pr = L.normalizeKadanPay(state.settings.kadanPay).filter((x) => payIds.indexOf(x.id) >= 0);
+      feedback(pr.map((x) => ({ type: "income", item: "", customerName: x.name, category: "received-from", amount: x.amount })));
+    }
     const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
     // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
@@ -1424,7 +1710,46 @@
       html += '<span class="t-warn">' + escapeHtml(S("புரியவில்லை, சேமிக்கவில்லை", "Not understood, not saved")) + ": " + escapeHtml(L.clipText(skipped.join(" · "), 50)) + "</span>";
     }
     toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });
+    showPayChip(saved);
     return true;
+  }
+
+  /** v19.4 preview 5: after a voice / typed save, a small chip in the toast: "UPI ✓ · change to Cash" (one tap flips those entries; the toast's own 5 s Undo stays) */
+  function showPayChip(saved) {
+    const chip = document.getElementById("toastPay");
+    if (!chip) return;
+    const rows = (saved || []).filter((e) => e && (e.type === "income" || e.type === "expense") && (L.payModeOf(e) === "upi" || L.payModeOf(e) === "cash"));
+    const modes = new Set(rows.map((e) => L.payModeOf(e)));
+    if (!rows.length || modes.size !== 1 || rows.length !== (saved || []).length) { chip.hidden = true; state.payChip = null; return; }
+    state.payChip = { ids: rows.map((e) => e.id), mode: [...modes][0] };
+    paintPayChip();
+  }
+  function paintPayChip() {
+    const chip = document.getElementById("toastPay");
+    const pc = state.payChip;
+    if (!chip || !pc) return;
+    const now = pc.mode === "upi" ? "UPI" : S("ரொக்கம்", "Cash");
+    const other = pc.mode === "upi" ? H("→ ரொக்கம்", "→ Cash") : H("→ UPI", "→ UPI");
+    chip.innerHTML = '<span class="pc-now">' + escapeHtml(now) + ' ✓</span><span class="pc-sw">' + other + "</span>";
+    chip.hidden = false;
+  }
+  function flipPayChip() {
+    const pc = state.payChip;
+    if (!pc) return;
+    const to = pc.mode === "upi" ? "cash" : "upi";
+    let entries = state.entries;
+    for (const id of pc.ids) {
+      const r = ledger().edit(id, { payMode: to });
+      if (r.ok) { entries = r.entries; state.entries = r.entries; }
+    }
+    pc.mode = to;
+    saveStore();
+    render();
+    paintPayChip();
+    // keep the toast (and its Undo) up for another full window
+    const msg = document.getElementById("toastMsg");
+    toast(msg ? msg.innerHTML : "", { html: true, undo: true, edit: true, ms: UNDO_MS });
+    paintPayChip();
   }
 
   /* ---------- v8: calculator card (math with no add / expense word) ---------- */
@@ -1444,7 +1769,7 @@
     if (!m) return;
     if (gated("add-entry", { date: state.date }, () => saveCalc(type), "addPast")) return;
     const amount = Math.abs(Number(m.result));
-    const res = ledger().add({ type, date: state.date, item: type === "income" ? "வரவு" : "செலவு", amount, calc: m.text, payMode: "cash" });
+    const res = ledger().add({ type, date: state.date, item: type === "income" ? "வரவு" : "செலவு", amount, calc: m.text, payMode: defaultPayFor(type) });
     if (!res.ok) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
     state.entries = res.entries;
     state.undoEntry = null;
@@ -1580,7 +1905,7 @@
     document.getElementById("bulkToggle").checked = useBulk;
     document.getElementById("bulkBox").hidden = !useBulk;
     document.getElementById("vehicleWrap").hidden = type !== "expense";
-    state.formPay = seed ? L.payModeOf(seed) : "cash";
+    state.formPay = seed ? L.payModeOf(seed) : defaultPayFor(type);
     syncPayChips();
     document.getElementById("formError").textContent = "";
     updateHints();
@@ -1771,7 +2096,9 @@
       return;
     }
     if (isEdit) audit("edit", state.entries.find((e) => e.id === id), result.entry);
+    if (!isEdit && result.entry) markSaved([result.entry.id]);
     applyLedger(result, savedToast());
+    if (!isEdit && result.entry) feedback([result.entry]);
     closeForm();
   }
 
@@ -2553,9 +2880,16 @@
       kind: "verify", reason: "pinoff",
       cb: () => { state.settings.pin = null; state.pinUnlockedAt = 0; saveStore(); render(); renderPinSettings(); toast(S("PIN நிறுத்தப்பட்டது", "PIN turned off")); }
     }));
-    document.querySelector(".tot.profit").addEventListener("click", () => {
+    const heroEl = document.querySelector(".tot.profit");
+    const heroGo = () => {
       if (profitHidden()) withPin("profit", {}, () => render(), "profit");
-    });
+      else setTab("Summary"); // v19.4 preview 5: tapping the hero opens the report (Summary asks for the PIN in worker mode)
+    };
+    heroEl.addEventListener("click", heroGo);
+    heroEl.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); heroGo(); } });
+    // v19.4 preview 3: hero "Report ›" opens Summary (setTab asks for the profit PIN in worker mode); the Credit card opens the Credit tab
+    const credCard = document.getElementById("totCreditCard");
+    if (credCard) credCard.addEventListener("click", () => setTab("Kadan"));
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) { state.hiddenAt = Date.now(); return; }
       // away for more than a minute (phone locked, other app): lock again
@@ -2812,14 +3146,33 @@
     enforceOneBanner();
   }
 
+  /** v19.4 preview: never backed up → remind only once the oldest entry is 3+ days old. */
+  function neverBackedUpOld() {
+    const ds = (state.entries || []).filter((e) => e && !e.deleted && e.date).map((e) => String(e.date)).sort();
+    if (!ds.length) return false;
+    const a = Date.parse(ds[0] + "T00:00:00Z"), b = Date.parse(L.todayISO() + "T00:00:00Z");
+    return Math.round((b - a) / 86400000) >= 3;
+  }
   function renderBanners() {
     const b = document.getElementById("backupBanner");
     if (!b) return;
     const storageShown = renderStorageBanner();
-    const due = !storageShown && L.backupReminderDue(state.settings, state.entries.length);
+    // v19.4 preview: only every few days (3+ days since the last backup; never backed up = after 3 days with entries), one slim line
+    const bkDays = L.daysSinceBackup(state.settings);
+    const due = !storageShown && L.backupReminderDue(state.settings, state.entries.length) && (bkDays == null ? neverBackedUpOld() : bkDays >= 3);
     // one nudge at a time (storage warning > backup reminder > install offer): the backup reminder wins over the install offer (keeps the screen free for the shop)
     document.getElementById("installBanner").hidden = !(state.installEvt && state.installOffer) || due || storageShown;
     if (!due) { b.hidden = true; b.innerHTML = ""; return; }
+    b.classList.add("slim");
+    const bkTa = bkDays == null ? P("இன்னும் காப்பு இல்லை", "No backup yet") : bkDays + " " + P("நாளா காப்பு இல்லை", "days without backup");
+    const bkEn = bkDays == null ? "No backup yet" : bkDays + " days without backup";
+    b.innerHTML = `<div class="bk-text"><span class="bi" style="align-items:flex-start"><span class="ta">${escapeHtml(bkTa)}</span>${curLang() === "en" ? "" : `<span class="en">${escapeHtml(bkEn)}</span>`}</span></div>
+      <div class="sys-btns">
+        <button type="button" class="ok" id="backupNow">${H("காப்பு எடு", "Back up")}</button>
+        <button type="button" class="ghost" id="backupLater" aria-label="${escapeHtml(S("மூடு", "Dismiss"))}">✕</button>
+      </div>`;
+    b.hidden = false;
+    return;
     const days = L.daysSinceBackup(state.settings);
     const info = days == null
       ? H("இன்னும் காப்பு இல்லை — பதிவுகள் இந்த போனில் மட்டும்", "No backup yet — entries are only on this phone")
@@ -3059,7 +3412,7 @@
     const led = ledger();
     const actions = [];
     const ids = [];
-    const pm = state.menuPay === "upi" ? "upi" : "cash";
+    const pm = curPay();
     for (const line of c.lines) {
       const m = (state.settings.menu || []).find((x) => x.id === line.menuId);
       if (!m || !Number(m.price)) continue;
@@ -3957,7 +4310,7 @@
     el.innerHTML = foodIcon(inp.value, "", type === "expense" ? "expense" : "income");
   }
   const ACCENT_NAMES = {
-    brown: ["பழுப்பு", "Brown"], green: ["பச்சை", "Green"], blue: ["நீலம்", "Blue"], maroon: ["மெரூன்", "Maroon"]
+    brown: ["பழுப்பு", "Brown"], green: ["பச்சை", "Green"], blue: ["நீலம்", "Blue"], purple: ["ஊதா", "Purple"], maroon: ["மெரூன்", "Maroon"]
   };
   function syncTheme() {
     const T = window.KadaiTheme;
@@ -4458,16 +4811,28 @@
     const people = peopleList();
     const t = L.twoWayTotals(people);
     const f = state.kfilter || "all";
-    const v = state.kview || "book";
+    const v = state.kview || (simpleOn() ? "people" : "book");
     const pill = (id, label, n) => '<button type="button" data-kfilter="' + id + '" class="' + (f === id ? "on" : "") + '" aria-pressed="' + (f === id) + '">' + label + " (" + n + ")</button>";
     const vbtn = (id, ico, label) => '<button type="button" data-kview="' + id + '" class="' + (v === id ? "on" : "") + '" aria-pressed="' + (v === id) + '"><span aria-hidden="true">' + ico + "</span> " + label + "</button>";
     box.innerHTML =
       '<div class="tw-tiles">' +
-      '<button type="button" class="tw-tile rec' + (f === "owe-me" ? " sel" : "") + '" data-kfilter="owe-me" id="twRecTile"><span class="tw-lab">' + H("அவர்கள் தரணும்", "They owe me") + '</span><span class="tw-amt" id="twRec">' + escapeHtml(formatMoney(t.receivable)) + '</span><span class="tw-sub">' + t.receivableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
-      '<button type="button" class="tw-tile pay' + (f === "i-owe" ? " sel" : "") + '" data-kfilter="i-owe" id="twPayTile"><span class="tw-lab">' + H("நான் கொடுக்கணும்", "I owe them") + '</span><span class="tw-amt" id="twPay">' + escapeHtml(formatMoney(t.payable)) + '</span><span class="tw-sub">' + t.payableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
+      '<button type="button" class="tw-tile rec' + (f === "owe-me" ? " sel" : "") + '" data-kfilter="owe-me" id="twRecTile"><span class="tw-lab">' + (simpleOn() ? H("நமக்கு வர வேண்டியது", "They owe me") : H("அவர்கள் தரணும்", "They owe me")) + '</span><span class="tw-amt" id="twRec">' + escapeHtml(formatMoney(t.receivable)) + '</span><span class="tw-sub">' + t.receivableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
+      '<button type="button" class="tw-tile pay' + (t.payable > 0 ? "" : " zero") + (f === "i-owe" ? " sel" : "") + '" data-kfilter="i-owe" id="twPayTile"><span class="tw-lab">' + H("நான் கொடுக்கணும்", "I owe them") + '</span><span class="tw-amt" id="twPay">' + escapeHtml(formatMoney(t.payable)) + '</span><span class="tw-sub">' + t.payableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
       "</div>" +
       '<div class="tw-views" id="twViews">' + vbtn("book", "📒", H("கடன் புத்தகம்", "Credit book")) + vbtn("people", "👥", H("மக்கள்", "People")) + vbtn("timeline", "🕒", H("பரிவர்த்தனை", "Timeline")) + "</div>" +
       '<div class="tw-pills" id="twPills"' + (v === "book" ? " hidden" : "") + ">" + pill("all", H("எல்லோரும்", "All"), t.all) + pill("owe-me", H("அவர்கள் தரணும்", "They owe me"), t.receivableCount) + pill("i-owe", H("நான் கொடுக்கணும்", "I owe them"), t.payableCount) + "</div>";
+    if (state.animCredit) {
+      state.animCredit = false;
+      const prevR = state.lastTwRec;
+      if (prevR != null && prevR !== t.receivable && !reducedMotion() && !navigator.webdriver) {
+        const el = document.getElementById("twRec");
+        const t0 = performance.now(), DUR = 420;
+        const tick = (now) => { const f = Math.min(1, (now - t0) / DUR), e = 1 - Math.pow(1 - f, 3); el.textContent = formatMoney(f >= 1 ? t.receivable : prevR + (t.receivable - prevR) * e); if (f < 1) requestAnimationFrame(tick); };
+        requestAnimationFrame(tick);
+        el.classList.add("tick");
+      }
+    }
+    state.lastTwRec = t.receivable;
     const setH = (id, h) => { const el = document.getElementById(id); if (el) el.hidden = h; };
     setH("kadanBookWrap", v !== "book");
     setH("peopleView", v !== "people");
@@ -4494,7 +4859,7 @@
         const cls = p.owedToMe > 0 ? "rec" : p.iOwe > 0 ? "pay" : "ok";
         const last = p.txs[0];
         return '<button type="button" class="pp-row" data-person="' + escapeHtml(p.name) + '">' + avHtml(p.name, p.key) +
-          '<span class="pp-main"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(last ? fmtDMY(last.date) + " · " + p.count + " " + P("பதிவு", "entries") : "") + (r ? " · ⏰ " + escapeHtml(fmtDMY(r.due)) : "") + "</small></span>" +
+          '<span class="pp-main"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(last ? fmtDMY(last.date) + (simpleOn() ? "" : " · " + p.count + " " + P("பதிவு", "entries")) : "") + (r ? " · ⏰ " + escapeHtml(fmtDMY(r.due)) : "") + "</small></span>" +
           '<span class="pp-amt ' + cls + '">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "<small>" + escapeHtml(balWord(p)) + "</small></span></button>";
       }).join("") + "</div>";
     }
@@ -4581,10 +4946,10 @@
       '<div class="pl-bal ' + cls + '" id="plBal"><span class="pl-lab">' + label + '</span><span class="pl-amt" id="plAmt">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "</span></div>" +
       (rem ? '<div class="pl-rem" id="plRem"><span>⏰ ' + escapeHtml(P("நினைவூட்டல்", "Reminder")) + ": " + escapeHtml(fmtDMY(rem.due)) + (rem.note ? " · " + escapeHtml(L.clipText(rem.note, 30)) : "") + '</span><button type="button" data-plremdel="' + escapeHtml(rem.id) + '" aria-label="' + escapeHtml(S("நீக்கு", "Delete")) + '">✕</button></div>' : "") +
       '<div class="pl-actions">' +
-      '<button type="button" class="gave" data-plact="gave" id="plGave">＋ ' + H("கொடுத்தேன்", "Gave") + "</button>" +
-      '<button type="button" class="got" data-plact="got" id="plGot">＋ ' + H("வந்தது", "Got") + "</button>" +
-      '<button type="button" data-plact="remind" id="plRemind">⏰ ' + H("நினைவூட்டல்", "Reminder") + "</button>" +
-      '<a class="wa" id="plWa" href="' + escapeHtml(href) + '" target="_blank" rel="noopener">💬 ' + H("WhatsApp நினைவூட்டல்", "WhatsApp reminder") + "</a></div>" +
+      '<button type="button" class="gave" data-plact="gave" id="plGave">＋ ' + (simpleOn() ? H("கடன் கொடு", "Give") : H("கொடுத்தேன்", "Gave")) + "</button>" +
+      '<button type="button" class="got" data-plact="got" id="plGot">＋ ' + (simpleOn() ? H("வாங்கு", "Received") : H("வந்தது", "Got")) + "</button>" +
+      '<button type="button" class="pl-sec" data-plact="remind" id="plRemind">⏰ ' + H("நினைவூட்டல்", "Reminder") + "</button>" +
+      '<a class="wa pl-sec" id="plWa" href="' + escapeHtml(href) + '" target="_blank" rel="noopener">💬 ' + (simpleOn() ? "WhatsApp" : H("WhatsApp நினைவூட்டல்", "WhatsApp reminder")) + "</a></div>" +
       '<div class="pl-actions2"><button type="button" data-plact="owe" id="plOwe">＋ ' + H("நான் கொடுக்கணும்", "I owe") + '</button><button type="button" data-plact="phone" id="plPhone">📱 ' + H("எண்", "Number") + "</button></div>" +
       '<div id="plList">' + list + "</div></div>";
     el.hidden = false;
@@ -4617,7 +4982,7 @@
       { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
       { html: H("சேமி", "Save"), cls: "ok", id: "mvSave", fn: () => submitMove() }
     ]);
-    setTimeout(() => { const a = document.getElementById(state.mv.name ? "mvAmt" : "mvName"); if (a) a.focus(); }, 60);
+    setTimeout(() => { const a = document.getElementById(state.mv && state.mv.name ? "mvAmt" : "mvName"); if (a) a.focus(); }, 60);
   }
   function submitMove() {
     const mv = state.mv;
@@ -4678,8 +5043,10 @@
     state.lastSavedIds = [];
     state.mv = null;
     saveStore();
+    markSaved([]);
     render();
     toast(savedToast(toastTxt), { undo: true });
+    if (mv.kind !== "owe") feedback([{ type: mv.kind === "gave" ? "expense" : "income", item: "", customerName: name, category: mv.kind === "gave" ? "paid-to" : "received-from", amount }]);
     return true;
   }
   function deleteTx(id) {
@@ -4833,6 +5200,7 @@
     render();
     applyStaticLang();
     if (apply) toast(S("கடை தயார் ✓", "Shop ready ✓"));
+    maybeIntro();
   }
   function notesRead() {
     const o = {};
@@ -4855,7 +5223,7 @@
       if (df.status === "even") return "✅ " + H("கல்லா சரியாக உள்ளது", "Cash box matches");
       return (df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")) + " <strong>" + escapeHtml(formatMoney(Math.abs(df.diff))) + "</strong>";
     };
-    const body = `<div class="modal-q">🌙 ${H("நாளை முடி", "Close day")} — ${escapeHtml(formatDateTa(d))}</div>
+    const body = `<div class="modal-q">🌙 ${H("கணக்கு முடி", "Close day")} — ${escapeHtml(formatDateTa(d))}</div>
       <div class="galla-line"><span>${TL("இருக்க வேண்டிய ரொக்கம்", "Expected cash")}</span><strong>${escapeHtml(formatMoney(g.expected))}</strong></div>
       <label class="lab" for="cdActual">${H("கையில் உள்ள ரொக்கம் (எண்ணியது)", "Cash counted in hand")}</label>
       <input class="full" id="cdActual" inputmode="decimal" autocomplete="off" value="${g.actual == null ? "" : escapeHtml(String(g.actual))}">
@@ -5052,7 +5420,11 @@
       b.addEventListener("click", () => {
         setLanguage(b.getAttribute("data-firstlang"));
         document.getElementById("langFirst").hidden = true;
+        state.settings.guidePending = true; // v19.4 preview 7: a brand-new install gets the 3-step guide (and not the "What's new" card)
+        state.settings.introV194 = true;
+        saveStore();
         if (L.shopWizardNeeded(state.settings, rawEntries(), true)) showWizard();
+        else maybeIntro();
       });
     });
     document.getElementById("bulkToggle").addEventListener("change", () => {
@@ -5119,11 +5491,12 @@
       if (!b) return;
       state.menuPay = b.getAttribute("data-mpay") === "upi" ? "upi" : "cash";
       document.querySelectorAll("#menuPaySeg [data-mpay]").forEach((x) => {
-        const on = x.getAttribute("data-mpay") === state.menuPay;
+        const on = x.getAttribute("data-mpay") === curPay();
         x.classList.toggle("on", on);
         x.setAttribute("aria-pressed", on ? "true" : "false");
       });
     });
+    bindTactile();
     (function bindMenuGestures() {
       const grid = document.getElementById("menuGrid");
       let pressTimer = null;
@@ -5228,7 +5601,7 @@
     document.getElementById("sysBanners").addEventListener("click", (e) => {
       if (e.target.closest("#backupNow")) backupNow("share");
       else if (e.target.closest("#backupLater")) {
-        state.settings.backupSnoozeUntil = new Date(Date.now() + 4 * 3600000).toISOString();
+        state.settings.backupSnoozeUntil = new Date(Date.now() + 3 * 86400000).toISOString(); /* v19.4 preview: dismiss = quiet for 3 days */
         saveStore();
         renderBanners();
       }
@@ -5416,6 +5789,7 @@
     }
     showLive();
     if (!state.settings.lang) document.getElementById("langFirst").hidden = false;
+    else maybeIntro();
   }
 
   /* ---------- v7: language switch ---------- */
@@ -5426,7 +5800,7 @@
     return state.settings.simpleUI !== false;
   }
   /** Small English lines under labels: full screen → showEnSub (default ON); simple screen → simpleEnSub (default OFF). */
-  function enSubOn() { return simpleOn() ? state.settings.simpleEnSub === true : state.settings.showEnSub !== false; }
+  function enSubOn() { return simpleOn() ? state.settings.simpleEnSub !== false : state.settings.showEnSub !== false; }
   function renderSimple() {
     const on = simpleOn();
     const b = document.body;
@@ -5434,6 +5808,19 @@
     b.classList.toggle("not-today", state.date !== L.todayISO());
     const cb = document.getElementById("setSimpleUI");
     if (cb) cb.checked = state.settings.simpleUI !== false;
+    b.classList.toggle("show-items", state.settings.showItems === true);
+    b.classList.toggle("on-today", state.tab === "Today");
+    const dp = document.getElementById("setDefaultPay");
+    if (dp) dp.value = state.settings.defaultPay === "cash" ? "cash" : "upi";
+    const hp = document.getElementById("setHaptics");
+    if (hp) hp.checked = state.settings.haptics !== false;
+    const sdn = document.getElementById("setSound");
+    if (sdn) sdn.checked = state.settings.sound !== false;
+    const spk = document.getElementById("setSpeakBack");
+    if (spk) spk.checked = state.settings.speakBack !== false;
+    document.querySelectorAll("#menuPaySeg [data-mpay]").forEach((x) => { const on = x.getAttribute("data-mpay") === curPay(); x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    const ci = document.getElementById("setShowItems");
+    if (ci) ci.checked = state.settings.showItems === true;
     const g = document.getElementById("langQuickGlyph");
     if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म" })[curLang()] || "அ";
     const nm = document.getElementById("navMore");
@@ -5441,7 +5828,7 @@
     renderMoreBadges();
     // Cash / UPI switch: only for shops that use UPI (a UPI entry in the last 30 days, or the switch already on UPI)
     const since = L.addDaysISO ? L.addDaysISO(L.todayISO(), -30) : "";
-    const upi = state.menuPay === "upi" || (state.entries || []).some((e) => e && !e.deleted && e.payMode === "upi" && (!since || String(e.date) >= since));
+    const upi = curPay() === "upi" || (state.entries || []).some((e) => e && !e.deleted && e.payMode === "upi" && (!since || String(e.date) >= since));
     b.classList.toggle("pay-switch", upi);
     const ins = document.querySelector('#moreList [data-more="install"]');
     if (ins) ins.hidden = !state.installEvt;
@@ -5449,11 +5836,22 @@
     const bt = document.getElementById("btnTheme");
     if (th && bt) th.hidden = !!bt.hidden;
     renderSimpleStatus();
+    renderCloseDayHome();
     const sb = document.getElementById("shakeBox");
     if (sb) sb.hidden = !shakeSupported();
     const sc = document.getElementById("setShake");
     if (sc) sc.checked = state.settings.shakeVoice === true;
     syncShake();
+  }
+  /** v19.4 preview: 🌙 Close day on Home — in the evening (6 PM or later) or once today has entries; opens the existing close-day dialog. */
+  function renderCloseDayHome() {
+    const b = document.getElementById("closeDayHome");
+    if (!b) return;
+    const d = state.date;
+    const n = (state.entries || []).filter((e) => e && !e.deleted && e.date === d).length;
+    const h = new Date().getHours();
+    const evening = h >= 18 || h < 3; // after 6 PM (and after midnight, while the business day is still open)
+    b.hidden = !(state.tab === "Today" && n > 0 && evening && !L.isWorkerMode(state.settings, pinSessionOk()));
   }
   function renderMoreBadges() {
     const b = document.body;
@@ -5533,6 +5931,7 @@
     else if (key === "backup") openSettingsAt("btnShareBackup");
     else if (key === "settings") openSettings();
     else if (key === "help") openHelp();
+    else if (key === "guide") openGuide();
     else if (key === "theme") { const bt = document.getElementById("btnTheme"); if (bt) bt.click(); }
     else if (key === "install") { const ib = document.getElementById("installBtn"); if (ib) ib.click(); }
     else if (key === "classic") withPin("settings", {}, () => { state.settings.simpleUI = false; saveStore(); render(); toast(S("முழு திரை — அமைப்புகளில் மீண்டும் எளிய திரைக்கு மாற்றலாம்", "Full screen — switch back to the simple screen in Settings")); }, "settings");
@@ -5600,6 +5999,7 @@
   }
   function bindV19() {
     const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("closeDayHome", () => { withPin("profit", {}, () => openCloseDay(), "profit"); });
     on("navMore", openMore);
     on("closeMore", closeMore);
     on("btnLangQuick", openLangSheet);
@@ -5608,6 +6008,29 @@
     document.getElementById("simpleStatus").addEventListener("click", (e) => { const b = e.target.closest("[data-ss]"); if (b) statusAction(b.getAttribute("data-ss")); });
     document.getElementById("moreList").addEventListener("click", (e) => { const b = e.target.closest("[data-more]"); if (b) moreAction(b.getAttribute("data-more")); });
     document.getElementById("quickLangGrid").addEventListener("click", (e) => { const b = e.target.closest("[data-quicklang]"); if (!b) return; setLanguage(b.getAttribute("data-quicklang")); closeLangSheet(); });
+    document.getElementById("setDefaultPay").addEventListener("change", (e) => { state.settings.defaultPay = e.target.value === "cash" ? "cash" : "upi"; state.menuPay = null; saveStore(); render(); });
+    document.getElementById("setHaptics").addEventListener("change", (e) => { state.settings.haptics = !!e.target.checked; saveStore(); });
+    document.getElementById("guideNext").addEventListener("click", guideNext);
+    document.getElementById("guideSkip").addEventListener("click", closeGuide);
+    document.getElementById("whatsNewOk").addEventListener("click", closeWhatsNew);
+    document.getElementById("micCredit").addEventListener("click", () => document.getElementById("micBig").click());
+    document.getElementById("btnKTypeToggle").addEventListener("click", () => setKTyping(document.getElementById("kQuickRow").hidden));
+    const kSave = () => {
+      const q = document.getElementById("kEntry");
+      const text = q.value.trim();
+      if (!text) { toast(S("ஒரு வரியில் எழுதுங்கள்", "Type one line first")); return; }
+      if (runCommand(text, { source: "typed" })) { q.value = ""; setKTyping(false); }
+    };
+    document.getElementById("kQuickBtn").addEventListener("click", kSave);
+    document.getElementById("kEntry").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); kSave(); } });
+    document.getElementById("setSound").addEventListener("change", (e) => { state.settings.sound = !!e.target.checked; saveStore(); if (e.target.checked) ding(); });
+    document.getElementById("setSpeakBack").addEventListener("change", (e) => { state.settings.speakBack = !!e.target.checked; saveStore(); if (e.target.checked) speak(P("இட்லி 5, 50 ரூபாய்", "Idli 5, 50 rupees")); });
+    document.getElementById("btnTypeToggle").addEventListener("click", () => setTyping(!document.body.classList.contains("typing")));
+    document.getElementById("nuRetry").addEventListener("click", () => { hideNotUnderstood(); document.getElementById("micBig").click(); });
+    document.getElementById("nuType").addEventListener("click", () => { hideNotUnderstood(); setTyping(true); const q = document.getElementById("quickEntry"); const h = (document.getElementById("liveBox") || {}).textContent || ""; if (q && !q.value && state.finalText) q.value = state.finalText; });
+    document.getElementById("nuClose").addEventListener("click", hideNotUnderstood);
+    document.getElementById("toastPay").addEventListener("click", flipPayChip);
+    document.getElementById("setShowItems").addEventListener("change", (e) => { state.settings.showItems = !!e.target.checked; saveStore(); render(); });
     document.getElementById("setSimpleUI").addEventListener("change", (e) => { state.settings.simpleUI = !!e.target.checked; saveStore(); render(); });
     document.getElementById("setShake").addEventListener("change", (e) => {
       const want = !!e.target.checked;
@@ -5638,10 +6061,10 @@
 
   const PLACEHOLDERS = {
     quickEntry: {
-      ta: "20000 போடு · 100 ரூபா டீ ரவி பேருக்கு",
-      en: "20000 add · 100 tea Ravi's name · 50 minus",
-      hi: "20000 डालो · रवि के नाम 100 चाय",
-      mr: "20000 टाका · रवीच्या नावावर 100 चहा"
+      ta: "இட்லி 5 · டீ 3 · 50 ரூ",
+      en: "idli 5 · tea 3 · 50 rupees",
+      hi: "इडली 5 · चाय 3 · 50 रु",
+      mr: "इडली 5 · चहा 3 · 50 रु"
     },
     fldItem: { ta: "எ.கா. இட்லி, அரிசி, எண்ணெய்", en: "e.g. idli, rice, oil", hi: "जैसे इडली, चावल, तेल", mr: "उदा. इडली, तांदूळ, तेल" },
     fldQty: { ta: "3 / மூன்று / moonu", en: "3 / three", hi: "3 / तीन / teen", mr: "3 / तीन" },

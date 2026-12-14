@@ -2990,6 +2990,8 @@
   // Credit: "kadan", "udhaar", "baaki" — or "write it in X's name" (likh do / எழுது).
   const CMD_CREDIT_RE = /(?:\bcredit\b|கடன்|கடனா|kadan|udhari|udhaar|udhar|उधार|उधारी|उसने|पाक्की|பாக்கி|baaki|baki|बाकी|\blater\b|likh do|likh lo|likho|लिख दो|लिख लो|लिखो|लिहा|लिहून ठेवा|எழுது|எழுதிக்கோ|எழுதிடு|ezhuthu|ezhudhu|ezhuthiko|ezhudhiko|khate me|khaate me|खाते में|खात्यावर|khatyavar)/i;
   const CMD_UPI_RE = /(?:\bupi\b|யூபிஐ|यूपीआई|gpay|g pay|phonepe|phone pe|फोनपे|फ़ोनपे|paytm|पेटीएम|google\s*pay|गूगल पे|\bonline\b|ऑनलाइन|ஆன்லைன்)/i;
+  /** v19.4 preview 5: did the person say "cash" out loud / in the typed line? (then the entry stays Cash even when UPI is the default) */
+  function saysCash(text) { return CMD_CASH_RE.test(String(text || "")); }
   const CMD_CASH_RE = /(?:\bcash\b|கேஷ்|ரொக்கம்|नकद|नगद|कैश|रोख|\bnakad\b|\brokh\b)/i;
   const CMD_CURRENCY_AFTER_RE = /^\s*(?:ரூவா|ரூபாய்|ரூபா|ருபாய்|ரூ\.?|rupees?|rupaye|rupaiye|rupay|rupiya|rupya|ruva|ruwa|ruvaa|rs\.?|inr|₹|रुपये|रुपए|रुपया|रुपय|रूपये|रूपए|रु\.?|पैसे|paise|bucks)(?![A-Za-z])/i;
   const CMD_CURRENCY_BEFORE_RE = /(?:₹|(?:^|[^A-Za-z])rs\.?|(?:^|[^A-Za-z])inr|रु\.?|ரூ\.?)\s*$/i;
@@ -6646,6 +6648,7 @@
     startOfMonth,
     endOfMonth,
     kadanBook,
+    saysCash,
     markKadanPaid,
     topSelling,
     toCSV,

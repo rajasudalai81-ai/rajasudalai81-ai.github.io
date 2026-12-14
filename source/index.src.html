@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
-  <script>window.KADAI_BUILD = "__BUILD__";</script>
+  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.4";</script>
   <script>
   /* v13: practice shop for the guided demo (index.html?demo=1&lang=ta). Uses an in-memory store, so real data is never read or written. */
   (function () {
@@ -40,24 +40,33 @@
   })();
   </script>
   <script>
-/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"brown|green|blue|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
+/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"green|blue|purple|brown|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
 (function () {
   var KEY = "kadai-theme-v1", D = document.documentElement;
   var ACC = {
     brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
-    green:  { l: ["#1F4D2E", "#2F6B43", "#E7F0DE", "#CBDCBD", "#CFE6BF"], d: ["#285C39", "#38774E"] },
-    blue:   { l: ["#1E3A6B", "#2F5597", "#E4ECF7", "#C3D2E8", "#C6D9F2"], d: ["#2F538F", "#4468A8"] },
+    /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. */
+    green:  { l: ["#126B4A", "#178058", "#EAF4EE", "#D3E4DA", "#DCEEE3"], d: ["#14704F", "#188058"], p: ["#0F241B", "#4E6B5D", "rgba(18,107,74,0.35)"], n: ["#07130E", "#0D2018", "#122920", "#1F4A38", "#F1F8F5", "#93B5A6", "#0C2218"] },
+    blue:   { l: ["#1D56D8", "#2563EB", "#EEF3FB", "#D5E0F3", "#DCE7F8"], d: ["#2552C4", "#2F63DE"], p: ["#0F172A", "#475569", "rgba(37,99,235,0.35)"], n: ["#08101E", "#0F1B2E", "#15243D", "#1F3A63", "#F1F5F9", "#94A3B8", "#0C1A33"] },
+    purple: { l: ["#5B3FD9", "#7C3AED", "#F2EFFA", "#DED8F2", "#E6E0F8"], d: ["#6A4DE0", "#8248F0"], p: ["#16102B", "#584E75", "rgba(124,58,237,0.35)"], n: ["#0B0817", "#151029", "#1E1738", "#3A2B66", "#F5F3FF", "#A79EC4", "#17102E"] },
     maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
   };
-  var DEF = { mode: "light", accent: "brown" };
+  var DEF = { mode: "light", accent: "green" }; /* v19.4 preview: fresh green by default */
   function clean(o) {
     o = o && typeof o === "object" ? o : {};
-    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : DEF.accent };
+    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : DEF.accent, mig: 1 };
   }
   function read() {
     try {
       if (window.__KADAI_DEMO) { var t = (new URLSearchParams(location.search).get("theme") || "").split("."); return clean({ mode: t[0], accent: t[1] }); }
-      return clean(JSON.parse(localStorage.getItem(KEY)));
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      /* v19.4: one-time move from the old brown default to the fresh green (picking brown again later is kept: mig=1 is saved then) */
+      if (raw && typeof raw === "object" && !raw.mig) {
+        var m = clean({ mode: raw.mode, accent: raw.accent === "brown" ? "green" : raw.accent });
+        try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e2) { /* ignore */ }
+        return m;
+      }
+      return clean(raw);
     } catch (e) { return clean(null); }
   }
   function sysDark() { try { return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } }
@@ -68,8 +77,15 @@
     D.setAttribute("data-theme", r); D.setAttribute("data-theme-mode", p.mode); D.setAttribute("data-accent", p.accent);
     var c = r === "dark" ? a.d : a.l;
     st.setProperty("--coffee", c[0]); st.setProperty("--coffee-2", c[1]); st.setProperty("--kh-head", c[0]); st.setProperty("--kh-head2", c[1]);
-    if (r === "dark") { st.removeProperty("--bg"); st.removeProperty("--line"); st.removeProperty("--glow"); }
-    else { st.setProperty("--bg", a.l[2]); st.setProperty("--line", a.l[3]); st.setProperty("--glow", a.l[4]); }
+    var rm = ["--paper", "--surface", "--ink", "--muted", "--bg", "--line", "--glow", "--pglow"], i;
+    for (i = 0; i < rm.length; i++) st.removeProperty(rm[i]);
+    if (r === "dark") {
+      if (a.n) { st.setProperty("--bg", a.n[0]); st.setProperty("--paper", a.n[1]); st.setProperty("--surface", a.n[2]); st.setProperty("--line", a.n[3]); st.setProperty("--ink", a.n[4]); st.setProperty("--muted", a.n[5]); st.setProperty("--glow", a.n[6]); }
+    } else {
+      st.setProperty("--bg", a.l[2]); st.setProperty("--line", a.l[3]); st.setProperty("--glow", a.l[4]);
+      if (a.p) { st.setProperty("--paper", "#FFFFFF"); st.setProperty("--surface", "#FFFFFF"); st.setProperty("--ink", a.p[0]); st.setProperty("--muted", a.p[1]); }
+    }
+    if (a.p) st.setProperty("--pglow", a.p[2]);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", c[0]);
     return r;
@@ -82,7 +98,7 @@
   var cur = read();
   apply(cur);
   try { var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)"); var ch = function () { if (cur.mode === "auto") apply(cur); window.dispatchEvent(new Event("kadai-theme")); }; if (mq) { if (mq.addEventListener) mq.addEventListener("change", ch); else if (mq.addListener) mq.addListener(ch); } } catch (e) { /* ignore */ }
-  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["brown", "green", "blue", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
+  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
 })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -108,7 +124,7 @@
       --danger: #9B1C1C;
       --shadow: 0 6px 18px rgba(28, 18, 12, 0.10);
       --shadow-lg: 0 12px 28px rgba(28, 18, 12, 0.16);
-      --radius: 20px;
+      --radius: 16px;
       --safe-t: env(safe-area-inset-top, 0px);
       --safe-b: env(safe-area-inset-bottom, 0px);
       --surface: #fff; --glow: #FBE3B8;
@@ -148,10 +164,10 @@
     .head-row > div:first-child { min-width: 0; flex: 1 1 auto; }
     .head-btns { flex: 0 0 auto; gap: 6px; }
     #btnTheme { font-size: 22px; }
-    .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 4px; }
+    .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0 4px; }
     .swatch { border: 3px solid var(--line); border-radius: 18px; background: var(--surface); padding: 8px 2px 6px; min-height: 96px; font-weight: 700; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .swatch i { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: linear-gradient(135deg, var(--sw2), var(--sw1)); color: #fff; font-style: normal; font-size: 26px; font-weight: 800; box-shadow: inset 0 0 0 2px rgba(255,255,255,0.35); }
-    .swatch .bi { align-items: center; text-align: center; font-size: 14px; }
+    .swatch .bi { align-items: center; text-align: center; font-size: 13px; }
     .swatch.on { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
     .swatch:not(.on) i b { visibility: hidden; }
     .lang-grid.theme-modes { grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -1159,6 +1175,573 @@
     .vr-kinds button.on { background: var(--coffee); color: #FFF8EE; border-color: var(--coffee); }
     .vr-kinds button .en { font-size: 11px; }
     .mic-giant.mic-call { animation: micRing 1s ease-in-out 3; }
+
+    /* ================= v19.4 UI DESIGN PREVIEW (local only) ================= */
+    /* 7. fresher palette: primary #126B4A · bg #EAF4EE · warning #F4A62A · error #D94F45 · radius 16px, system fonts */
+    :root { --warn: #F4A62A; --err: #D94F45; --expense: #D94F45; --danger: #D94F45; --radius: 16px; }
+    /* system fonts only: the existing font stack is kept (system-ui first would hide the Tamil glyphs on some phones) */
+    html[data-theme="dark"] { --income-bg: #14301F; --expense-bg: #3A1E1C; --err: #F08A80; --expense-t: #F08A80; --danger-t: #F08A80; }
+    .card, .menu-btn, .totals, .sys-banner, .due-strip, .more-item, .row { border-radius: 16px !important; }
+    /* 1. backup reminder = one small line */
+    .sys-banner.backup.slim { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 4px 6px 4px 12px; min-height: 0; border-radius: 14px !important; font-size: 13px; align-items: center; flex-wrap: nowrap; gap: 6px; }
+    .sys-banner.backup.slim .bk-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+    .sys-banner.backup.slim .sys-btns { display: flex; gap: 2px; flex: none; }
+    .sys-banner.backup.slim .sys-btns { width: auto !important; }
+    .sys-banner.backup.slim #backupNow { flex: none !important; width: auto !important; min-height: 40px; padding: 4px 12px; border-radius: 12px; font-size: 14px; white-space: nowrap; }
+    .sys-banner.backup.slim #backupLater { flex: none !important; width: 40px !important; min-height: 40px; min-width: 40px; padding: 0 6px; border-radius: 12px; background: transparent; border: 0; color: inherit; font-size: 18px; }
+    /* 6. totals bigger */
+    .tot .v { font-size: 30px !important; margin-top: 2px !important; }
+    .tot .k { font-size: 15px; }
+    .totals .tot { padding: 10px 4px 10px !important; }
+    /* PREVIEW 2: mic back beside the type box (left, bigger than v19.3's 96px), type box + Save, then +Sale / -Expense */
+    body.simple .today-top { grid-template-columns: 108px minmax(0, 1fr) minmax(0, 1fr) !important; grid-template-rows: auto auto !important; gap: 8px !important; margin: 6px 0 8px !important; }
+    body.simple .today-top .mic-giant { grid-column: 1 !important; grid-row: 1 / span 2 !important; justify-self: center; align-self: center; width: 108px !important; height: 108px !important; background: var(--coffee) !important; box-shadow: 0 8px 18px rgba(18, 107, 74, 0.28) !important; }
+    body.simple .today-top .mic-giant .mic-ico, body.simple .today-top .mic-giant .mic-ico svg { width: 42px !important; height: 42px !important; }
+    body.simple .today-top .mic-giant .ta { font-size: 18px !important; line-height: 1.1; }
+    body.simple .today-top .quick { grid-column: 2 / span 2 !important; grid-row: 1 !important; }
+    body.simple .today-top .quick input { font-size: 16px; }
+    body.simple .today-top #btnIncome { grid-column: 2 !important; grid-row: 2 !important; }
+    body.simple .today-top #btnExpense { grid-column: 3 !important; grid-row: 2 !important; }
+    body.simple .today-top .hero-btn { min-height: 50px !important; }
+    /* PREVIEW 2: small English sub-labels (11–12px, muted) on every label in ta / hi / mr */
+    .bi .en, .tl .en { font-size: 11.5px !important; line-height: 1.15; font-weight: 600; opacity: 1 !important; color: var(--muted); letter-spacing: 0.01em; }
+    button .bi .en, .tabbar button .bi .en { color: inherit; opacity: 0.82 !important; }
+    .menu-btn .nm .en { font-size: 11px !important; }
+    .tabbar button .bi .en { font-size: 11px !important; }
+    .more-item .en { font-size: 11px !important; }
+    .close-day-home .en { font-size: 12px !important; }
+    .tot .k .en { font-size: 11.5px !important; }
+    .sys-banner.backup.slim #backupNow .bi .en { font-size: 10.5px !important; }
+    /* 4. bigger menu tiles, bigger price */
+    .menu-btn { min-height: 92px !important; padding: 5px 4px 6px !important; }
+    .menu-btn .menu-ico, .menu-btn .menu-ico svg { width: 36px !important; height: 36px !important; margin-bottom: 1px !important; }
+    .menu-btn .nm { font-size: 16px !important; }
+    .menu-btn .pr { font-size: 21px !important; font-weight: 800 !important; margin-top: 2px !important; line-height: 1.1; }
+    /* 5. Close Day on Home */
+    .close-day-home { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; margin: 0 0 8px; border: 0; border-radius: 16px; background: var(--coffee); color: #fff; font-weight: 800; font-size: 18px; box-shadow: var(--shadow); }
+    .close-day-home[hidden] { display: none !important; }
+    .close-day-home .ta { font-size: 18px; }
+    .close-day-home .en { color: #fff; }
+    /* 6. every button at least 48px tall (small icon/close buttons included) */
+    button { min-height: 48px; }
+    .menu-pay button { min-height: 48px !important; }
+    .simple-status button { min-height: 40px; }
+
+    /* ================= PREVIEW 3: fintech / GPay look (hero + 2x2 metric cards + GPay rows), Green / Blue / Purple, glowing night ================= */
+    :root { --m-green: #15803D; --m-green-bg: #DCFCE7; --m-red: #D94F45; --m-red-bg: #FEE2E2; --m-amber: #D97706; --m-amber-bg: #FEF3C7; --m-blue: #1D56D8; --m-blue-bg: #DBEAFE; --acc-t: var(--coffee); --pglow: rgba(18, 107, 74, 0.35); --shadow: 0 4px 16px rgba(15, 36, 27, 0.07); }
+    html[data-theme="dark"] { --m-green: #34D399; --m-green-bg: rgba(16, 185, 129, 0.16); --m-red: #F87171; --m-red-bg: rgba(239, 68, 68, 0.16); --m-amber: #FBBF24; --m-amber-bg: rgba(245, 158, 11, 0.16); --m-blue: #60A5FA; --m-blue-bg: rgba(59, 130, 246, 0.16); --acc-t: #F3D9BC; --shadow: 0 6px 22px rgba(0, 0, 0, 0.45); }
+    html[data-theme="dark"][data-accent="green"] { --acc-t: #34D399; --income-t: #34D399; }
+    html[data-theme="dark"][data-accent="blue"] { --acc-t: #7FB2FF; }
+    html[data-theme="dark"][data-accent="purple"] { --acc-t: #B79CFF; }
+    /* warm beige tints -> accent tints (green / blue / purple only) */
+    html[data-theme="light"][data-accent="green"], html[data-theme="light"][data-accent="blue"], html[data-theme="light"][data-accent="purple"] { --soft: var(--glow); --b-F0E7DB: var(--glow); --b-F6EDE2: var(--glow); --b-EFE6D6: var(--glow); --b-EEE7DC: var(--glow); --b-F8EED9: var(--glow); --b-CBBBA8: var(--line); }
+    html[data-theme="dark"][data-accent="green"], html[data-theme="dark"][data-accent="blue"], html[data-theme="dark"][data-accent="purple"] { --soft: var(--surface); --b-F0E7DB: var(--surface); --b-F6EDE2: var(--surface); --b-EFE6D6: var(--surface); --b-EEE7DC: var(--surface); --b-F8EED9: var(--surface); --b-CBBBA8: var(--line); }
+    .x { background: var(--soft, var(--b-F0E7DB)); color: var(--ink); }
+    /* header: plain, no heavy banner */
+    header.top { background: none !important; box-shadow: none !important; color: var(--ink) !important; padding: 0 2px !important; }
+    header.top h1 { font-size: 19px; }
+    .icon-btn { background: var(--paper) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; box-shadow: var(--shadow); width: 46px; height: 48px; font-size: 22px; }
+    .head-btns { display: flex; gap: 6px; }
+    /* hero + metric cards */
+    .totals.p3 { display: grid !important; grid-template-columns: 1fr 1fr; gap: 8px; background: none !important; border: 0 !important; box-shadow: none !important; overflow: visible !important; border-radius: 0 !important; margin: 6px 0 8px; }
+    .totals.p3 .tot + .tot { border-left: 0; }
+    .totals.p3 .tot.hero { grid-column: 1 / -1; text-align: left; padding: 6px 14px 7px !important; border-radius: 16px !important; color: #fff !important; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 8px 22px var(--pglow); cursor: default; }
+    .totals.p3 .tot.hero.neg { background: linear-gradient(135deg, #B8362D, #D94F45) !important; }
+    .hero-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .totals.p3 .hero .k { align-items: flex-start !important; color: #fff; font-size: 15px; gap: 0; }
+    .totals.p3 .hero .k .en { color: rgba(255, 255, 255, 0.88) !important; font-size: 11.5px !important; }
+    .report-pill { min-height: 34px !important; padding: 0 12px; border: 0; border-radius: 20px; background: rgba(255, 255, 255, 0.2); color: #fff; font-weight: 700; font-size: 14px; }
+    .report-pill .en { color: #fff !important; font-size: 11px !important; opacity: 0.9 !important; }
+    .hero-row { display: flex; justify-content: space-between; align-items: center; margin-top: 0; }
+    .totals.p3 .hero .v { font-size: 32px !important; line-height: 1.05; margin: 0 !important; color: #fff; text-align: left; letter-spacing: -0.5px; }
+    .totals.p3 .tot.profit.masked .v { color: rgba(255, 255, 255, 0.9); letter-spacing: 3px; }
+    .galla-badge { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-size: 21px; background: rgba(255, 215, 0, 0.24); border: 1.5px solid rgba(255, 215, 0, 0.65); flex: none; }
+    html[data-theme="dark"] .totals.p3 .tot.hero { border: 1.5px solid rgba(255, 255, 255, 0.32) !important; box-shadow: 0 0 22px var(--pglow); }
+    .totals.p3 .m-card { display: flex; align-items: center; gap: 8px; background: var(--paper) !important; color: var(--ink) !important; border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: 16px !important; padding: 6px 9px !important; min-height: 56px; text-align: left; font: inherit; width: 100%; min-width: 0; }
+    .totals.p3 .m-ico { width: 32px; height: 32px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 16px; font-style: normal; }
+    .m-txt { min-width: 0; flex: 1; }
+    .totals.p3 .m-card .k { display: flex !important; flex-direction: row !important; flex-wrap: wrap; align-items: baseline !important; column-gap: 4px; row-gap: 0; font-size: 13px !important; font-weight: 700; line-height: 1.2; color: var(--ink); }
+    .totals.p3 .m-card .k .en { font-size: 10.5px !important; color: var(--muted) !important; opacity: 1 !important; font-weight: 600; }
+    .totals.p3 .m-card .v { font-size: 19px !important; font-weight: 800; margin: 0 !important; line-height: 1.15; text-align: left; letter-spacing: -0.2px; }
+    .totals.p3 .income .m-ico { background: var(--m-green-bg); color: var(--m-green); } .totals.p3 .income .v { color: var(--m-green); }
+    .totals.p3 .expense .m-ico { background: var(--m-red-bg); color: var(--m-red); } .totals.p3 .expense .v { color: var(--m-red); }
+    .totals.p3 .credit .m-ico { background: var(--m-amber-bg); color: var(--m-amber); } .totals.p3 .credit .v { color: var(--m-amber); }
+    .totals.p3 .upi .m-ico { background: var(--m-blue-bg); color: var(--m-blue); } .totals.p3 .upi .v { color: var(--m-blue); }
+    .totals.p3 .credit { cursor: pointer; }
+    html[data-theme="dark"] .totals.p3 .income { border: 1.5px solid rgba(52, 211, 153, 0.55); box-shadow: 0 0 14px rgba(16, 185, 129, 0.2); }
+    html[data-theme="dark"] .totals.p3 .expense { border: 1.5px solid rgba(248, 113, 113, 0.55); box-shadow: 0 0 14px rgba(239, 68, 68, 0.2); }
+    html[data-theme="dark"] .totals.p3 .credit { border: 1.5px solid rgba(251, 191, 36, 0.55); box-shadow: 0 0 14px rgba(245, 158, 11, 0.2); }
+    html[data-theme="dark"] .totals.p3 .upi { border: 1.5px solid rgba(96, 165, 250, 0.55); box-shadow: 0 0 14px rgba(59, 130, 246, 0.2); }
+    /* type box, mic, buttons on the new surfaces */
+    body.simple .today-top .mic-giant { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 6px 18px var(--pglow) !important; }
+    .quick input { background: var(--paper); border: 1.5px solid var(--line); color: var(--ink); }
+    body.simple .today-top .quick input { font-size: 15px; padding-left: 10px; padding-right: 8px; }
+    body.simple .today-top .hero-btn.in { background: var(--paper); color: var(--m-green); border: 1.5px solid var(--m-green); box-shadow: var(--shadow); }
+    body.simple .today-top .hero-btn.ex { background: var(--paper); color: var(--m-red); border: 1.5px solid var(--m-red); box-shadow: var(--shadow); }
+    body.simple .today-top .hero-btn .en { color: var(--muted); }
+    html[data-theme="dark"] body.simple .today-top .mic-giant { box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14), 0 0 26px var(--pglow) !important; }
+    .menu-pay { box-shadow: var(--shadow); }
+    .close-day-home { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); box-shadow: 0 6px 16px var(--pglow); }
+    /* menu tiles */
+    .menu-btn { background: var(--paper) !important; border: 1px solid var(--line) !important; box-shadow: var(--shadow) !important; }
+    .menu-btn .pr { color: var(--acc-t) !important; }
+    html[data-theme="dark"][data-accent="green"] .menu-btn .pr { color: #34D399 !important; }
+    /* bottom tabs: light surface, soft active pill */
+    .tabbar { background: var(--paper) !important; color: var(--muted) !important; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(15, 36, 27, 0.08) !important; }
+    .tabbar button .ico, .tabbar button .ico svg, #navMore .ico svg { color: currentColor !important; }
+    .tabbar button { opacity: 1 !important; }
+    .tabbar button.on { background: var(--glow) !important; color: var(--acc-t) !important; }
+    html[data-theme="dark"] .tabbar button.on { background: var(--surface) !important; }
+    .tabbar button .bi .en { color: inherit; }
+    /* GPay-style rows */
+    .row { border: 1px solid var(--line) !important; border-left-width: 1px !important; padding: 8px 12px !important; box-shadow: var(--shadow) !important; background: var(--paper); }
+    .row .it-ico { width: 40px !important; height: 40px !important; border-radius: 50%; display: grid !important; place-items: center; position: relative; background: var(--m-green-bg); }
+    .row.ex .it-ico { background: var(--m-red-bg); }
+    .row .it-ico svg { width: 27px !important; height: 27px !important; }
+    .row .it-ico::after { content: "\2193"; position: absolute; right: -2px; bottom: -2px; width: 16px; height: 16px; border-radius: 50%; background: var(--m-green); color: #fff; font-size: 10px; font-weight: 800; display: grid; place-items: center; line-height: 1; border: 1.5px solid var(--paper); box-sizing: content-box; }
+    .row.ex .it-ico::after { content: "\2191"; background: var(--m-red); }
+    .row .item { font-size: 16px; }
+    .row-sub { margin-left: 50px !important; }
+    .row .tm::before { content: "· "; }
+    .row .pay .tl .en { display: inline !important; font-size: inherit !important; }
+    .row .pay .tl .en::before { content: " "; }
+    .row .amt { font-size: 19px !important; }
+    .row.in .amt { color: var(--m-green) !important; }
+    .row.ex .amt { color: var(--m-red) !important; }
+    .sec { color: var(--ink); }
+
+    /* ================= PREVIEW 4: calm & minimal (white space, few borders, accent only on hero / mic / primary buttons / amounts) ================= */
+    :root { --shadow: 0 2px 12px rgba(15, 36, 27, 0.05); --shadow-lg: 0 4px 18px rgba(15, 36, 27, 0.07); }
+    html[data-theme="dark"] { --shadow: 0 2px 14px rgba(0, 0, 0, 0.35); }
+    body { background: var(--bg) !important; }
+    .app { padding-left: 20px !important; padding-right: 20px !important; }
+    /* header: shop name + two small quiet icons */
+    header.top { padding: 0 !important; }
+    header.top h1 { font-size: 18px; font-weight: 800; }
+    .icon-btn { background: transparent !important; border: 0 !important; box-shadow: none !important; width: 44px; height: 48px; font-size: 20px; color: var(--muted) !important; }
+    .head-btns { gap: 0; margin-right: -8px; }
+    #btnLangQuick #langQuickGlyph { font-size: 19px; }
+    /* backup reminder: one small quiet line, no box */
+    .sys-banners { margin: 0 0 4px; }
+    .sys-banner.backup.slim { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none; min-height: 0; font-size: 13px; }
+    .sys-banner.backup.slim .bk-text { font-weight: 600; color: var(--muted); }
+    .sys-banner.backup.slim #backupNow { background: none !important; color: var(--acc-t) !important; box-shadow: none; text-decoration: underline; padding: 4px 8px; font-size: 13px; min-height: 40px; }
+    .sys-banner.backup.slim #backupNow .en, .sys-banner.backup.slim #backupNow .bi .en { display: none; }
+    .sys-banner.backup.slim #backupLater { color: var(--muted); font-size: 16px; }
+    /* hero + metric cards: more air, lighter */
+    .totals.p3 { gap: 12px; margin: 10px 0 18px; }
+    .totals.p3 .tot.hero { padding: 14px 18px 15px !important; border-radius: 20px !important; box-shadow: 0 10px 26px var(--pglow); }
+    .totals.p3 .hero .v { font-size: 34px !important; margin-top: 4px !important; }
+    .galla-badge { width: 40px; height: 40px; border: 0; background: rgba(255, 255, 255, 0.2); }
+    .report-pill { background: rgba(255, 255, 255, 0.18); }
+    .totals.p3 .m-card { min-height: 64px; padding: 10px 12px !important; gap: 10px; border: 0 !important; box-shadow: var(--shadow); border-radius: 18px !important; }
+    .totals.p3 .m-ico { width: 30px; height: 30px; font-size: 14px; }
+    .totals.p3 .m-card .k { font-size: 13px !important; font-weight: 600; color: var(--muted); }
+    .totals.p3 .m-card .k .en { font-size: 10.5px !important; color: var(--muted) !important; opacity: 0.8 !important; }
+    .totals.p3 .m-card .v { font-size: 20px !important; margin-top: 1px !important; }
+    html[data-theme="dark"] .totals.p3 .income { border: 1px solid rgba(52, 211, 153, 0.32) !important; box-shadow: 0 0 12px rgba(16, 185, 129, 0.10); }
+    html[data-theme="dark"] .totals.p3 .expense { border: 1px solid rgba(248, 113, 113, 0.32) !important; box-shadow: 0 0 12px rgba(239, 68, 68, 0.10); }
+    html[data-theme="dark"] .totals.p3 .credit { border: 1px solid rgba(251, 191, 36, 0.32) !important; box-shadow: 0 0 12px rgba(245, 158, 11, 0.10); }
+    html[data-theme="dark"] .totals.p3 .upi { border: 1px solid rgba(96, 165, 250, 0.32) !important; box-shadow: 0 0 12px rgba(59, 130, 246, 0.10); }
+    html[data-theme="dark"] .totals.p3 .tot.hero { border: 1px solid rgba(255, 255, 255, 0.22) !important; box-shadow: 0 0 20px var(--pglow); }
+    /* Close day: one compact quiet line (evening only) */
+    .close-day-home { background: var(--paper) !important; color: var(--acc-t) !important; box-shadow: var(--shadow) !important; border: 0 !important; min-height: 48px; margin: -6px 0 16px; font-size: 16px; font-weight: 700; border-radius: 16px; }
+    .close-day-home > span[aria-hidden] { display: none; }
+    .close-day-home .ta { font-size: 16px; } .close-day-home .bi { flex-direction: row !important; gap: 8px; align-items: baseline !important; }
+    .close-day-home .en { color: var(--muted) !important; font-size: 11.5px !important; }
+    /* mic (main action, ~100px) + type box + save stacked, then + / - / Cash|UPI on one line */
+    body.simple #todayTop { display: grid !important; grid-template-columns: 1fr 1fr 124px !important; grid-template-rows: auto auto !important; gap: 10px 8px !important; margin: 0 0 22px !important; align-items: center; }
+    body.simple #todayTop .mic-giant { grid-column: 1 !important; grid-row: 1 !important; width: 100px !important; height: 100px !important; justify-self: center; align-self: center; }
+    body.simple #todayTop .mic-giant .mic-ico, body.simple #todayTop .mic-giant .mic-ico svg { width: 38px !important; height: 38px !important; }
+    body.simple #todayTop .mic-giant .ta { font-size: 17px !important; }
+    body.simple #todayTop .quick { grid-column: 2 / span 2 !important; grid-row: 1 !important; flex-direction: column; gap: 8px; margin: 0 !important; width: 100%; }
+    body.simple #todayTop .quick input { width: 100%; min-height: 48px; font-size: 15px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); box-shadow: none; }
+    body.simple #todayTop .quick button { width: 100%; min-height: 48px; border-radius: 14px; padding: 0 12px; }
+    body.simple #todayTop .quick button .en { color: rgba(255,255,255,0.8); font-size: 10.5px !important; }
+    body.simple #todayTop #btnIncome, body.simple #todayTop #btnExpense { grid-row: 2 !important; min-height: 48px !important; border: 0 !important; box-shadow: none !important; border-radius: 14px !important; padding: 2px 6px !important; }
+    body.simple #todayTop #btnIncome { grid-column: 1 !important; background: var(--m-green-bg) !important; color: var(--m-green) !important; }
+    body.simple #todayTop #btnExpense { grid-column: 2 !important; background: var(--m-red-bg) !important; color: var(--m-red) !important; }
+    body.simple #todayTop .hero-btn .ico { display: none !important; }
+    body.simple #todayTop .hero-btn .bi { align-items: center !important; }
+    body.simple #todayTop .hero-btn .ta { font-size: 16px !important; font-weight: 800; }
+    body.simple #todayTop .hero-btn .en { color: inherit !important; opacity: 0.75; font-size: 10.5px !important; }
+    body.simple #todayTop .menu-pay { grid-column: 3 !important; grid-row: 2 !important; margin: 0 !important; display: grid !important; grid-template-columns: 1fr 1fr; gap: 2px; padding: 0; background: var(--soft, var(--b-F0E7DB)); border-radius: 14px; box-shadow: none !important; border: 0; overflow: hidden; }
+    body.simple #todayTop .menu-pay button { min-height: 48px !important; border: 0 !important; border-radius: 12px; background: transparent; color: var(--muted); padding: 2px 2px !important; box-shadow: none; min-width: 0; }
+    body.simple #todayTop .menu-pay button.on { background: var(--coffee); color: #fff; }
+    body.simple #todayTop .menu-pay .ta { font-size: 13px !important; font-weight: 700; }
+    body.simple #todayTop .menu-pay .en { font-size: 9.5px !important; color: inherit; opacity: 0.75; }
+    /* item (idli / dosa) tiles: hidden unless Settings → "Show item buttons" is on (the full screen always shows them) */
+    body.simple:not(.show-items) #menuGrid, body.simple:not(.show-items) #qtyPick, body.simple:not(.show-items) #comboRow { display: none !important; }
+    body.simple.show-items #menuGrid { margin-top: 0; }
+    /* entries: one quiet white list, hairline dividers */
+    h2.sec { font-size: 14px !important; font-weight: 700; color: var(--muted) !important; margin: 0 0 8px 2px !important; }
+    h2.sec .en { font-size: 11px !important; }
+    #entryList { background: var(--paper); border-radius: 20px; padding: 2px 16px; box-shadow: var(--shadow); }
+    #entryList:empty { display: none; }
+    #entryList .empty { box-shadow: none; padding: 28px 8px; font-weight: 600; background: none; }
+    .row { background: none !important; box-shadow: none !important; border: 0 !important; border-bottom: 1px solid var(--line) !important; border-radius: 0 !important; margin: 0 !important; padding: 14px 0 !important; }
+    #entryList .row:last-child { border-bottom: 0 !important; }
+    .row .it-ico::after { display: none; }
+    .row .it-ico { width: 38px !important; height: 38px !important; }
+    .row.open { box-shadow: none !important; }
+    .row-sub { margin-left: 48px !important; }
+    .row:not(.open) .row-meta .meta:not(.who) { display: none; }
+    .row .amt { font-size: 18px !important; }
+    body.simple #todayTop { grid-template-columns: 1fr 1fr 132px !important; }
+    body.simple #todayTop .menu-pay .ta { font-size: 12.5px !important; letter-spacing: -0.2px; }
+    body.simple #todayTop #btnIncome .ta::before { content: "+ "; }
+    body.simple #todayTop #btnExpense .ta::before { content: "\2212 "; }
+    .row .item .it-txt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+    .row .item .en-sub { font-size: 11px; font-weight: 600; color: var(--muted); }
+    /* other tabs: the hero + 4 cards belong to Today only; keep Credit / Summary calm */
+    body.simple:not(.on-today) .totals.p3 { display: none !important; }
+    .tw-tile { border: 0 !important; box-shadow: var(--shadow); border-radius: 18px; }
+    .tw-tile.sel { box-shadow: 0 0 0 2px var(--coffee), var(--shadow); }
+    .tw-views { gap: 8px; margin-bottom: 14px; }
+    .tw-views button, .tw-pills button { border: 0 !important; background: var(--paper); box-shadow: var(--shadow); }
+    .tw-views button.on, .tw-pills button.on { background: var(--coffee); }
+    .tw-views button span[aria-hidden] { display: none; }
+    .set-h { margin-bottom: 6px; }
+    #panelKadan .card, #panelSummary .card { border: 0 !important; margin-bottom: 14px; }
+
+    /* ================= PREVIEW 5: only the must-haves, more air, UPI-first, tactile ================= */
+    /* removed from Today: 💾 (backup lives in ☰ More + the overdue line), 💰 badge, Report pill (the hero itself opens the report), Credit-due card (it lives in the Credit tab), Cash|UPI pill (replaced by the chip after saving) */
+    body.simple #btnBackupQuick { display: none !important; }
+    .totals.p5 { display: block !important; margin: 14px 0 22px; }
+    .totals.p5 .tot.hero { display: block; padding: 16px 20px 18px !important; border-radius: 22px !important; cursor: pointer; }
+    .totals.p5 .hero .k { align-items: flex-start !important; }
+    .totals.p5 .hero .k .ta { font-size: 15px; font-weight: 700; opacity: 0.95; }
+    .totals.p5 .hero .k .en { color: rgba(255,255,255,0.8) !important; font-size: 11px !important; }
+    .totals.p5 .hero-row { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+    .totals.p5 .hero .v { font-size: 38px !important; line-height: 1.05; margin: 0 !important; font-weight: 800; }
+    .hero-chev { font-size: 34px; line-height: 1; color: rgba(255, 255, 255, 0.75); padding: 0 4px; }
+    .totals.p5 .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 14px; background: var(--paper); border-radius: 20px; padding: 14px 0; box-shadow: var(--shadow); }
+    html[data-theme="dark"] .totals.p5 .stats { border: 1px solid var(--line); }
+    .totals.p5 .stat { background: none !important; padding: 0 6px !important; text-align: center; border-left: 1px solid var(--line); min-width: 0; color: var(--ink); }
+    .totals.p5 .stat:first-child { border-left: 0; }
+    .totals.p5 .stat .k { align-items: center !important; font-size: 13px !important; font-weight: 600; color: var(--muted); }
+    .totals.p5 .stat .k .en { font-size: 10.5px !important; color: var(--muted) !important; opacity: 0.8 !important; }
+    .totals.p5 .stat .v { font-size: 19px !important; font-weight: 800; margin-top: 4px !important; text-align: center; letter-spacing: -0.3px; }
+    .totals.p5 .income .v { color: var(--m-green); } .totals.p5 .upi .v { color: var(--m-blue); } .totals.p5 .expense .v { color: var(--m-red); }
+    /* mic row + two buttons (no pill) */
+    body.simple #todayTop { grid-template-columns: repeat(6, 1fr) !important; margin: 0 0 26px !important; gap: 12px 10px !important; }
+    body.simple #todayTop .mic-giant { grid-column: 1 / span 2 !important; }
+    body.simple #todayTop .quick { grid-column: 3 / span 4 !important; }
+    body.simple #todayTop #btnIncome { grid-column: 1 / span 3 !important; }
+    body.simple #todayTop #btnExpense { grid-column: 4 / span 3 !important; }
+    /* Cash | UPI pill only appears above the item tiles when they are switched on */
+    body.simple:not(.show-items) #menuPaySeg { display: none !important; }
+    #menuPaySeg { margin: 0 0 12px !important; background: var(--soft, var(--b-F0E7DB)); border: 0; border-radius: 14px; box-shadow: none; }
+    #menuPaySeg button { border: 0 !important; background: transparent; color: var(--muted); }
+    #menuPaySeg button.on { background: var(--coffee); color: #fff; }
+    /* entries: more air */
+    h2.sec { margin-top: 2px !important; }
+    #entryList { padding: 4px 18px; }
+    .row { padding: 16px 0 !important; }
+    .sys-banners { margin-bottom: 10px; }
+    .close-day-home { margin: -8px 0 22px; }
+    /* toast chip: "UPI ✓ · change to Cash" */
+    .toast-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; flex: 0 0 auto; }
+    #toastPay { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border: 0; border-radius: 999px; padding: 0 14px; background: rgba(255, 255, 255, 0.18); color: #fff; font-weight: 700; font-size: 14px; }
+    #toastPay[hidden] { display: none !important; }
+    #toastPay .pc-now { font-size: 15px; font-weight: 800; }
+    #toastPay .pc-sw { display: inline-flex; flex-direction: column; align-items: flex-end; text-decoration: underline; text-underline-offset: 3px; }
+    #toastPay .pc-sw .en { font-size: 10px !important; text-decoration: none; opacity: 0.8; }
+    body.simple #toastEdit { display: none !important; }
+    html[data-theme="dark"] .totals.p5 .stat { border: 0 !important; border-left: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 0 !important; }
+    html[data-theme="dark"] .totals.p5 .stat:first-child { border-left: 0 !important; }
+    .toast-btns { flex: 1 0 100%; }
+    #toastPay, #toastUndo { flex: 1 0 100%; width: 100%; }
+    #toastMsg .en { color: rgba(255, 255, 255, 0.75); }
+    #toast { flex-wrap: wrap; width: min(420px, calc(100% - 32px)); box-sizing: border-box; padding: 14px 16px; }
+    #toastPay .pc-sw { text-align: right; }
+    /* ===== tactile: press-down + highlight + ripple + smooth transitions ===== */
+    button, [role="button"], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row, .tot.hero { transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    input, textarea, select { -webkit-user-select: text; user-select: text; }
+    button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .tot.hero:active { transform: scale(0.96); filter: brightness(0.92); }
+    .mic-giant:active { transform: scale(0.94); filter: brightness(0.9); }
+    .tabbar button:active { transform: scale(0.94); }
+    .rip-host { position: relative; overflow: hidden; }
+    .ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: 0.22; transform: scale(0); animation: kRipple 450ms ease-out forwards; }
+    @keyframes kRipple { to { transform: scale(1); opacity: 0; } }
+    .mic-giant.rip-host { overflow: hidden; }
+    @media (prefers-reduced-motion: reduce) {
+      button, [role="button"], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row, .tot.hero { transition: filter 80ms linear, background-color 80ms linear; }
+      button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .mic-giant:active, .tabbar button:active, .tot.hero:active { transform: none; }
+      .ripple { display: none; }
+    }
+    /* tabs: calm */
+    .tabbar { box-shadow: none !important; border-top: 1px solid var(--line); }
+    /* other screens: same calm cards */
+    .card, .more-item, .twoway > *, .dlg { box-shadow: var(--shadow); }
+    .more-item { border: 0 !important; }
+    .more-sheet .more-list { gap: 12px; }
+    .set-h h3 { font-size: 22px; }
+    /* ===== PREVIEW 6: speak first. One card of numbers, one huge mic, typing tucked away ===== */
+    .totals.p6 { margin: 10px 0 14px !important; }
+    .totals.p6 .tot.hero { padding: 14px 16px 14px !important; }
+    .totals.p6 .hero > .k .ta { font-size: 16px; }
+    .totals.p6 .hero-row { margin-top: 2px; }
+    .totals.p6 .hero > .hero-row .v { font-size: 40px !important; }
+    .totals.p6 .stats { margin-top: 10px !important; padding: 10px 0 !important; border-radius: 16px !important; background: var(--paper) !important; box-shadow: none !important; cursor: default; }
+    .totals.p6 .hero .stat .k { color: var(--muted) !important; font-size: 14px !important; font-weight: 700; }
+    .totals.p6 .hero .stat .k .ta { font-size: 14px !important; opacity: 1; color: var(--muted); }
+    .totals.p6 .hero .stat .k .en { color: var(--muted) !important; font-size: 10.5px !important; opacity: .8 !important; }
+    .totals.p6 .hero .stat .v { font-size: 21px !important; font-weight: 800 !important; margin: 3px 0 0 !important; letter-spacing: -0.3px !important; text-align: center !important; }
+    .totals.p6 .hero .income .v { color: var(--m-green) !important; }
+    .totals.p6 .hero .upi .v { color: var(--m-blue) !important; }
+    .totals.p6 .hero .expense .v { color: var(--m-red) !important; }
+    .totals.p6 .stat .k::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: var(--m-green); }
+    .totals.p6 .stat.upi .k::before { background: var(--m-blue); }
+    .totals.p6 .stat.expense .k::before { background: var(--m-red); }
+    .totals.p6 .stat .k { display: block !important; text-align: center; }
+    .totals.p6 .stat .k .en { display: block !important; }
+    html[data-theme="dark"] .totals.p6 .stats { background: var(--surface) !important; border: 0 !important; }
+    html[data-theme="dark"] .totals.p6 .hero .stat { border-left: 1px solid var(--line) !important; }
+    html[data-theme="dark"] .totals.p6 .hero .stat:first-child { border-left: 0 !important; }
+    .totals.p6 .v.tick { animation: tickPop 420ms ease-out; }
+    @keyframes tickPop { 0% { transform: scale(1); } 40% { transform: scale(1.09); } 100% { transform: scale(1); } }
+
+    body.simple #todayTop { display: grid !important; grid-template-columns: 1fr 1fr !important; grid-template-rows: none !important; grid-auto-rows: auto; gap: 8px 12px !important; margin: 0 0 20px !important; justify-items: center; align-items: center; }
+    body.simple #todayTop .speak-row { display: contents !important; }
+    body.simple #todayTop .mic-giant { grid-column: 1 / -1 !important; grid-row: 1 !important; width: 148px !important; height: 148px !important; margin: 4px 0 2px; gap: 2px; box-shadow: 0 12px 30px var(--pglow) !important; }
+    body.simple #todayTop .mic-giant .mic-ico, body.simple #todayTop .mic-giant .mic-ico svg { width: 58px !important; height: 58px !important; }
+    body.simple #todayTop .mic-giant .ta { font-size: 22px !important; font-weight: 800; }
+    body.simple #todayTop .mic-giant .en { font-size: 12px !important; }
+    html[data-theme="dark"] body.simple #todayTop .mic-giant { box-shadow: 0 0 0 4px rgba(255,255,255,.16), 0 0 34px var(--pglow) !important; }
+    body.simple #todayTop .mic-giant.listening { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; animation: micGlow 1.7s ease-in-out infinite !important; }
+    body.simple #todayTop .mic-giant.listening.hearing { animation-duration: .8s !important; }
+    body.simple #todayTop .mic-giant.listening .ta { font-size: 19px !important; }
+    @keyframes micGlow { 0%, 100% { box-shadow: 0 0 0 0 var(--glow), 0 12px 30px var(--pglow); } 50% { box-shadow: 0 0 0 20px rgba(0,0,0,0), 0 12px 30px var(--pglow); transform: scale(1.03); } }
+    .mic-hint { grid-column: 1 / -1; grid-row: 2; align-items: center !important; text-align: center; margin: 2px 0 0; }
+    .mic-hint .ta { font-size: 17px; font-weight: 700; color: var(--ink); }
+    .mic-hint .en { font-size: 11.5px; color: var(--muted); }
+    body.simple.not-today .mic-hint, body:not(.simple) .mic-hint, body:not(.simple) .type-toggle { display: none; }
+    .type-toggle { grid-column: 1 / -1; grid-row: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); color: var(--coffee); font-weight: 800; margin-top: 4px; box-shadow: none; }
+    html[data-theme="dark"] .type-toggle { color: #fff; }
+    .type-toggle .tt-ico { font-size: 20px; line-height: 1; }
+    .type-toggle .bi { align-items: flex-start; } .type-toggle .ta { font-size: 16px; } .type-toggle .en { font-size: 10.5px; color: var(--muted); }
+    .type-toggle .tt-open { display: none; } body.typing .type-toggle .tt-open { display: inline-flex; } body.typing .type-toggle .tt-closed { display: none; }
+    body.simple:not(.typing) #todayTop .quick, body.simple:not(.typing) #todayTop #btnIncome, body.simple:not(.typing) #todayTop #btnExpense { display: none !important; }
+    body.simple #todayTop .quick { grid-column: 1 / -1 !important; grid-row: 4 !important; flex-direction: row !important; width: 100%; gap: 8px; }
+    body.simple #todayTop .quick input { flex: 1 1 auto; min-width: 0; }
+    body.simple #todayTop .quick button { width: auto !important; min-width: 96px; }
+    body.simple #todayTop #btnIncome { grid-column: 1 !important; grid-row: 5 !important; width: 100%; }
+    body.simple #todayTop #btnExpense { grid-column: 2 !important; grid-row: 5 !important; width: 100%; }
+    body.simple #todayTop .add-fab { display: none !important; }
+    body.simple #todayTop .people-link { display: none !important; }
+
+    /* entries: picture, big amount, time; a new one gets a green check + a soft green flash */
+    .row .amt { font-size: 22px !important; }
+    .row.saved-ok::before { content: ""; position: absolute; inset: 3px -8px; border-radius: 14px; background: var(--m-green); opacity: 0; pointer-events: none; animation: okFlash 1.8s ease-out; }
+    @keyframes okFlash { 0% { opacity: .22; } 100% { opacity: 0; } }
+    .row.saved-ok .it-ico::after { display: grid !important; content: "\2713" !important; position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: #16A34A !important; color: #fff !important; font-size: 13px; font-weight: 800; place-items: center; border: 2px solid var(--paper); box-sizing: border-box; animation: okBadge 2.4s ease-out forwards; }
+    @keyframes okBadge { 0% { transform: scale(0); opacity: 1; } 12% { transform: scale(1.3); } 22% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1); opacity: 0; } }
+
+    /* "didn't get it": big, friendly, one retry mic */
+    .nu-card { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100% - 40px)); z-index: 70; box-sizing: border-box; background: var(--paper); color: var(--ink); border-radius: 28px; padding: 22px 20px 18px; text-align: center; box-shadow: 0 0 0 100vmax rgba(0,0,0,.38), 0 24px 60px rgba(0,0,0,.35); display: flex; flex-direction: column; align-items: center; gap: 10px; border: 1px solid var(--line); }
+    .nu-card[hidden] { display: none !important; }
+    .nu-face { font-size: 46px; line-height: 1; }
+    .nu-t { align-items: center !important; }
+    .nu-t .ta { font-size: 25px; font-weight: 800; line-height: 1.25; }
+    .nu-t .en { font-size: 13px; color: var(--muted); }
+    .nu-mic { width: 112px; height: 112px; border-radius: 50%; border: 0; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 10px 24px var(--pglow); margin: 6px 0 2px; }
+    .nu-mic-ico { font-size: 38px; line-height: 1; }
+    .nu-mic .ta { font-size: 17px; font-weight: 800; } .nu-mic .en { font-size: 10.5px; opacity: .85; }
+    .nu-type { min-height: 44px; border-radius: 999px; border: 1.5px solid var(--line); background: none; color: var(--muted); padding: 0 18px; display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+    .nu-type .ta { font-size: 15px; } .nu-type .en { font-size: 10px; }
+    .nu-x { position: absolute; top: 8px; right: 10px; width: 44px; height: 44px; border: 0; background: none; font-size: 28px; color: var(--muted); }
+    @media (prefers-reduced-motion: reduce) {
+      body.simple #todayTop .mic-giant.listening { animation: none !important; box-shadow: 0 0 0 10px var(--glow), 0 12px 30px var(--pglow) !important; }
+      .totals.p6 .v.tick { animation: none; }
+      .row.saved-ok::before { animation: okFlashRM 1.8s linear; }
+      @keyframes okFlashRM { 0% { opacity: .22; } 100% { opacity: 0; } }
+      .row.saved-ok .it-ico::after { animation: okBadgeRM 2.4s linear forwards; }
+      @keyframes okBadgeRM { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+    }
+    /* compact toast on Today: one short line + [UPI ✓ → Cash] [Undo] side by side, so the new entry stays visible above it */
+    body.simple #toast { padding: 10px 14px 12px !important; gap: 8px; }
+    body.simple #toastMsg .en, body.simple #toastMsg .t-line { display: none !important; }
+    body.simple #toastMsg .ta, body.simple #toastMsg { font-size: 17px; font-weight: 800; }
+    body.simple .toast-btns { flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; }
+    body.simple #toastPay { flex: 1.5 1 0 !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
+    body.simple #toastUndo { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
+    body.simple #toastPay .pc-sw .en { display: none; }
+    body.simple #toastPay .pc-sw { font-size: 16px; font-weight: 800; white-space: nowrap; }
+    body.simple #toastPay .pc-now { white-space: nowrap; }
+    body.simple #toastUndo .en { display: none; }
+    body.simple #toast.undo-timer::after { bottom: 4px; }
+    .row .pay .en, .row .tl .en { display: none !important; }
+    /* listening: only the big mic and what is being heard; no language switch, tips or red status box */
+    body.simple #voicePanel .lang-tog, body.simple #voicePanel #listenState, body.simple #voicePanel #levelWrap { display: none !important; }
+    body.simple #voicePanel .live-box { font-size: 19px; font-weight: 700; text-align: center; min-height: 0; padding: 10px 14px; border-radius: 16px; }
+    body.simple #voicePanel { margin-top: -6px; margin-bottom: 14px; }
+    /* tighter spacing so two entries show at 390x844 */
+    body.simple #todayTop { margin-bottom: 14px !important; gap: 6px 12px !important; }
+    body.simple #todayTop .mic-giant { margin: 0 !important; }
+    .totals.p6 .hero > .k .en { margin-top: -1px; }
+    /* ===== PREVIEW 7: Credit, person, More, Summary, guide, what's new ===== */
+    :root { --amber-t: #B45309; --give: #B45309; --recv: #15803D; }
+    html[data-theme="dark"] { --amber-t: #FBBF24; --give: #FBBF24; --recv: #34D399; }
+    .k-mic, .k-hint2 { display: none; }
+    body.simple .k-mic { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px 0 16px; }
+    body.simple .k-hint2 { display: flex; align-items: center; text-align: center; }
+    .k-hint2 .ta { font-size: 13px; color: var(--muted); font-weight: 700; } .k-hint2 .en { font-size: 10.5px; color: var(--muted); opacity: .85; }
+    body.simple .k-mic .mic-giant { width: 128px !important; height: 128px !important; border-radius: 50%; border: 0; color: #fff; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 12px 30px var(--pglow) !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; margin: 0 auto; position: relative; }
+    body.simple .k-mic .mic-giant .mic-ico, body.simple .k-mic .mic-giant .mic-ico svg { width: 50px !important; height: 50px !important; }
+    body.simple .k-mic .mic-giant .ta { font-size: 20px !important; font-weight: 800; } body.simple .k-mic .mic-giant .en { font-size: 11px !important; }
+    html[data-theme="dark"] body.simple .k-mic .mic-giant { box-shadow: 0 0 0 4px rgba(255,255,255,.16), 0 0 30px var(--pglow) !important; }
+    body.simple .k-mic .mic-giant.listening { animation: micGlow 1.7s ease-in-out infinite !important; }
+    body.simple .k-mic .mic-giant.listening .ta { font-size: 17px !important; }
+    body.simple .k-mic .mic-hint { grid-column: auto; grid-row: auto; }
+    body.simple .k-mic .type-toggle { grid-column: auto; grid-row: auto; margin-top: 2px; }
+    body.simple .k-mic .quick { width: 100%; display: flex; gap: 8px; }
+    body.simple .k-mic .quick[hidden] { display: none !important; }
+    body.simple .k-mic .quick input { flex: 1 1 auto; min-width: 0; min-height: 48px; font-size: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); }
+    body.simple .k-mic .quick button { min-height: 48px; min-width: 96px; border-radius: 14px; }
+    body.simple #voiceSlotKadan { width: 100%; }
+    /* hero total */
+    body.simple #twoWay .tw-tiles { grid-template-columns: 1fr; gap: 10px; margin: 10px 0 14px; }
+    body.simple #twoWay .tw-tile.rec { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); color: #fff; border: 0; border-radius: 22px !important; padding: 16px 20px 15px; min-height: 0; box-shadow: 0 10px 26px var(--pglow); display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0 10px; cursor: default; }
+    body.simple #twoWay .tw-tile.rec .tw-lab { grid-column: 1 / -1; color: #fff; font-size: 16px; }
+    body.simple #twoWay .tw-tile.rec .tw-lab .bi { align-items: flex-start; }
+    body.simple #twoWay .tw-tile.rec .tw-lab .en { color: rgba(255,255,255,.82); font-size: 11px; }
+    body.simple #twoWay .tw-tile.rec .tw-amt { color: #fff; font-size: 42px; line-height: 1.05; }
+    body.simple #twoWay .tw-tile.rec .tw-sub { color: rgba(255,255,255,.88); font-size: 14px; padding-bottom: 6px; }
+    html[data-theme="dark"] body.simple #twoWay .tw-tile.rec { border: 1px solid rgba(255,255,255,.22); }
+    body.simple #twoWay .tw-tile.pay { flex-direction: row; align-items: center; justify-content: space-between; min-height: 48px; padding: 6px 16px; border: 0; background: var(--m-red-bg); border-radius: 16px !important; box-shadow: none; }
+    body.simple #twoWay .tw-tile.pay .tw-lab { font-size: 15px; color: var(--ink); } body.simple #twoWay .tw-tile.pay .tw-lab .en { font-size: 10.5px; }
+    body.simple #twoWay .tw-tile.pay .tw-amt { font-size: 20px; color: var(--m-red); }
+    body.simple #twoWay .tw-tile.pay .tw-sub, body.simple #twoWay .tw-tile.pay.zero { display: none; }
+    body.simple #twoWay .tw-tile.sel { box-shadow: none; }
+    body.simple #twoWay .tw-views, body.simple #twoWay .tw-pills, body.simple .tw-add { display: none !important; }
+    body.simple #twoWay .tw-tile .tw-amt.tick, #twRec.tick { animation: tickPop 420ms ease-out; }
+    /* people rows */
+    body.simple .pp-list { background: var(--paper); border-radius: 20px; padding: 2px 16px; box-shadow: var(--shadow); overflow: hidden; }
+    body.simple .pp-row { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 13px 0; min-height: 68px; gap: 12px; border-radius: 0 !important; box-shadow: none; }
+    body.simple .pp-row:last-child { border-bottom: 0; }
+    body.simple .pp-row .av { width: 48px; height: 48px; font-size: 21px; }
+    body.simple .pp-main strong { font-size: 18px; font-weight: 800; }
+    body.simple .pp-main small { font-size: 13px; color: var(--muted); font-weight: 650; }
+    body.simple .pp-amt { font-size: 22px; font-weight: 800; }
+    body.simple .pp-amt.rec { color: var(--amber-t); } body.simple .pp-amt.pay { color: var(--m-red); } body.simple .pp-amt.ok { color: var(--m-green); }
+    body.simple .pp-amt.rec small { display: none; }
+    body.simple #peopleView .empty { background: var(--paper); border-radius: 20px; padding: 28px 12px; box-shadow: var(--shadow); text-align: center; font-weight: 700; }
+    /* person detail */
+    body.simple .pledger .pl-head { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); }
+    body.simple .pledger .pl-body { padding: 14px 14px 24px; }
+    body.simple .pl-bal { display: block; border: 0; border-radius: 22px; padding: 14px 20px 16px; color: #fff; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); box-shadow: 0 10px 26px var(--pglow); text-align: left; }
+    body.simple .pl-bal.pay { background: linear-gradient(135deg, #B8362D, #D94F45); }
+    body.simple .pl-bal.ok { background: linear-gradient(135deg, #5C6B64, #7A8A83); }
+    body.simple .pl-bal .pl-lab { display: block; color: #fff; font-size: 16px; }
+    body.simple .pl-bal .pl-lab .en { color: rgba(255,255,255,.85) !important; }
+    body.simple .pl-bal .pl-amt, body.simple .pl-bal.rec .pl-amt, body.simple .pl-bal.pay .pl-amt, body.simple .pl-bal.ok .pl-amt { display: block; color: #fff; font-size: 42px; line-height: 1.1; margin-top: 2px; }
+    body.simple .pl-actions { grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0 8px; }
+    body.simple .pl-actions .gave, body.simple .pl-actions .got { min-height: 66px; border-radius: 20px; font-size: 20px; flex-direction: column; gap: 0; border: 0; box-shadow: 0 6px 16px rgba(0,0,0,.12); }
+    body.simple .pl-actions .gave { background: var(--give); color: #fff; } body.simple .pl-actions .got { background: var(--recv); color: #fff; }
+    html[data-theme="dark"] body.simple .pl-actions .gave, html[data-theme="dark"] body.simple .pl-actions .got { color: #10211A; }
+    body.simple .pl-actions .gave .en, body.simple .pl-actions .got .en { color: inherit !important; opacity: .85; font-size: 11px; }
+    body.simple .pl-actions .pl-sec { grid-column: auto; min-height: 44px; border-radius: 14px; background: none; border: 1px solid var(--line); color: var(--muted); font-size: 13px; font-weight: 700; }
+    body.simple .pl-actions .pl-sec .en { font-size: 10px; }
+    body.simple .pl-actions .wa { background: none; border-color: var(--line); color: var(--muted); }
+    body.simple .pl-actions2 { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    body.simple .pl-actions2 button { min-height: 44px; border-radius: 14px; background: none; border: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+    body.simple #plList { background: var(--paper); border-radius: 20px; padding: 4px 16px; box-shadow: var(--shadow); }
+    body.simple .pl-day { text-align: left; font-size: 12px; margin: 12px 0 2px; }
+    body.simple .pl-tx { max-width: 100%; margin: 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; padding: 12px 40px 12px 0; position: relative; }
+    body.simple .pl-tx:last-child { border-bottom: 0; }
+    body.simple .pl-tx.gave, body.simple .pl-tx.got, body.simple .pl-tx.owe { margin: 0; }
+    body.simple .pl-tx .amt { font-size: 22px; }
+    body.simple .pl-tx.gave .amt { color: var(--amber-t); } body.simple .pl-tx.got .amt { color: var(--m-green); } body.simple .pl-tx.owe .amt { color: var(--m-red); }
+    body.simple .pl-tx .btn-del { position: absolute; right: 0; top: 10px; min-width: 40px; min-height: 40px; opacity: .55; background: none; border: 0; }
+    /* ☰ More: borderless soft tiles, icon + 1-2 words */
+    body.simple .more-sheet { background: var(--bg); }
+    body.simple .more-sheet .more-list { gap: 10px; }
+    body.simple .more-item { border: 0 !important; background: var(--paper); border-radius: 20px !important; min-height: 80px; gap: 3px; padding: 6px 4px; box-shadow: var(--shadow); }
+    body.simple .more-item .mi-ico { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: var(--m-green-bg); }
+    body.simple .more-item:nth-child(3n+2) .mi-ico { background: var(--m-blue-bg); } body.simple .more-item:nth-child(3n) .mi-ico { background: var(--m-amber-bg); }
+    body.simple .more-item .ta { font-size: 16px; font-weight: 800; } body.simple .more-item .en { font-size: 11px; color: var(--muted); }
+    .app-ver { display: block; text-align: center; font-size: 11px; color: var(--muted); margin-top: 4px; }
+    /* Summary: Close Day first, big numbers, the rest folded */
+    body.simple #btnCloseDay { min-height: 64px; border-radius: 20px; border: 0; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); color: #fff; font-size: 20px; font-weight: 800; box-shadow: 0 10px 26px var(--pglow); }
+    body.simple #btnCloseDay .ta { font-size: 21px; } body.simple #btnCloseDay .en { color: rgba(255,255,255,.85); font-size: 11px; }
+    body.simple #eodCard { border: 0; border-radius: 22px; padding: 16px 18px; background: var(--paper); box-shadow: var(--shadow); margin-top: 14px; }
+    #eodCard .eod-k { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; font-weight: 700; color: var(--muted); }
+    #eodCard .eod-date { font-size: 12px; font-weight: 650; }
+    #eodCard .eod-v { font-size: 44px; font-weight: 800; letter-spacing: -.5px; color: var(--m-green); line-height: 1.1; margin: 2px 0 10px; }
+    #eodCard .eod-v.neg { color: var(--m-red); }
+    #eodCard .eod-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    #eodCard .eod-stats > div { border-radius: 16px; padding: 10px 12px; background: var(--m-green-bg); }
+    #eodCard .eod-stats > .ex { background: var(--m-red-bg); }
+    #eodCard .eod-stats .k { display: block; font-size: 14px; font-weight: 700; color: var(--muted); }
+    #eodCard .eod-stats b { display: block; font-size: 26px; font-weight: 800; color: var(--m-green); }
+    #eodCard .eod-stats .ex b { color: var(--m-red); }
+    #eodCard .pay-line { margin: 12px 2px 0; font-size: 14px; }
+    #eodCard .eod-un { margin-top: 8px; color: var(--muted); font-size: 14px; font-weight: 650; }
+    body.simple .sum-more > summary { border: 0; background: var(--paper); box-shadow: var(--shadow); border-radius: 18px; min-height: 56px; font-size: 16px; }
+    body.simple .sum-more .card { border: 0; box-shadow: var(--shadow); }
+    /* first-run guide + what's new */
+    body.guide-open { overflow: hidden; }
+    .guide { position: fixed; inset: 0; z-index: 95; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 24px calc(28px + var(--safe-b, 0px)); text-align: center; box-sizing: border-box; }
+    .guide[hidden], .whatsnew[hidden] { display: none !important; }
+    .g-skip { position: absolute; top: calc(10px + var(--safe-t, 0px)); right: 12px; min-height: 48px; min-width: 64px; border: 0; background: none; color: var(--muted); font-weight: 800; }
+    .g-skip .ta { font-size: 17px; } .g-skip .en { font-size: 11px; }
+    .g-art { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
+    .g-mic { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); box-shadow: 0 14px 34px var(--pglow); animation: micGlow 2.2s ease-in-out infinite; }
+    .g-mic svg { width: 72px; height: 72px; }
+    .g-bubble { background: var(--paper); border: 1px solid var(--line); border-radius: 22px; padding: 10px 24px; font-size: 30px; font-weight: 800; box-shadow: var(--shadow); }
+    .g-ok { font-size: 26px; font-weight: 800; color: #fff; background: var(--m-green); border-radius: 999px; padding: 4px 18px; }
+    .g-toast { background: var(--coffee); color: #fff; border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; align-items: center; min-width: 270px; box-shadow: 0 14px 34px var(--pglow); }
+    .g-t1 { font-size: 24px; font-weight: 800; }
+    .g-undo { background: #FFF8EE; color: var(--coffee); border-radius: 999px; padding: 10px 26px; font-size: 22px; font-weight: 800; }
+    .g-arrow { font-size: 60px; line-height: 1; animation: gBob 1.4s ease-in-out infinite; }
+    @keyframes gBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .g-moon { font-size: 116px; line-height: 1; }
+    .g-card { display: flex; align-items: center; gap: 12px; background: var(--paper); border-radius: 22px; padding: 12px 22px; box-shadow: var(--shadow); font-size: 24px; }
+    .g-card span { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--m-green-bg); color: var(--m-green); font-weight: 800; }
+    .g-line { gap: 6px; max-width: 340px; }
+    .g-line .ta { font-size: 28px; font-weight: 800; line-height: 1.3; color: var(--ink); }
+    .g-line .en { font-size: 15px; color: var(--muted); font-weight: 650; }
+    .g-dots { display: flex; gap: 10px; }
+    .g-dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--line); display: block; }
+    .g-dots i.on { background: var(--coffee); width: 28px; border-radius: 6px; }
+    .g-next { width: min(340px, 100%); min-height: 64px; border: 0; border-radius: 20px; color: #fff; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); box-shadow: 0 10px 26px var(--pglow); font-weight: 800; }
+    .g-next .ta { font-size: 22px; } .g-next .en { font-size: 11px; color: rgba(255,255,255,.85); }
+    .whatsnew { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; }
+    .wn-card { width: min(360px, 100%); background: var(--paper); color: var(--ink); border-radius: 28px; padding: 22px 20px 20px; box-shadow: 0 24px 60px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 14px; }
+    .wn-h .ta { font-size: 26px; font-weight: 800; } .wn-h .en { font-size: 13px; color: var(--muted); }
+    .wn-row { display: flex; align-items: center; gap: 14px; }
+    .wn-ico { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; background: var(--m-green-bg); }
+    .wn-row:nth-child(3) .wn-ico { background: var(--m-blue-bg); } .wn-row:nth-child(4) .wn-ico { background: var(--m-amber-bg); }
+    .wn-row .bi { align-items: flex-start; } .wn-row .ta { font-size: 18px; font-weight: 800; line-height: 1.25; } .wn-row .en { font-size: 12px; color: var(--muted); }
+    .wn-ok { min-height: 58px; border: 0; border-radius: 18px; color: #fff; background: linear-gradient(135deg, var(--coffee), var(--coffee-2)); font-weight: 800; margin-top: 4px; }
+    .wn-ok .ta { font-size: 22px; } .wn-ok .en { font-size: 11px; color: rgba(255,255,255,.85); }
+    @media (prefers-reduced-motion: reduce) { .g-mic, .g-arrow { animation: none; } }
+    /* v19.4 p7: dark mode keeps the small English lines at WCAG AA (4.5:1) */
+    html[data-theme="dark"] .bi .en, html[data-theme="dark"] .tl .en, html[data-theme="dark"] .item .en-sub, html[data-theme="dark"] .menu-btn .en-sub, html[data-theme="dark"] #toastMsg .en { opacity: 0.93; }
+    /* v19.4 p7: the People link never clips on a 320px phone */
+    .today-top .people-link { min-width: 0; gap: 4px; padding: 0 4px; overflow: hidden; }
+    .today-top .people-link .bi { min-width: 0; }
+    @media (max-width: 340px) { .today-top .people-link .ta { font-size: 13px; } .today-top .add-fab { min-width: 76px; padding: 4px 8px; } }
+    html[data-theme="dark"] .totals.p3 .m-card .k .en, html[data-theme="dark"] .totals.p5 .stat .k .en, html[data-theme="dark"] .totals.p6 .hero .stat .k .en { opacity: 0.93 !important; }
+    /* v19.4 p7: "English sub-labels OFF" really hides every English line (the p6 stat labels forced display:block) */
+    body.no-en-sub .totals .k .en, body.no-en-sub .totals.p6 .stat .k .en, body.no-en-sub .totals.p6 .hero > .k .en { display: none !important; }
+    html[data-theme="dark"][data-accent="green"] .roll-stats div, html[data-theme="dark"][data-accent="blue"] .roll-stats div, html[data-theme="dark"][data-accent="purple"] .roll-stats div { background: var(--surface); }
+    html[data-theme="light"][data-accent="green"] .roll-stats div, html[data-theme="light"][data-accent="blue"] .roll-stats div, html[data-theme="light"][data-accent="purple"] .roll-stats div { background: var(--glow); }
+    .vr-kinds button.on .en, html[data-theme="dark"] .vr-kinds button.on .bi .en { opacity: 1 !important; }
+    /* v19.4 p7: the toast buttons sit side by side in every mode, so the toast stays short */
+    .toast-btns { flex-direction: row; flex-wrap: nowrap; gap: 8px; }
+    #toastPay { flex: 1.5 1 0; min-width: 0; }
+    #toastUndo, #toastEdit { flex: 1 1 0; width: auto; min-width: 0; }
+    #toastUndo .en, #toastEdit .en, #toastPay .pc-sw .en { opacity: 1 !important; }
+    .swatches { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .swatch { min-width: 0; overflow: hidden; padding-left: 0; padding-right: 0; }
+    .swatch .bi .ta, .swatch .bi .en { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 360px) { .swatch i { width: 44px; height: 44px; font-size: 22px; } .swatch .bi { font-size: 12px; } }
+    .vr-bigmsg .en, .vr-bigmsg .tl .en, .vr-hint .en { color: #7F1D1D !important; opacity: 0.92 !important; }
+    body:not(.simple) .pl-actions .wa .en, body:not(.simple) #plWa .en { color: #fff !important; opacity: 0.92 !important; }
+    .vr-bigmsg button .en { color: #fff !important; opacity: 0.92 !important; }
+    .pl-head .pl-back { background: rgba(0, 0, 0, 0.22); }
   </style>
 </head>
 <body>
@@ -1206,10 +1789,16 @@
     </div>
     <div class="biz-hint" id="bizHint" hidden></div>
 
-    <section class="totals" aria-label="இன்றைய கணக்கு / Today's totals" data-i18n-aria="இன்றைய கணக்கு|Today's totals">
-      <div class="tot income"><div class="k bi" style="align-items:center"><span class="ta">வரவு</span><span class="en">Income</span></div><div class="v" id="totIncome">₹0</div></div>
-      <div class="tot expense"><div class="k bi" style="align-items:center"><span class="ta">செலவு</span><span class="en">Expense</span></div><div class="v" id="totExpense">₹0</div></div>
-      <div class="tot profit"><div class="k bi" style="align-items:center"><span class="ta">லாபம்</span><span class="en">Profit</span></div><div class="v" id="totProfit">₹0</div></div>
+    <section class="totals p3 p5 p6" aria-label="இன்றைய கணக்கு / Today's totals" data-i18n-aria="இன்றைய கணக்கு|Today's totals">
+      <div class="tot profit hero" id="heroCard" role="button" tabindex="0">
+        <div class="k bi"><span class="ta">இன்றைய லாபம்</span><span class="en">Today's Profit</span></div>
+        <div class="hero-row"><div class="v" id="totProfit">₹0</div><span class="hero-chev" id="heroReport" aria-hidden="true">›</span></div>
+      <div class="stats">
+        <div class="tot income stat"><div class="k bi"><span class="ta">வரவு</span><span class="en">Sales</span></div><div class="v" id="totIncome">₹0</div></div>
+        <div class="tot upi stat"><div class="k bi"><span class="ta">UPI</span><span class="en">UPI</span></div><div class="v" id="totUpi">₹0</div></div>
+        <div class="tot expense stat"><div class="k bi"><span class="ta">செலவு</span><span class="en">Expense</span></div><div class="v" id="totExpense">₹0</div></div>
+      </div>
+      </div>
     </section>
     <div class="pay-line" id="payLine"></div>
     <div class="stock-alert bi" id="stockAlert" hidden>
@@ -1217,6 +1806,7 @@
       <span class="en" id="stockAlertEn"></span>
     </div>
 
+    <button type="button" class="close-day-home" id="closeDayHome" hidden><span aria-hidden="true">🌙</span><span class="bi" style="align-items:center"><span class="ta">கணக்கு முடி</span><span class="en">Close day</span></span></button>
     <div id="panelToday" class="panel">
       <div class="today-top" id="todayTop">
       <div class="speak-row">
@@ -1240,13 +1830,20 @@
         </div>
       </div>
 
-      <div class="quick">
-        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="20000 போடு / 100 டீ ரவி பேருக்கு">
+      <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: இட்லி 5</span><span class="en">Say: Idli 5</span></div>
+      <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
+        <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
+        <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
+        <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
+      </button>
+      <div class="quick" id="quickRow">
+        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 · 50 ரூ">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
       </div>
       <button type="button" class="people-link" id="btnPeople"><span aria-hidden="true">👥</span><span class="bi" style="align-items:center"><span class="ta">மக்கள்</span><span class="en">People</span></span></button>
       </div>
 
+      <div id="voiceSlotToday"><div id="voiceZone">
       <div class="calc-card" id="calcCard" hidden role="status">
         <div class="calc-top">
           <span class="bi"><span class="ta">கணக்கு</span><span class="en">Calculator</span></span>
@@ -1302,6 +1899,7 @@
         </div>
         <p class="voice-note" id="voiceNote" hidden><span class="bi"><span class="ta">குரல் இந்த தொலைபேசியில் இல்லை — கீழே தட்டச்சு செய்தால் போதும்.</span><span class="en">Voice not available — type the same sentence below.</span></span></p>
       </div>
+      </div></div>
 
       <h2 class="sec bi menu-sec-h"><span class="ta">விரைவு மெனு</span><span class="en">Quick menu — tap once to add 1, long-press for qty</span></h2>
       <div class="qty-pick" id="qtyPick" hidden>
@@ -1320,8 +1918,8 @@
       </div>
       <div class="combo-row" id="comboRow" hidden></div>
       <div class="seg menu-pay" id="menuPaySeg" role="group" aria-label="ரொக்கம் / UPI" data-i18n-aria="ரொக்கம் / UPI|Cash / UPI">
-        <button type="button" class="on" data-mpay="cash" aria-pressed="true"><span class="bi" style="align-items:center"><span class="ta">💵 ரொக்கம்</span><span class="en">Cash</span></span></button>
-        <button type="button" data-mpay="upi" aria-pressed="false"><span class="bi" style="align-items:center"><span class="ta">📱 UPI</span><span class="en">UPI</span></span></button>
+        <button type="button" class="on" data-mpay="cash" aria-pressed="true"><span class="bi" style="align-items:center"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></span></button>
+        <button type="button" data-mpay="upi" aria-pressed="false"><span class="bi" style="align-items:center"><span class="ta">UPI</span><span class="en">UPI</span></span></button>
       </div>
       <div class="menu-grid" id="menuGrid"></div>
 
@@ -1333,6 +1931,23 @@
 
     <div id="panelKadan" class="panel" hidden>
       <div id="twoWay"></div>
+      <div class="k-mic" id="kMicBlock">
+        <button type="button" class="mic-giant" id="micCredit" aria-label="குரல் / Voice" data-i18n-aria="குரல்|Voice">
+          <span class="mic-ico" id="micCreditIcon" aria-hidden="true"></span>
+          <span class="bi" style="align-items:center"><span class="ta" id="micCreditLabel">பேசு</span><span class="en" id="micCreditLabelEn">Speak</span></span>
+        </button>
+        <div class="mic-hint bi" id="kMicHint"><span class="ta">சொல்லுங்க: முருகன் 50 கடன்</span><span class="en">Say: Murugan 50 credit</span></div>
+        <div class="k-hint2 bi"><span class="ta">முருகன் 50 கொடுத்தார் = பணம் வந்தது</span><span class="en">Murugan 50 paid = money received</span></div>
+        <button type="button" class="type-toggle" id="btnKTypeToggle" aria-expanded="false" aria-controls="kQuickRow">
+          <span class="tt-ico" aria-hidden="true">⌨</span>
+          <span class="bi"><span class="ta">எழுது</span><span class="en">Type it</span></span>
+        </button>
+        <div class="quick" id="kQuickRow" hidden>
+          <input id="kEntry" autocomplete="off" enterkeyhint="done" placeholder="முருகன் 50 கடன்">
+          <button type="button" id="kQuickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
+        </div>
+        <div id="voiceSlotKadan"></div>
+      </div>
       <div id="kadanBookWrap">
         <h2 class="sec bi"><span class="ta">கடன் புத்தகம்</span><span class="en">Credit book — who still owes</span></h2>
         <div id="kadanList"></div>
@@ -1342,7 +1957,10 @@
     </div>
 
     <div id="panelSummary" class="panel" hidden>
-      <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 நாளை முடி (சுருக்கம் + காப்பு)</span><span class="en">Close day (summary + backup)</span></span></button>
+      <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 கணக்கு முடி</span><span class="en">Close day</span></span></button>
+      <div class="card" id="eodCard" style="margin-top:12px"></div>
+      <details class="sum-more" id="sumMore">
+        <summary><span aria-hidden="true">📈</span><span class="bi"><span class="ta">மேலும்</span><span class="en">More</span></span></summary>
       <div class="card" id="gallaCard" style="margin-top:12px">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கல்லா சரிபார்ப்பு</span><span class="en">Cash box check</span></h2>
         <div class="help" id="gallaDate"></div>
@@ -1371,9 +1989,7 @@
         <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
-      <div class="card" id="eodCard" style="margin-top:12px"></div>
-      <details class="sum-more" id="sumMore">
-        <summary><span aria-hidden="true">📈</span><span class="bi"><span class="ta">மேலும் அறிக்கைகள் — 7/30 நாள், வாரம், மாதம், நபர், அதிகம் விற்பவை</span><span class="en">More reports — 7/30 days, week, month, people, top items</span></span></summary>
+
       <div class="card" id="rollCard" style="margin-top:12px">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கடந்த 7 / 30 நாட்கள்</span><span class="en">Last 7 / 30 days</span></h2>
         <div class="seg" id="rollSeg">
@@ -1851,19 +2467,20 @@
       <button type="button" class="x" id="closeMore" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
     </div>
     <div class="more-list" id="moreList">
-      <button type="button" class="more-item" data-more="summary"><span class="mi-ico" aria-hidden="true">📊</span><span class="bi"><span class="ta">கணக்கு அறிக்கை</span><span class="en">Reports — week, month, cash box</span></span></button>
-      <button type="button" class="more-item" data-more="shop"><span class="mi-ico" aria-hidden="true">🏪</span><span class="bi"><span class="ta">கடை — இருப்பு, சப்ளையர், சம்பளம்</span><span class="en">Shop — stock, suppliers, staff</span></span></button>
-      <button type="button" class="more-item" data-more="people"><span class="mi-ico" aria-hidden="true">👥</span><span class="bi"><span class="ta">மக்கள் கணக்கு</span><span class="en">People ledger</span></span></button>
-      <button type="button" class="more-item" data-more="due"><span class="mi-ico" aria-hidden="true">⏰</span><span class="bi"><span class="ta">நினைவூட்டல்</span><span class="en">Reminders</span></span><span class="mi-n" id="moreDueN" hidden></span></button>
-      <button type="button" class="more-item" data-more="date"><span class="mi-ico" aria-hidden="true">📅</span><span class="bi"><span class="ta">வேறு நாள் பார்</span><span class="en">Another day</span></span></button>
-      <button type="button" class="more-item" data-more="backup"><span class="mi-ico" aria-hidden="true">💾</span><span class="bi"><span class="ta">காப்பு & மீட்பு</span><span class="en">Backup & restore</span></span></button>
-      <button type="button" class="more-item" data-more="settings"><span class="mi-ico" aria-hidden="true">⚙️</span><span class="bi"><span class="ta">அமைப்புகள்</span><span class="en">Settings</span></span></button>
+      <button type="button" class="more-item" data-more="summary"><span class="mi-ico" aria-hidden="true">📊</span><span class="bi"><span class="ta">கணக்கு</span><span class="en">Reports</span></span></button>
+      <button type="button" class="more-item" data-more="shop"><span class="mi-ico" aria-hidden="true">🏪</span><span class="bi"><span class="ta">கடை</span><span class="en">Shop</span></span></button>
+      <button type="button" class="more-item" data-more="people"><span class="mi-ico" aria-hidden="true">👥</span><span class="bi"><span class="ta">மக்கள்</span><span class="en">People</span></span></button>
+      <button type="button" class="more-item" data-more="due"><span class="mi-ico" aria-hidden="true">⏰</span><span class="bi"><span class="ta">நினைவு</span><span class="en">Reminders</span></span><span class="mi-n" id="moreDueN" hidden></span></button>
+      <button type="button" class="more-item" data-more="date"><span class="mi-ico" aria-hidden="true">📅</span><span class="bi"><span class="ta">வேறு நாள்</span><span class="en">Other day</span></span></button>
+      <button type="button" class="more-item" data-more="backup"><span class="mi-ico" aria-hidden="true">💾</span><span class="bi"><span class="ta">காப்பு</span><span class="en">Backup</span></span></button>
+      <button type="button" class="more-item" data-more="settings"><span class="mi-ico" aria-hidden="true">⚙️</span><span class="bi"><span class="ta">அமைப்பு</span><span class="en">Settings</span></span></button>
       <button type="button" class="more-item" data-more="help"><span class="mi-ico" aria-hidden="true">📖</span><span class="bi"><span class="ta">உதவி</span><span class="en">Help</span></span></button>
-      <button type="button" class="more-item" data-more="theme"><span class="mi-ico" aria-hidden="true">🌙</span><span class="bi"><span class="ta">இருள் / வெளிச்சம்</span><span class="en">Dark / light</span></span></button>
-      <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">ஆப்பாக நிறுவு</span><span class="en">Install as an app</span></span></button>
-      <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை (எல்லா பொத்தான்களும்)</span><span class="en">Full screen — all buttons</span></span></button>
+      <button type="button" class="more-item" data-more="guide"><span class="mi-ico" aria-hidden="true">🎓</span><span class="bi"><span class="ta">வழிகாட்டி</span><span class="en">Guide</span></span></button>
+      <button type="button" class="more-item" data-more="theme"><span class="mi-ico" aria-hidden="true">🌙</span><span class="bi"><span class="ta">இருள் / ஒளி</span><span class="en">Dark / light</span></span></button>
+      <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">நிறுவு</span><span class="en">Install</span></span></button>
+      <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
     </div>
-    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span></div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.4</span></div>
   </div>
 
   <div class="settings lang-sheet" id="langSheet" hidden role="dialog" aria-modal="true">
@@ -1904,9 +2521,10 @@
       </div>
       <h3 class="bi" style="margin:12px 0 4px;font-size:16px"><span class="ta">நிறம்</span><span class="en">Colour</span></h3>
       <div class="swatches" id="themeSwatches">
+        <button type="button" class="swatch" data-accent="green" style="--sw1:#126B4A;--sw2:#1B8A60"><i><b>✓</b></i><span class="bi"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
+        <button type="button" class="swatch" data-accent="blue" style="--sw1:#1D56D8;--sw2:#2563EB"><i><b>✓</b></i><span class="bi"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
+        <button type="button" class="swatch" data-accent="purple" style="--sw1:#5B3FD9;--sw2:#7C3AED"><i><b>✓</b></i><span class="bi"><span class="ta">ஊதா</span><span class="en">Purple</span></span></button>
         <button type="button" class="swatch" data-accent="brown" style="--sw1:#3A2416;--sw2:#7A4A2A"><i><b>✓</b></i><span class="bi"><span class="ta">பழுப்பு</span><span class="en">Brown</span></span></button>
-        <button type="button" class="swatch" data-accent="green" style="--sw1:#1F4D2E;--sw2:#3F9560"><i><b>✓</b></i><span class="bi"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
-        <button type="button" class="swatch" data-accent="blue" style="--sw1:#1E3A6B;--sw2:#4A78C8"><i><b>✓</b></i><span class="bi"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
         <button type="button" class="swatch" data-accent="maroon" style="--sw1:#6B1D2A;--sw2:#B04458"><i><b>✓</b></i><span class="bi"><span class="ta">மெரூன்</span><span class="en">Maroon</span></span></button>
       </div>
       <p class="help"><span class="bi"><span class="ta">இந்த போனில் மட்டும் நினைவில் இருக்கும். 🌙 / ☀️ பொத்தான் மேலே உள்ளது.</span><span class="en">Remembered on this phone only. The 🌙 / ☀️ button is at the top.</span></span></p>
@@ -1920,6 +2538,14 @@
     <p class="help"><span class="bi"><span class="ta">கூட்டத்தில்: போனை வாய்க்கு அருகில் வைத்து, அழுத்திப் பிடித்து பேசுங்கள்.</span><span class="en">In a crowd: hold the phone close to your mouth and use Hold to talk.</span></span></p>
     <label class="check-row" id="subToggleRow"><input type="checkbox" id="setShowEnSub" checked> <span class="bi"><span class="ta">லேபிள்களின் கீழ் சிறிய ஆங்கில வரி காட்டு</span><span class="en">Show small English text under labels</span></span></label>
     <p class="help"><span class="bi"><span class="ta">அணைத்தால் ஆங்கில வரிகள் மறைந்து தமிழ் / இந்தி / மராத்தி எழுத்து சற்றுப் பெரிதாகும்.</span><span class="en">Turn off to hide the English lines and make the main text a little bigger.</span></span></p>
+    <label class="lab bi" for="setDefaultPay"><span class="ta">புதிய வரவு — இயல்பு பணம் முறை</span><span class="en">New sales — default payment</span></label>
+    <select id="setDefaultPay"><option value="upi">UPI</option><option value="cash">ரொக்கம் / Cash</option></select>
+    <p class="help"><span class="bi"><span class="ta">குரல் / தட்டச்சுக்குப் பிறகு சிறிய பட்டனில் ரொக்கமாக மாற்றலாம். "ரொக்கம்" என்று சொன்னால் ரொக்கமாகவே சேமிக்கும்.</span><span class="en">After a voice / typed entry a small chip lets you switch to Cash. Saying "cash" saves it as Cash directly.</span></span></p>
+    <label class="check-row" id="soundRow"><input type="checkbox" id="setSound" checked> <span class="bi"><span class="ta">சத்தம்</span><span class="en">Sound</span></span></label>
+    <label class="check-row" id="speakBackRow"><input type="checkbox" id="setSpeakBack" checked> <span class="bi"><span class="ta">திரும்ப சொல்லு</span><span class="en">Speak back</span></span></label>
+    <label class="check-row" id="hapticsRow"><input type="checkbox" id="setHaptics" checked> <span class="bi"><span class="ta">தொடும்போது சிறு அதிர்வு</span><span class="en">Tiny vibration on taps</span></span></label>
+    <label class="check-row" id="itemsRow"><input type="checkbox" id="setShowItems"> <span class="bi"><span class="ta">உணவு பட்டியல் காட்டு</span><span class="en">Show item buttons</span></span></label>
+    <p class="help"><span class="bi"><span class="ta">இன்று திரையில் இட்லி / தோசை பொத்தான்கள். அணைத்திருந்தாலும் குரல் / தட்டச்சு பதிவில் விலைப் பட்டியல் வேலை செய்யும்.</span><span class="en">Idli / dosa buttons on Today. Voice and typed entries still use your item list and prices when this is off.</span></span></p>
     <label class="check-row" id="simpleRow"><input type="checkbox" id="setSimpleUI" checked> <span class="bi"><span class="ta">எளிய திரை (முக்கியமானவை மட்டும்)</span><span class="en">Simple screen — only the must-haves</span></span></label>
     <p class="help"><span class="bi"><span class="ta">அணைத்தால் பழைய முழு திரை — எல்லா பொத்தான்களும் இன்று திரையில் தெரியும்.</span><span class="en">Turn off for the full screen with every button on Today.</span></span></p>
     <div id="shakeBox">
@@ -2039,9 +2665,33 @@
     </div>
   </div>
 
-  <div id="toast" role="status">
+  <div class="guide" id="guide" hidden role="dialog" aria-modal="true" aria-label="வழிகாட்டி / Guide" data-i18n-aria="வழிகாட்டி|Guide">
+  <button type="button" class="g-skip" id="guideSkip"><span class="bi" style="align-items:flex-end"><span class="ta">தவிர்</span><span class="en">Skip</span></span></button>
+  <div class="g-art" id="guideArt"></div>
+  <div class="g-line bi" style="align-items:center"><span class="ta" id="guideTa"></span><span class="en" id="guideEn"></span></div>
+  <div class="g-dots" id="guideDots" aria-hidden="true"><i></i><i></i><i></i></div>
+  <button type="button" class="g-next" id="guideNext"><span class="bi" style="align-items:center"><span class="ta" id="guideNextTa">அடுத்து</span><span class="en" id="guideNextEn">Next</span></span></button>
+</div>
+<div class="whatsnew" id="whatsNew" hidden role="dialog" aria-modal="true" aria-label="என்ன புதுசு / What's new" data-i18n-aria="என்ன புதுசு|What's new">
+  <div class="wn-card">
+    <div class="wn-h bi" style="align-items:center"><span class="ta">✨ என்ன புதுசு</span><span class="en">What's new</span></div>
+    <div class="wn-row"><span class="wn-ico" aria-hidden="true">🎤</span><span class="bi"><span class="ta">பெரிய மைக் + சத்தம்</span><span class="en">Big mic + sound</span></span></div>
+    <div class="wn-row"><span class="wn-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">UPI முதலில்; ரொக்கமாக மாற்றலாம்</span><span class="en">UPI by default — change to Cash</span></span></div>
+    <div class="wn-row"><span class="wn-ico" aria-hidden="true">🍽️</span><span class="bi"><span class="ta">பொருள் பட்டன்கள் இப்போ Settings-ல்</span><span class="en">Item buttons are now in Settings</span></span></div>
+    <button type="button" class="wn-ok" id="whatsNewOk"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">OK</span></span></button>
+  </div>
+</div>
+<div class="nu-card" id="nuCard" hidden role="alertdialog" aria-live="assertive" aria-label="புரியல / Didn't get it" data-i18n-aria="புரியல|Didn't get it">
+  <button type="button" class="nu-x" id="nuClose" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  <div class="nu-face" aria-hidden="true">🤔</div>
+  <div class="nu-t bi"><span class="ta">புரியல, மீண்டும் சொல்லுங்க</span><span class="en">Didn't get it, say again</span></div>
+  <button type="button" class="nu-mic" id="nuRetry" aria-label="மீண்டும் / Again" data-i18n-aria="மீண்டும்|Again"><span class="nu-mic-ico" aria-hidden="true">🎤</span><span class="bi" style="align-items:center"><span class="ta">மீண்டும்</span><span class="en">Again</span></span></button>
+  <button type="button" class="nu-type" id="nuType"><span aria-hidden="true">⌨</span> <span class="bi" style="align-items:center"><span class="ta">எழுது</span><span class="en">Type it</span></span></button>
+</div>
+<div id="toast" role="status">
     <span id="toastMsg"></span>
     <div class="toast-btns">
+      <button type="button" id="toastPay" hidden></button>
       <button type="button" id="toastEdit" hidden><span class="bi" style="align-items:center"><span class="ta">திருத்து</span><span class="en">Edit</span></span></button>
       <button type="button" id="toastUndo" hidden><span class="bi" style="align-items:center"><span class="ta">திரும்பப் பெறு</span><span class="en">Undo</span></span></button>
     </div>
