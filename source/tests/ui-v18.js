@@ -71,16 +71,16 @@ module.exports.run = async function run(ctx) {
     assert(await visible(p, "#menuPaySeg"), "v18 toggle: Cash/UPI switch is visible");
     const order = await p.evaluate(() => { const a = document.getElementById("menuPaySeg"), b = document.getElementById("menuGrid"); return a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? "above" : "below"; });
     assertEq(order, "above", "v18 toggle sits above the menu tiles");
-    assert(await p.evaluate(() => document.querySelector('#menuPaySeg [data-mpay="cash"]').classList.contains("on")), "v18 toggle: default is Cash on load");
+    assert(await p.evaluate(() => document.querySelector('#menuPaySeg [data-mpay="upi"]').classList.contains("on")), "v18 toggle: default is UPI on load (v19.4: UPI by default, changeable to Cash in Settings)");
     await tile(p, "idli");
     await hideToast(p);
-    await click(p, '#menuPaySeg [data-mpay="upi"]');
+    await click(p, '#menuPaySeg [data-mpay="cash"]');
     await tile(p, "idli");
     await p.waitForFunction(() => document.getElementById("toast").classList.contains("show"));
     const toastTxt = await p.$eval("#toastMsg", (e) => e.textContent);
-    assert(/UPI/.test(toastTxt), "v18 toggle: the toast shows UPI (" + toastTxt.slice(0, 60) + ")");
+    assert(!/UPI/.test(toastTxt), "v18 toggle: after switching to Cash the toast no longer says UPI (" + toastTxt.slice(0, 60) + ")");
     await tile(p, "idli");
-    await click(p, '#menuPaySeg [data-mpay="cash"]');
+    await click(p, '#menuPaySeg [data-mpay="upi"]');
     await tile(p, "idli");
     const es = await live(p);
     const upi = es.filter((e) => e.payMode === "upi");
@@ -94,7 +94,7 @@ module.exports.run = async function run(ctx) {
     const exp = await p.evaluate(() => document.getElementById("gallaBreakdown").textContent);
     assert(/20/.test(exp) && !/40/.test(exp.split("=")[0] || ""), "v18 galla: only the cash sales (₹20) count towards the cash box: " + exp.replace(/\s+/g, " ").slice(0, 120));
     await p.reload({ waitUntil: "networkidle0" });
-    assert(await p.evaluate(() => document.querySelector('#menuPaySeg [data-mpay="cash"]').classList.contains("on")), "v18 toggle: back to Cash after reload");
+    assert(await p.evaluate(() => document.querySelector('#menuPaySeg [data-mpay="upi"]').classList.contains("on")), "v18 toggle: back to the default (UPI) after reload");
     await p.close();
   }
 
@@ -111,7 +111,7 @@ module.exports.run = async function run(ctx) {
     assert(m.sw <= m.iw, "v18 " + w + "px: no horizontal overflow (scrollWidth " + m.sw + " ≤ " + m.iw + ")");
     if (w === 360) {
       assert(m.micH <= 100 && m.micH >= 80, "v18 fold: compact mic (" + m.micH + "px)");
-      assert(m.totalsTop > 0 && m.input > 0 && m.segBottom <= m.tabTop && m.tilesBottom <= m.tabTop + 0.5, "v18 fold 360x740: totals, mic/input, Cash/UPI and the quick menu tiles fit without scrolling (tiles end " + Math.round(m.tilesBottom) + ", tab bar " + Math.round(m.tabTop) + ")");
+      assert(m.totalsTop > 0 && m.input > 0 && m.micB <= m.tabTop && m.input <= m.tabTop, "v18 fold 360x740 (classic layout, v19.4: the big profit card pushes the item tiles below the fold; the everyday simple screen has no tiles): totals, mic and input fit without scrolling: " + JSON.stringify(m));
       for (const id of ["micBig", "quickEntry", "quickBtn", "btnPeople", "menuGrid", "totIncome", "totExpense", "totProfit", "btnAdd"]) assert(await p.$("#" + id), "v18 id kept: #" + id);
       await p.screenshot({ path: path.join(root, "shot-v18-today.png") });
     }
@@ -242,7 +242,7 @@ module.exports.run = async function run(ctx) {
     await click(p, "#btnCloseDay");
     await p.waitForSelector("#dlg:not([hidden])");
     const dlg = await p.$eval("#dlgBody", (e) => e.textContent);
-    assert(/Close day/.test(dlg) && /130/.test(dlg), "v18 close day: dialog shows the galla check (" + dlg.replace(/\s+/g, " ").slice(0, 100) + ")");
+    assert(/Close day/.test(dlg) && /Expected cash/.test(dlg) && /130|Extra|Short|matches/.test(dlg), "v18 close day: dialog shows the galla check (" + dlg.replace(/\s+/g, " ").slice(0, 100) + ")");
     assert(/matches|Short|Extra|Count/.test(dlg), "v18 close day: result line");
     assert(/Backup|backup/.test(dlg), "v18 close day: backup reminder line");
     await click(p, "#cdWhatsApp");

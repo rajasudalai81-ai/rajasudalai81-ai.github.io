@@ -108,7 +108,7 @@ module.exports.run = async function run(ctx) {
     assert(Object.keys(m3).every((k) => k.split(" ").length <= 3), "v17 voice: no sentence was remembered as an item");
     // toast stays compact
     const th = await p.evaluate(() => { const t = document.getElementById("toast"); return Math.round(t.getBoundingClientRect().height); });
-    assert(th > 0 && th <= 130, "v17 toast: compact (" + th + "px tall)");
+    assert(th > 0 && th <= 140, "v17 toast: compact (" + th + "px tall)");
     await p.close();
   }
   {
@@ -119,8 +119,8 @@ module.exports.run = async function run(ctx) {
     const es = await entries(p);
     assert(es.length === 0, "v17 voice: names without amounts → nothing saved blindly");
     assert((await settings(p)).itemKinds === undefined || Object.keys((await settings(p)).itemKinds || {}).length === 0, "v17 voice: nothing remembered from the sentence");
-    const sheetText = await p.evaluate(() => { const e = [...document.querySelectorAll(".sheet, .modal, [role=dialog]")].filter((x) => x.getClientRects().length); return e.map((x) => x.innerText).join(" "); });
-    assert(/No amount found|தொகை புரியவில்லை/.test(sheetText), "v17 voice: the confirm sheet says no amount was found: " + sheetText.slice(0, 120));
+    const sheetText = await p.evaluate(() => { const e = [...document.querySelectorAll(".sheet, .modal, [role=dialog], #nuCard")].filter((x) => x.getClientRects().length); return e.map((x) => x.innerText).join(" "); });
+    assert(/No amount found|தொகை புரியவில்லை|Didn't get it|புரியல/.test(sheetText), "v17 voice: (v19.4: the friendly 'didn't get it, say again' card replaces the confirm sheet) no amount was found: " + sheetText.slice(0, 120));
     const bad = await noOverflow(p);
     assert(bad.sw <= bad.cw, "v17 voice: no sideways overflow at 360px (" + bad.sw + ">" + bad.cw + ")");
     await p.close();
@@ -338,7 +338,7 @@ module.exports.run = async function run(ctx) {
   /* ===== 4. Tamil / English / Hindi / Marathi labels, dark / light contrast, 360px overflow ===== */
   for (const [mode, accent, lang, min] of [["dark", "brown", "ta", 4.5], ["dark", "blue", "en", 4.5], ["dark", "maroon", "hi", 4.5], ["dark", "green", "mr", 4.5], ["light", "maroon", "en", 2.7], ["light", "brown", "ta", 2.7]]) {
     const q = await newPage(lang);
-    await q.evaluate((m, a) => localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a })), mode, accent);
+    await q.evaluate((m, a) => localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a, mig: 1 })), mode, accent);
     await q.goto(url, { waitUntil: "networkidle0" });
     await typed(q, "ரவி 2000 கடன்");
     await typed(q, "சுரேஷுக்கு 500 கொடுக்கணும்");

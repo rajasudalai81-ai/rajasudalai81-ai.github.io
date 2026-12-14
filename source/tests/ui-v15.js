@@ -314,7 +314,7 @@ module.exports.run = async function run(ctx) {
       const p = await newPage(bctx);
       await fresh(p, lang);
       await p.evaluate((m, a) => {
-        localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a }));
+        localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a, mig: 1 }));
         const day = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
         const mk = (i, name, amt) => ({ id: "c" + i, type: "income", date: day, item: "டீ", qty: null, unit: "", unitPrice: null, amount: amt, vehicleNo: "", note: "", payMode: "credit", customerName: name, createdAt: "2026-02-0" + i + "T10:00:00.000Z" });
         localStorage.setItem("kadai-tracker-v3", JSON.stringify([mk(1, "Priya", 50), mk(2, "பிரியா", 30), mk(3, "Ravi", 20), mk(4, "रवि", 20)]));

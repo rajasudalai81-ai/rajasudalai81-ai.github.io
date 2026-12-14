@@ -178,7 +178,7 @@ module.exports.run = async function run(ctx) {
     const scanFn = fs.readFileSync(path.join(__dirname, "contrast-fn.js"), "utf8");
     for (const [mode, accent, lang, min] of [["dark", "brown", "ta", 4.5], ["dark", "blue", "en", 4.5], ["dark", "maroon", "hi", 4.5], ["dark", "green", "mr", 4.5], ["light", "maroon", "en", 2.7], ["light", "brown", "ta", 2.7]]) {
       const p = await newPage(lang);
-      await p.evaluate((m, a) => localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a })), mode, accent);
+      await p.evaluate((m, a) => localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: a, mig: 1 })), mode, accent);
       await p.goto(url, { waitUntil: "networkidle0" });
       await speak(p, "Karnan ku 5000 koduthen, 2000 ivanukku koduthen, 1,00,000 kazhi");
       await p.waitForFunction(() => { const c = document.getElementById("voiceReview"); return c && !c.hidden; });
@@ -205,7 +205,7 @@ module.exports.run = async function run(ctx) {
             const st = JSON.parse(localStorage.getItem("kadai-tracker-settings-v3") || "{}");
             st.shopName = n;
             localStorage.setItem("kadai-tracker-settings-v3", JSON.stringify(st));
-            localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: "brown" }));
+            localStorage.setItem("kadai-theme-v1", JSON.stringify({ mode: m, accent: "brown", mig: 1 }));
           }, NAMES[lang], mode);
           await p.goto(url, { waitUntil: "networkidle0" });
           for (const lock of [false, true]) {
@@ -214,11 +214,11 @@ module.exports.run = async function run(ctx) {
               const h = document.getElementById("shopName");
               const hd = document.querySelector("header.top").getBoundingClientRect();
               const bs = [...document.querySelectorAll(".head-btns .icon-btn")].filter((x) => x.getClientRects().length);
-              return { txt: h.textContent, clipW: h.scrollWidth > h.clientWidth + 1, clipH: h.scrollHeight > h.clientHeight + 1, over: Math.max.apply(null, bs.map((x) => x.getBoundingClientRect().right)) > hd.right - 2, doc: document.documentElement.scrollWidth, vw: window.innerWidth, hh: hd.height, n: bs.length, minH: Math.min.apply(null, bs.map((x) => x.getBoundingClientRect().height)) };
+              return { txt: h.textContent, clipW: h.scrollWidth > h.clientWidth + 1, clipH: h.scrollHeight > h.clientHeight + 1, over: Math.max.apply(null, bs.map((x) => x.getBoundingClientRect().right)) > window.innerWidth - 4, doc: document.documentElement.scrollWidth, vw: window.innerWidth, hh: hd.height, n: bs.length, minH: Math.min.apply(null, bs.map((x) => x.getBoundingClientRect().height)) };
             }, lock);
             const tag = "v16.1 header " + w + "px " + lang + "/" + mode + (lock ? " +🔒" : "") + ": " + JSON.stringify(r);
             assert(r.txt === NAMES[lang] && !r.clipW && !r.clipH, "shop name fully visible, not clipped — " + tag);
-            assert(!r.over, "header buttons stay inside the header — " + tag);
+            assert(!r.over, "header buttons stay inside the screen (v19.4: the flat header lets them reach the page edge) — " + tag);
             assert(r.doc <= r.vw, "page not wider than the screen — " + tag);
             assert(r.hh <= 72 && r.minH >= 44, "header stays slim, buttons ≥44px tall — " + tag);
             assert(r.n === (lock ? 4 : 3), "button count — " + tag);
