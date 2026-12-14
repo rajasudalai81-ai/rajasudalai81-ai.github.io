@@ -7,24 +7,33 @@
   <title>கடை கணக்கு — Kadai Tracker · User manual</title>
   <link rel="icon" href="data:,">
   <script>
-/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"brown|green|blue|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
+/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"green|blue|purple|brown|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
 (function () {
   var KEY = "kadai-theme-v1", D = document.documentElement;
   var ACC = {
     brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
-    green:  { l: ["#1F4D2E", "#2F6B43", "#E7F0DE", "#CBDCBD", "#CFE6BF"], d: ["#285C39", "#38774E"] },
-    blue:   { l: ["#1E3A6B", "#2F5597", "#E4ECF7", "#C3D2E8", "#C6D9F2"], d: ["#2F538F", "#4468A8"] },
+    /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. */
+    green:  { l: ["#126B4A", "#178058", "#EAF4EE", "#D3E4DA", "#DCEEE3"], d: ["#14704F", "#188058"], p: ["#0F241B", "#4E6B5D", "rgba(18,107,74,0.35)"], n: ["#07130E", "#0D2018", "#122920", "#1F4A38", "#F1F8F5", "#93B5A6", "#0C2218"] },
+    blue:   { l: ["#1D56D8", "#2563EB", "#EEF3FB", "#D5E0F3", "#DCE7F8"], d: ["#2552C4", "#2F63DE"], p: ["#0F172A", "#475569", "rgba(37,99,235,0.35)"], n: ["#08101E", "#0F1B2E", "#15243D", "#1F3A63", "#F1F5F9", "#94A3B8", "#0C1A33"] },
+    purple: { l: ["#5B3FD9", "#7C3AED", "#F2EFFA", "#DED8F2", "#E6E0F8"], d: ["#6A4DE0", "#8248F0"], p: ["#16102B", "#584E75", "rgba(124,58,237,0.35)"], n: ["#0B0817", "#151029", "#1E1738", "#3A2B66", "#F5F3FF", "#A79EC4", "#17102E"] },
     maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
   };
-  var DEF = { mode: "light", accent: "brown" };
+  var DEF = { mode: "light", accent: "green" }; /* v19.4 preview: fresh green by default */
   function clean(o) {
     o = o && typeof o === "object" ? o : {};
-    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : DEF.accent };
+    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : DEF.accent, mig: 1 };
   }
   function read() {
     try {
       if (window.__KADAI_DEMO) { var t = (new URLSearchParams(location.search).get("theme") || "").split("."); return clean({ mode: t[0], accent: t[1] }); }
-      return clean(JSON.parse(localStorage.getItem(KEY)));
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      /* v19.4: one-time move from the old brown default to the fresh green (picking brown again later is kept: mig=1 is saved then) */
+      if (raw && typeof raw === "object" && !raw.mig) {
+        var m = clean({ mode: raw.mode, accent: raw.accent === "brown" ? "green" : raw.accent });
+        try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e2) { /* ignore */ }
+        return m;
+      }
+      return clean(raw);
     } catch (e) { return clean(null); }
   }
   function sysDark() { try { return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } }
@@ -35,8 +44,15 @@
     D.setAttribute("data-theme", r); D.setAttribute("data-theme-mode", p.mode); D.setAttribute("data-accent", p.accent);
     var c = r === "dark" ? a.d : a.l;
     st.setProperty("--coffee", c[0]); st.setProperty("--coffee-2", c[1]); st.setProperty("--kh-head", c[0]); st.setProperty("--kh-head2", c[1]);
-    if (r === "dark") { st.removeProperty("--bg"); st.removeProperty("--line"); st.removeProperty("--glow"); }
-    else { st.setProperty("--bg", a.l[2]); st.setProperty("--line", a.l[3]); st.setProperty("--glow", a.l[4]); }
+    var rm = ["--paper", "--surface", "--ink", "--muted", "--bg", "--line", "--glow", "--pglow"], i;
+    for (i = 0; i < rm.length; i++) st.removeProperty(rm[i]);
+    if (r === "dark") {
+      if (a.n) { st.setProperty("--bg", a.n[0]); st.setProperty("--paper", a.n[1]); st.setProperty("--surface", a.n[2]); st.setProperty("--line", a.n[3]); st.setProperty("--ink", a.n[4]); st.setProperty("--muted", a.n[5]); st.setProperty("--glow", a.n[6]); }
+    } else {
+      st.setProperty("--bg", a.l[2]); st.setProperty("--line", a.l[3]); st.setProperty("--glow", a.l[4]);
+      if (a.p) { st.setProperty("--paper", "#FFFFFF"); st.setProperty("--surface", "#FFFFFF"); st.setProperty("--ink", a.p[0]); st.setProperty("--muted", a.p[1]); }
+    }
+    if (a.p) st.setProperty("--pglow", a.p[2]);
     var m = document.querySelector('meta[name="theme-color"]');
     if (m) m.setAttribute("content", c[0]);
     return r;
@@ -49,7 +65,7 @@
   var cur = read();
   apply(cur);
   try { var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)"); var ch = function () { if (cur.mode === "auto") apply(cur); window.dispatchEvent(new Event("kadai-theme")); }; if (mq) { if (mq.addEventListener) mq.addEventListener("change", ch); else if (mq.addListener) mq.addListener(ch); } } catch (e) { /* ignore */ }
-  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["brown", "green", "blue", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
+  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
 })();
 </script>
   <style>html,body{margin:0;background:var(--kh-bg,#F3E6D0)}</style>
