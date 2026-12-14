@@ -313,7 +313,7 @@
       lead: t("ஹோம் ஸ்கிரீனில் ஐகான்; இணையம் இல்லாமலும் திறக்கும்.", "An icon on your home screen; it opens even without internet.", "होम स्क्रीन पर आइकन; बिना इंटरनेट भी खुलता है।", "होम स्क्रीनवर आयकॉन; इंटरनेटशिवायही उघडते."),
       shot: { custom: "install", marks: [] },
       steps: [
-        { x: t("Android-இல் Chrome-இல் இந்த இணைப்பைத் திறங்கள்: rajasudalai81-ai.github.io", "On Android, open this link in Chrome: rajasudalai81-ai.github.io", "Android पर Chrome में यह लिंक खोलें: rajasudalai81-ai.github.io", "Android वर Chrome मध्ये ही लिंक उघडा: rajasudalai81-ai.github.io") },
+        { x: t("Android-இல் Chrome-இல் இந்த இணைப்பைத் திறங்கள்: galla.rajalabs.in", "On Android, open this link in Chrome: galla.rajalabs.in", "Android पर Chrome में यह लिंक खोलें: galla.rajalabs.in", "Android वर Chrome मध्ये ही लिंक उघडा: galla.rajalabs.in") },
         { x: t("மேலே வலது மூலையில் ⋮ (மூன்று புள்ளி) தட்டுங்கள்.", "Tap ⋮ (three dots) at the top right.", "ऊपर दाएँ कोने में ⋮ (तीन बिंदु) दबाएँ।", "वर उजव्या कोपऱ्यात ⋮ (तीन ठिपके) दाबा.") },
         { x: t("'ஆப்பை நிறுவு' அல்லது 'முகப்புத் திரையில் சேர்' தட்டுங்கள். பிறகு 'நிறுவு' தட்டுங்கள்.", "Tap 'Install app' or 'Add to Home screen'. Then tap 'Install'.", "'ऐप इंस्टॉल करें' या 'होम स्क्रीन पर जोड़ें' दबाएँ। फिर 'इंस्टॉल' दबाएँ।", "'ॲप इन्स्टॉल करा' किंवा 'होम स्क्रीनवर जोडा' दाबा. मग 'इन्स्टॉल' दाबा.") },
         { x: t("இனி ஹோம் ஸ்கிரீனில் உள்ள 'கடை கணக்கு' ஐகானைத் தட்டினால் முழுத் திரையில் திறக்கும்.", "From now on, tap the 'Kadai Tracker' icon on your home screen. It opens full screen.", "अब से होम स्क्रीन पर 'Kadai Tracker' आइकन दबाएँ। पूरी स्क्रीन पर खुलेगा।", "यापुढे होम स्क्रीनवरील 'Kadai Tracker' आयकॉन दाबा. पूर्ण स्क्रीनवर उघडेल.") },

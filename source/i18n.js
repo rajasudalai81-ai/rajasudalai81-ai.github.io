@@ -626,6 +626,7 @@
     "Sold on credit": T("उधार में बेचा", "उधारीवर विकले"),
     "Credit needs a name": T("उधार के लिए नाम चाहिए", "उधारीसाठी नाव हवे"),
     "Install as an app": T("ऐप की तरह इंस्टॉल करें", "ॲपसारखे इंस्टॉल करा"),
+    "On a new, empty phone choose ‘Replace everything’ to bring back the shop name, prices, PIN and staff too.": T("नए, खाली फ़ोन पर दुकान का नाम, दाम, PIN और स्टाफ़ समेत सब वापस लाने के लिए ‘सब कुछ बदलें’ चुनें।", "नवीन, रिकाम्या फोनवर दुकानाचे नाव, भाव, PIN आणि स्टाफसह सगळे परत आणण्यासाठी ‘सगळे बदला’ निवडा."),
     "Show small English text under labels": T("लेबल के नीचे छोटा अंग्रेज़ी लिखा दिखाएँ", "लेबलखाली लहान इंग्रजी मजकूर दाखवा"),
     "Turn off to hide the English lines and make the main text a little bigger.": T("बंद करने पर अंग्रेज़ी लाइनें छिप जाती हैं और मुख्य अक्षर थोड़े बड़े हो जाते हैं।", "बंद केल्यास इंग्रजी ओळी लपतात आणि मुख्य अक्षरे थोडी मोठी होतात."),
   };

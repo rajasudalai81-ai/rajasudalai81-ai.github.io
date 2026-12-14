@@ -17,7 +17,7 @@
 
   // ===== PASTE the Firebase web-app config object here when the project exists, e.g.
   //   { apiKey: "...", authDomain: "<project>.firebaseapp.com", projectId: "<project>", appId: "..." }
-  // authorizedDomain must be exactly rajasudalai81-ai.github.io. Leave it null = cloud sync OFF, zero network requests.
+  // authorizedDomain must be exactly galla.rajalabs.in. Leave it null = cloud sync OFF, zero network requests.
   var FIREBASE_CONFIG = null;
 
   var SDK_VERSION = "10.14.1";

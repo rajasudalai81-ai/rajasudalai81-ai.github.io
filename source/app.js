@@ -3846,6 +3846,7 @@
         <div class="dlg-stat"><span>${TL("இந்த போனில் உள்ளவை", "On this phone now")}</span><span><strong>${state.entries.length}</strong></span></div>
         <div class="merge-note">${H("இணை: இந்த போனின் பதிவுகள் அழியாது. கோப்பில் உள்ள புதியவை சேரும்; ஒரே பதிவு இருந்தால் புதிய திருத்தம் வெல்லும்.", "Merge: nothing on this phone is lost. New entries from the file are added; if both have the same entry, the newer edit wins.")}
           <div style="margin-top:4px">+${st.added} ${esc(S("புதியவை", "new"))} · ${st.updated} ${esc(S("புதுப்பிக்கப்படும்", "updated"))} · ${st.kept} ${esc(S("ஏற்கெனவே உள்ளவை", "already here"))} → ${st.total} ${esc(S("மொத்தம்", "total"))}</div></div>
+        ${state.entries.length === 0 ? `<div class="merge-note">${H("புதிய, காலியான போனில் கடை பெயர், விலைகள், PIN, ஊழியர்கள் உட்பட எல்லாவற்றையும் கொண்டுவர 'எல்லாவற்றையும் மாற்று' தேர்ந்தெடுக்கவும்.", "On a new, empty phone choose ‘Replace everything’ to bring back the shop name, prices, PIN and staff too.")}</div>` : ""}
         <div class="help">${H("மீட்பதற்கு முன் தானாக ஒரு பாதுகாப்புக் காப்பு சேமிக்கப்படும்.", "A safety backup of this phone is saved automatically first.")}</div>`;
       openDlg(body, [
         { html: H("இணை (பரிந்துரை)", "Merge (recommended)"), cls: "ok", fn: () => {
