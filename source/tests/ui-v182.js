@@ -101,7 +101,8 @@ module.exports.run = async function run(ctx) {
     await fresh(p, "ta");
     await tile(p, "tea");
     await hideToast(p);
-    const enVisible = () => p.evaluate(() => [...document.querySelectorAll(".bi .en, .tl .en, .en-sub")].filter((e) => { if (e.closest("[hidden]")) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none"; }).length);
+    const enList = () => p.evaluate(() => [...document.querySelectorAll(".bi .en, .tl .en, .en-sub")].filter((e) => { if (e.closest("[hidden]")) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none"; }).map((e) => (e.parentElement.id || e.parentElement.className || "") + ">" + e.textContent.slice(0, 20)));
+    const enVisible = async () => (await enList()).length;
     assert((await enVisible()) > 10, "v18.2 subtitles: ON by default → English lines are visible");
     assert((await settings(p)).showEnSub !== false && await p.evaluate(() => !document.body.classList.contains("no-en-sub")), "v18.2 subtitles: default ON, body class absent");
     await click(p, "#btnSettings");
@@ -113,7 +114,7 @@ module.exports.run = async function run(ctx) {
     assert((await settings(p)).showEnSub === false, "v18.2 subtitles: saved in the settings (showEnSub=false)");
     await click(p, "#closeSettings");
     await sleep(200);
-    assert((await enVisible()) === 0, "v18.2 subtitles: OFF hides every English sub-line (" + (await enVisible()) + " left)");
+    assert((await enVisible()) === 0, "v18.2 subtitles: OFF hides every English sub-line (" + JSON.stringify(await enList()) + " left)");
     await hideToast(p);
     await p.evaluate(() => window.scrollTo(0, 0));
     await sleep(200);
@@ -155,7 +156,7 @@ module.exports.run = async function run(ctx) {
     assert(info.every((i) => i.hasEdit && i.hasDel), "v18.2 rows: edit / delete buttons still exist with their data-act");
     const sub = await p.evaluate(() => { const r = document.querySelector("#entryList .row:last-child"); const s = r.querySelector(".row-sub"); const it = r.querySelector(".item").getBoundingClientRect(); return { txt: s.innerText.replace(/\s+/g, " ").trim(), h: r.getBoundingClientRect().height, subTop: s.getBoundingClientRect().top - it.bottom }; });
     assert(sub.h <= 92, "v18.2 rows: a collapsed row is compact (" + Math.round(sub.h) + "px)");
-    assert(/ரொக்கம்/.test(sub.txt) && /×/.test(sub.txt) && !/Cash/.test(sub.txt), "v18.2 rows: one grey line carries pay · qty × price: " + sub.txt);
+    assert(/ரொக்கம்|UPI|கடன்/.test(sub.txt) && /\d:\d\d/.test(sub.txt) && !/Cash/.test(sub.txt), "v18.2 rows (v19.4: the collapsed row keeps it clean — kind · pay · time; qty × price shows when the row is opened): " + sub.txt);
     await p.evaluate(() => document.querySelector("#entryList .row").click());
     assert(await p.evaluate(() => { const r = document.querySelector("#entryList .row"); return r.classList.contains("open") && getComputedStyle(r.querySelector(".row-actions")).display !== "none" && r.getAttribute("aria-expanded") === "true"; }), "v18.2 rows: tapping a row reveals its action strip");
     await sleep(150);

@@ -223,7 +223,26 @@ module.exports.run = async function run(ctx) {
   {
     const p = await newPage();
     await fresh(p, "ta");
-    assert(await vis(p, "#menuPaySeg"), "v19.3: the Cash / UPI pill is shown on a brand-new simple screen");
+    assert(!(await vis(p, "#menuPaySeg")), "v19.4: no always-on Cash / UPI pill on Today (UPI is the default; a chip appears after saving)");
+    // v19.4: a typed sale defaults to UPI, the chip flips it to Cash, "cash" in the line keeps Cash
+    await p.evaluate(() => { const q = document.getElementById("quickEntry"); q.value = "tea 2 x 10"; document.getElementById("quickBtn").click(); });
+    await p.waitForSelector("#toastPay:not([hidden])");
+    const e1 = await p.evaluate(() => JSON.parse(localStorage.getItem("kadai-tracker-v3")).filter((e) => !e.deleted).map((e) => e.payMode));
+    assert(e1.length === 1 && e1[0] === "upi", "v19.4: a typed sale with no payment word saves as UPI: " + JSON.stringify(e1));
+    assert((await p.evaluate(() => document.getElementById("totUpi").textContent.trim())) === "₹20", "v19.4: UPI total counts it");
+    await p.evaluate(() => document.getElementById("toastPay").click());
+    await p.waitForFunction(() => document.getElementById("totUpi").textContent.trim() === "₹0");
+    const e2 = await p.evaluate(() => JSON.parse(localStorage.getItem("kadai-tracker-v3")).filter((e) => !e.deleted).map((e) => e.payMode));
+    assert(e2[0] === "cash", "v19.4: the chip switched the entry to Cash: " + JSON.stringify(e2));
+    await p.evaluate(() => { const q = document.getElementById("quickEntry"); q.value = "tea 1 x 10 cash"; document.getElementById("quickBtn").click(); });
+    await sleep(400);
+    const e3 = await p.evaluate(() => JSON.parse(localStorage.getItem("kadai-tracker-v3")).filter((e) => !e.deleted).map((e) => e.payMode));
+    assert(e3.length === 2 && e3.every((m) => m === "cash"), "v19.4: saying cash keeps Cash: " + JSON.stringify(e3));
+    await p.evaluate(() => { const c = document.getElementById("setShowItems"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
+    await p.waitForFunction(() => document.body.classList.contains("show-items"));
+    assert(await vis(p, "#menuPaySeg"), "v19.4: the Cash / UPI pill returns above the item buttons when they are on");
+    await p.evaluate(() => localStorage.clear());
+    await fresh(p, "ta");
     assert(!(await vis(p, "#simpleStatus")), "v19.3: no status line when there is nothing to say (Today stays clean)");
     // a reminder + a low stock item → one slim line, both tappable
     await p.evaluate((k, ek, today, sale) => {
@@ -238,7 +257,7 @@ module.exports.run = async function run(ctx) {
     await sleep(300);
     const line = await p.evaluate(() => { const e = document.getElementById("simpleStatus"); return e && !e.hidden ? { text: e.innerText.replace(/\s+/g, " ").trim(), n: e.querySelectorAll("button").length, h: e.getBoundingClientRect().height } : null; });
     assert(line && line.n === 2 && /⏰/.test(line.text) && /⚠️/.test(line.text) && line.h < 80, "v19.3: slim status line shows what needs attention: " + JSON.stringify(line));
-    assert(await vis(p, "#menuPaySeg"), "v19.3: the Cash / UPI pill stays on the screen");
+    assert(!(await vis(p, "#menuPaySeg")), "v19.4: the Cash / UPI pill stays off the Today screen (chip after saving instead)");
     await shot(p, "shot-v193-main.png");
     // the install banner is no longer CSS-hidden in simple mode
     const bannerCss = await p.evaluate(() => { const b = document.getElementById("installBanner"); b.hidden = false; const d = getComputedStyle(b).display; b.hidden = true; return d; });
@@ -274,6 +293,65 @@ module.exports.run = async function run(ctx) {
     await p.evaluate(() => { document.getElementById("sumMore").open = true; });
     await sleep(150);
     assert(await vis(p, "#rollCard") && await vis(p, "#weekCard") && await vis(p, "#topCard"), "v19.3: opening the block shows the 7/30-day, week, month, people and top-item reports");
+    await p.close();
+  }
+
+  /* ===== 7. v19.4 preview 6: speak first, instant reward, friendly "didn't get it" ===== */
+  {
+    const p = await newPage();
+    await fresh(p, "ta");
+    await p.evaluate(() => {
+      window.__osc = 0; window.__spoken = []; window.__cancel = 0;
+      window.AudioContext = class { constructor() { this.currentTime = 0; this.state = "running"; this.destination = {}; }
+        resume() {} createOscillator() { window.__osc++; return { type: "", frequency: { value: 0 }, connect() {}, start() {}, stop() {} }; }
+        createGain() { return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {} }; } };
+      window.webkitAudioContext = window.AudioContext;
+      window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { getVoices: () => [], cancel() { window.__cancel++; }, speak(u) { window.__spoken.push({ text: u.text, lang: u.lang }); } } });
+    });
+    // defaults
+    const st0 = await settings(p);
+    assert(st0.sound !== false && st0.speakBack !== false, "v19.4 p6: Sound and Speak back default ON: " + JSON.stringify({ s: st0.sound, b: st0.speakBack }));
+    assert(!(await vis(p, "#quickEntry")) && !(await vis(p, "#quickBtn")) && !(await vis(p, "#btnIncome")) && !(await vis(p, "#btnExpense")), "v19.4 p6: type box and Sale / Expense hidden by default");
+    // type panel
+    await jsClick(p, "#btnTypeToggle");
+    await p.waitForFunction(() => document.body.classList.contains("typing"));
+    assert(await vis(p, "#quickEntry") && await vis(p, "#btnIncome"), "v19.4 p6: Type opens the type box and Sale / Expense");
+    await p.evaluate(() => { const q = document.getElementById("quickEntry"); q.value = "இட்லி 5"; document.getElementById("quickBtn").click(); });
+    await sleep(500);
+    let fb = await p.evaluate(() => ({ osc: window.__osc, spoken: window.__spoken.slice(), ok: document.querySelectorAll(".row.saved-ok").length, typing: document.body.classList.contains("typing") }));
+    assert(fb.osc >= 2, "v19.4 p6: a ding (WebAudio) plays after a save: " + JSON.stringify(fb));
+    assert(fb.spoken.length === 1 && /இட்லி/.test(fb.spoken[0].text) && /50/.test(fb.spoken[0].text) && /ரூபாய்/.test(fb.spoken[0].text) && fb.spoken[0].lang === "ta-IN", "v19.4 p6: the entry is spoken back in Tamil: " + JSON.stringify(fb.spoken));
+    assert(fb.ok === 1, "v19.4 p6: the new entry shows the green check: " + fb.ok);
+    assert(!fb.typing, "v19.4 p6: the type panel closes after a typed save");
+    // item tile (third way to save) also rewards
+    await p.evaluate(() => { const c = document.getElementById("setShowItems"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
+    await hideToast(p);
+    await p.evaluate(() => { window.__osc = 0; window.__spoken = []; document.querySelector('#menuGrid [data-menu="idli"]').click(); });
+    await sleep(300);
+    fb = await p.evaluate(() => ({ osc: window.__osc, spoken: window.__spoken.length }));
+    assert(fb.osc >= 2 && fb.spoken === 1, "v19.4 p6: a tile tap also dings and speaks: " + JSON.stringify(fb));
+    // switches
+    await p.evaluate(() => { for (const id of ["setSound", "setSpeakBack"]) { const c = document.getElementById(id); c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); } window.__osc = 0; window.__spoken = []; });
+    const st1 = await settings(p);
+    assert(st1.sound === false && st1.speakBack === false, "v19.4 p6: Sound / Speak back switches are saved");
+    await hideToast(p);
+    await p.evaluate(() => document.querySelector('#menuGrid [data-menu="idli"]').click());
+    await sleep(300);
+    fb = await p.evaluate(() => ({ osc: window.__osc, spoken: window.__spoken.length }));
+    assert(fb.osc === 0 && fb.spoken === 0, "v19.4 p6: with both switches OFF the save is silent: " + JSON.stringify(fb));
+    await p.evaluate(() => { for (const id of ["setSound", "setSpeakBack"]) { const c = document.getElementById(id); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); } window.__spoken = []; });
+    // voice that cannot be understood → big friendly card, retry mic, no technical text
+    await hideToast(p);
+    await p.evaluate(() => { window.__phrase = "ப ப ப ப"; document.getElementById("micBig").click(); });
+    await p.waitForFunction(() => { const c = document.getElementById("nuCard"); return c && !c.hidden; }, { timeout: 5000 });
+    const nu = await p.evaluate(() => ({ txt: document.getElementById("nuCard").textContent, confirm: !document.getElementById("confirmCard").hidden, spoken: window.__spoken.map((x) => x.text).join("|") }));
+    assert(/புரியல, மீண்டும் சொல்லுங்க/.test(nu.txt) && /Didn't get it, say again/.test(nu.txt), "v19.4 p6: the big 'didn't get it' message: " + nu.txt);
+    assert(!nu.confirm, "v19.4 p6: no editable confirm sheet for an un-understood voice");
+    assert(/புரியல/.test(nu.spoken), "v19.4 p6: the message is also spoken: " + nu.spoken);
+    await jsClick(p, "#nuRetry");
+    await sleep(200);
+    assert(await p.evaluate(() => document.getElementById("nuCard").hidden), "v19.4 p6: retry closes the card and starts the mic again");
     await p.close();
   }
   assert(errs.length === 0, "v19.3: no page errors: " + errs.slice(0, 3).join(" | "));

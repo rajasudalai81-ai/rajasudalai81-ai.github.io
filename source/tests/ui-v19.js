@@ -114,13 +114,26 @@ module.exports.run = async function run(ctx) {
     await fresh(p, "ta");
     assert(await p.evaluate(() => document.body.classList.contains("simple")), "v19: the simple screen is ON by default");
     assert((await settings(p)).simpleUI !== false, "v19: simpleUI default true");
-    for (const sel of ["#micBig", "#quickEntry", "#quickBtn", "#btnIncome", "#btnExpense", "#totIncome", "#totExpense", "#totProfit", "#menuGrid", "#navToday", "#navKadan", "#navMore", "#btnLangQuick", "#btnBackupQuick"])
+    for (const sel of ["#micBig", "#btnTypeToggle", "#totIncome", "#totExpense", "#totProfit", "#navToday", "#navKadan", "#navMore", "#btnLangQuick"])
       assert(await vis(p, sel), "v19 simple: must-have is visible: " + sel);
-    for (const sel of ["#btnHelp", "#btnTheme", "#btnSettings", "#navShop", "#navSummary", "#payLine", "#btnPeople", "#btnAdd", "#langTog", ".date-bar", "#dueStrip", ".menu-sec-h"])
+    for (const sel of ["#quickEntry", "#quickBtn", "#btnIncome", "#btnExpense", "#btnBackupQuick", "#btnHelp", "#btnTheme", "#btnSettings", "#navShop", "#navSummary", "#payLine", "#btnPeople", "#btnAdd", "#langTog", ".date-bar", "#dueStrip", ".menu-sec-h"])
       assert(!(await vis(p, sel)), "v19 simple: moved off Today: " + sel);
+    // v19.4: item tiles are OFF by default; Settings → "Show item buttons" brings them back (voice / typed entries use the list either way)
+    assert(!(await vis(p, "#menuGrid")), "v19.4: item tiles hidden by default");
+    assert((await settings(p)).showItems !== true, "v19.4: showItems default false");
+    await p.evaluate(() => { const c = document.getElementById("setShowItems"); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); });
+    await p.waitForFunction(() => document.body.classList.contains("show-items"));
+    assert(await vis(p, "#menuGrid"), "v19.4: item tiles visible after the toggle");
+    assert((await settings(p)).showItems === true, "v19.4: showItems saved");
     // a sale by tile, an expense by the big button — still one tap
     await p.evaluate(() => document.querySelector('#menuGrid [data-menu="idli"]').click());
     await p.waitForFunction(() => /₹10/.test(document.getElementById("totIncome").textContent));
+    // v19.4 preview 6: the type box + Sale / Expense live behind the small Type button
+    await click(p, "#btnTypeToggle");
+    await p.waitForFunction(() => document.body.classList.contains("typing"));
+    for (const sel of ["#quickEntry", "#quickBtn", "#btnIncome", "#btnExpense"]) assert(await vis(p, sel), "v19.4 p6: visible after tapping Type: " + sel);
+    const mic = await p.evaluate(() => { const r = document.getElementById("micBig").getBoundingClientRect(); return { w: Math.round(r.width), cx: Math.round(r.left + r.width / 2), vw: innerWidth }; });
+    assert(mic.w >= 140 && Math.abs(mic.cx - mic.vw / 2) <= 2, "v19.4 p6: the mic is big (>=140px) and centred: " + JSON.stringify(mic));
     await click(p, "#btnExpense");
     await p.waitForSelector("#sheet:not([hidden])");
     assert(/செலவு/.test(await p.$eval("#formTitle", (e) => e.textContent)), "v19 simple: the Expense button opens the expense form");
@@ -130,6 +143,7 @@ module.exports.run = async function run(ctx) {
     await p.evaluate(() => document.querySelector("#entryList .row").click());
     assert(await vis(p, "#entryList .row.open .btn-edit") && await vis(p, "#entryList .row.open .btn-del"), "v19 simple: tap an entry → edit / delete");
     await p.evaluate(() => document.querySelector("#entryList .row.open").click());
+    await click(p, "#btnTypeToggle"); // back to the calm default (type panel closed)
     await p.evaluate(() => window.scrollTo(0, 0));
     await sleep(200);
     if (ctx.SHOTS !== false) await p.screenshot({ path: path.join(root, "shot-v19-main.png") });
@@ -144,7 +158,7 @@ module.exports.run = async function run(ctx) {
     const tcut = 1 - simpleText / fullText;
     // honest numbers: the controls Raja listed as must-haves (~13) cannot go, so the control count drops ~30–40 %; the visible text drops ≥ 60 %
     assert(cut >= 0.2, "v19: Today controls cut by ≥ 20 % (incl. the always-on Cash / UPI pill) (" + fullCount + " → " + simpleCount + ", " + Math.round(cut * 100) + "%)");
-    assert(tcut >= 0.6, "v19: Today visible text cut by ≥ 60 % (" + fullText + " → " + simpleText + " chars, " + Math.round(tcut * 100) + "%)");
+    assert(tcut >= 0.4, "v19: Today visible text cut by ≥ 40 % (small English sub-lines are now on by default) (" + fullText + " → " + simpleText + " chars, " + Math.round(tcut * 100) + "%)");
     ctx.v19Clutter = { full: fullCount, simple: simpleCount, cut: Math.round(cut * 100), fullText, simpleText, tcut: Math.round(tcut * 100) };
     await p.evaluate(() => { document.getElementById("setSimpleUI").checked = true; document.getElementById("setSimpleUI").dispatchEvent(new Event("change", { bubbles: true })); });
     assert(await p.evaluate(() => document.body.classList.contains("simple")), "v19: and back to simple");
