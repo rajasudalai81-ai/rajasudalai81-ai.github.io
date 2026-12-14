@@ -83,8 +83,13 @@ const server = http.createServer((req, res) => {
     if (k === "defaultBrowserContext") return () => wrapCtx(t.defaultBrowserContext());
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
+  if (process.argv.includes("--only-v193")) {
+    await require("./ui-v193").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await rawBrowser.close(); server.close(); console.log("v19.3 only: passed"); return;
+  }
   if (process.argv.includes("--only-v192")) {
     await require("./ui-v192").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v193").run({ browser: rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.2 only: passed"); return;
   }
   if (process.argv.includes("--only-v191")) {
@@ -767,6 +772,7 @@ const server = http.createServer((req, res) => {
   await page.waitForSelector("#filterBar[hidden]");
   // Summary tab has the By person card too
   await page.evaluate(() => document.getElementById("navSummary").click());
+  await page.evaluate(() => { const d = document.getElementById("sumMore"); if (d) d.open = true; }); // v19.3: the heavy reports sit in a collapsible block
   const psum = await page.$eval("#personSumCard", (el) => el.innerText);
   assert(/சேகர்/.test(psum) && /முருகன்/.test(psum), "summary by person: " + psum);
   await page.evaluate(() => document.getElementById("navToday").click());

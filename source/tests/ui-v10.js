@@ -126,21 +126,16 @@ module.exports.run = async function run(ctx) {
   await p.evaluate(() => document.querySelector('[data-pinlang="ta"]').click());
   await click(p, "#pinClose");
   assert(await p.$eval("#settings", (e) => e.hidden), "v10 pin: Settings stay closed without the PIN");
+  // v19.3: Shop and Summary are owner-only in worker view — the rule is in JS (setTab), not only in the CSS that hides the buttons.
+  // (The inner lock cards for margins / wages / stock / recipes stay as a second line of defence behind this gate.)
   await click(p, "#navShop");
-  await click(p, '#shopSub [data-shop="margins"]');
-  assert(await visible(p, "#shopLock") && !(await visible(p, "#shopMargins")), "v10 pin: margins hidden behind the lock card");
-  await click(p, '#shopSub [data-shop="staff"]');
-  assert(await visible(p, "#shopLock") && !(await visible(p, "#shopStaff")), "v10 pin: wages hidden behind the lock card");
-  await click(p, '#shopSub [data-shop="stock"]');
-  await click(p, "#btnStockIn");
   await p.waitForSelector("#pinModal:not([hidden])");
-  assert(await p.$eval("#stockMoveForm", (e) => e.hidden), "v10 pin: changing stock needs the PIN");
+  assert(await p.$eval("#panelShop", (e) => e.hidden), "v10 pin: Shop does not open without the PIN");
   await click(p, "#pinClose");
-  await click(p, '#shopSub [data-shop="recipes"]');
-  await click(p, "#recipeList [data-recipe]");
+  await click(p, "#navSummary");
   await p.waitForSelector("#pinModal:not([hidden])");
+  assert(await p.$eval("#panelSummary", (e) => e.hidden), "v10 pin: Summary does not open without the PIN");
   await click(p, "#pinClose");
-  assert(await p.$eval("#recipeEditCard", (e) => e.hidden), "v10 pin: recipe editing needs the PIN");
   await click(p, "#importFile");
   await p.waitForSelector("#pinModal:not([hidden])");
   await click(p, "#pinClose");

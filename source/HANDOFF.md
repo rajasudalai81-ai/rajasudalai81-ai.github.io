@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Dec 14, 2026) — v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
+# Kadai Tracker – Project Handoff (Dec 14, 2026) — v19.3 review fixes on v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -17,6 +17,17 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - `sw.src.js`, `manifest.src.json`, `icons/*.png`, `tools/make-icons.py` — v10 PWA sources (`python3 tools/make-icons.py` regenerates the PNG icons; needs Pillow).
 - `kadai-tracker-full.zip` — project zip (Python `zipfile`; the `zip` CLI is not available). Does not include `DEPLOY.json` (claim tokens) or `shot-*.png` (sample-data screenshots only, not shipped).
 - Data stays compatible with localStorage key `kadai-tracker-v3` (settings: `kadai-tracker-settings-v3`). Older entries without `payMode` still load as cash. Shop data (stock, staff, wages, stock moves, menu `costPrice`) is stored inside settings. If this phone already ran Raja’s Phase 2 HTML, stock/staff are migrated from `kadai-tracker-stock-v2` / `kadai-tracker-staff-v2`.
+
+## v19.3 (Dec 14, 2026) — review fixes, build ff4349d9
+
+Review claims were verified in the code first; see README "v19.3". Summary of what changed in app.js / index.src.html / i18n.js:
+- `openSettings`, `openSettingsAt`, `moreAction("classic")`, `setTab("Summary"|"Shop")` are PIN-gated (`gated("settings"|"profit")`); `render()` forces Today in worker view; `applyWorkerMode()` hides 💾 and the owner-only More tiles (plus CSS).
+- `commitParsed`: received-from lines settle `kadanGroup(name)` with `L.addKadanPayment` first; leftover = income entry; `undoAction.payIds`.
+- `#simpleStatus` (renderSimpleStatus / statusAction), Cash/UPI pill always on, install banner not CSS-hidden; `renderDueStrip` now refreshes the ☰ dot and the status line after the strip (they used to read it one render late).
+- One `anyLayerOpen`, `OVERLAYS`, `closeTopOverlay`, `hideBackdropIfFree` used by every closer.
+- ☰ More 2-column grid; Summary: `#btnCloseDay`, `#gallaCard`, `#btnWhatsApp`, `#eodCard`, then `<details id="sumMore">` (collapsed) with roll / week / month / by person / top / CSV.
+- Tests: `tests/ui-v193.js`; v10 (Shop / Summary now ask for the PIN before they open), main smoke (opens `#sumMore` first), v19 (clutter threshold 30 % → 20 % because the Cash/UPI pill is always shown).
+- Not done on purpose: Credit tab "People + History only" (would lose the itemised Credit book).
 
 ## v19.1 (Dec 14, 2026) — custom domain https://galla.rajalabs.in
 - **Hosting:** same GitHub Pages repo (user site `rajasudalai81-ai/rajasudalai81-ai.github.io`, branch `main`, root). Root file `CNAME` = `galla.rajalabs.in` (17 bytes, no newline); `node build.js` rewrites it. DNS: CNAME `galla.rajalabs.in` → `rajasudalai81-ai.github.io.` (Hostinger DNS, not touched by the app). With a custom domain on a user site, `https://rajasudalai81-ai.github.io/…` answers 301 → `galla.rajalabs.in`.

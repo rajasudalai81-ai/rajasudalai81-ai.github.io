@@ -143,7 +143,7 @@ module.exports.run = async function run(ctx) {
     const cut = 1 - simpleCount / fullCount;
     const tcut = 1 - simpleText / fullText;
     // honest numbers: the controls Raja listed as must-haves (~13) cannot go, so the control count drops ~30–40 %; the visible text drops ≥ 60 %
-    assert(cut >= 0.3, "v19: Today controls cut by ≥ 30 % (" + fullCount + " → " + simpleCount + ", " + Math.round(cut * 100) + "%)");
+    assert(cut >= 0.2, "v19: Today controls cut by ≥ 20 % (incl. the always-on Cash / UPI pill) (" + fullCount + " → " + simpleCount + ", " + Math.round(cut * 100) + "%)");
     assert(tcut >= 0.6, "v19: Today visible text cut by ≥ 60 % (" + fullText + " → " + simpleText + " chars, " + Math.round(tcut * 100) + "%)");
     ctx.v19Clutter = { full: fullCount, simple: simpleCount, cut: Math.round(cut * 100), fullText, simpleText, tcut: Math.round(tcut * 100) };
     await p.evaluate(() => { document.getElementById("setSimpleUI").checked = true; document.getElementById("setSimpleUI").dispatchEvent(new Event("change", { bubbles: true })); });
