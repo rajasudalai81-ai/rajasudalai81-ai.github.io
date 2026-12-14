@@ -1029,7 +1029,8 @@
     .wiz-actions button { min-height: 52px; border-radius: 14px; font-weight: 700; }
     .worker-ribbon { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; padding: 6px 10px; border-radius: 12px; background: var(--b-FFF8E6); border: 1.5px dashed var(--saffron); font-weight: 700; font-size: 13px; }
     .worker-ribbon[hidden] { display: none; }
-    body.worker-mode #btnSettings, body.worker-mode #navShop, body.worker-mode #navSummary, body.worker-mode #backupBanner,
+    body.worker-mode #btnSettings, body.worker-mode #navShop, body.worker-mode #navSummary, body.worker-mode #backupBanner, body.worker-mode #btnBackupQuick,
+    body.worker-mode #moreList [data-more="summary"], body.worker-mode #moreList [data-more="shop"], body.worker-mode #moreList [data-more="settings"], body.worker-mode #moreList [data-more="backup"], body.worker-mode #moreList [data-more="classic"],
     body.worker-mode #storageBanner, body.worker-mode #installBanner, body.worker-mode #bizHint, body.worker-mode #stockAlert,
     body.worker-mode .row.past .btn-del, body.worker-mode .row.past .btn-edit { display: none !important; }
     .notes-toggle { width: 100%; text-align: left; margin-top: 4px; }
@@ -1108,7 +1109,7 @@
     body.simple #payLine, body.simple #stockAlert, body.simple #bizHint,
     body.simple #btnPeople, body.simple #btnAdd, body.simple #personCard,
     body.simple #voicePanel .lang-tog, body.simple .menu-sec-h, body.simple .app > .foot,
-    body.simple:not(.show-due) #dueStrip, body.simple #installBanner, body.simple:not(.pay-switch) #menuPaySeg,
+    body.simple:not(.show-due) #dueStrip,
     body.simple:not(.show-date):not(.not-today) .date-bar { display: none !important; }
     body.simple .tabbar { grid-template-columns: 1fr 1fr 1fr; }
     body.simple .today-top { grid-template-columns: 96px minmax(0, 1fr) minmax(0, 1fr); }
@@ -1126,12 +1127,29 @@
     .more-dot[hidden], .mi-n[hidden] { display: none; }
     .more-foot { margin-top: 12px; text-align: center; font-size: 12px; font-weight: 500; color: var(--ink); opacity: 0.6; }
     .more-foot .bi { align-items: center; }
-    .more-list { display: grid; gap: 8px; }
-    .more-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 14px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; text-align: left; font-weight: 700; color: var(--ink); }
-    .more-item .mi-ico { font-size: 24px; width: 30px; flex: 0 0 30px; text-align: center; }
-    .more-item .bi { flex: 1; min-width: 0; align-items: flex-start; }
-    .more-item .ta { font-size: 17px; }
-    .more-item .mi-n { background: #F59E0B; color: #2A1C12; border-radius: 999px; padding: 2px 9px; font-size: 14px; font-weight: 700; }
+    /* v19.3: ☰ More = 2-column tile grid (all 10 tiles fit one phone screen, no scrolling) */
+    .more-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .more-list [hidden] { display: none !important; }
+    .more-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 76px; padding: 8px 6px; border: 1.5px solid var(--line); background: var(--surface); border-radius: 16px; text-align: center; font-weight: 700; color: var(--ink); }
+    .more-item .mi-ico { font-size: 28px; width: auto; flex: none; line-height: 1; text-align: center; }
+    .more-item .bi { flex: none; width: 100%; min-width: 0; align-items: center; text-align: center; }
+    .more-item .ta { font-size: 14px; line-height: 1.2; overflow-wrap: anywhere; }
+    .more-item .en { font-size: 10px; }
+    .more-item .mi-n { position: absolute; top: 6px; right: 8px; background: #F59E0B; color: #2A1C12; border-radius: 999px; padding: 1px 8px; font-size: 13px; font-weight: 700; }
+    /* v19.3: one slim status line on the simple Today screen (only when there is something to say) */
+    .simple-status { display: none; }
+    body.simple .simple-status:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 6px 0 2px; padding: 2px 4px; font-size: 13px; font-weight: 700; color: var(--ink); }
+    .simple-status button { border: 0; background: transparent; color: inherit; font: inherit; min-height: 36px; padding: 4px 8px; border-radius: 12px; }
+    .simple-status button:active { background: var(--line); }
+    .simple-status .ss-dot { opacity: 0.5; }
+    /* v19.3: Summary — heavy reports live in one collapsible block under Close Day / Cash box */
+    .sum-more { margin-top: 12px; }
+    .sum-more > summary { cursor: pointer; list-style: none; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); font-weight: 800; }
+    .sum-more > summary::-webkit-details-marker { display: none; }
+    .sum-more > summary::after { content: "▾"; margin-left: auto; transition: transform .15s; }
+    .sum-more[open] > summary::after { transform: rotate(180deg); }
+    .sum-more > summary .bi { align-items: flex-start; }
+    .sum-more > .card:first-of-type { margin-top: 12px; }
     .lang-sheet .lang-grid button { min-height: 64px; }
     .lang-sheet .lang-grid .lg-n { font-size: 20px; }
     /* v19: voice payment confirm — one line "Murugan · ₹500 · Selavu", then the type chips */
@@ -1180,6 +1198,7 @@
 
     <div class="due-strip" id="dueStrip" hidden role="region" aria-label="நினைவூட்டல் / Reminders" data-i18n-aria="நினைவூட்டல்|Reminders"></div>
     <div class="worker-ribbon" id="workerRibbon" hidden><span aria-hidden="true">👷</span><span class="bi"><span class="ta">பணியாளர் பார்வை — உரிமையாளருக்கு 🔓 தட்டவும்</span><span class="en">Worker view — owner: tap 🔓</span></span></div>
+    <div class="simple-status" id="simpleStatus" hidden role="status"></div>
     <div class="date-bar">
       <div class="label" id="dateLabel"></div>
       <button type="button" class="linkish" id="todayBtn" hidden><span class="bi" style="align-items:flex-end"><span class="ta">இன்று</span><span class="en">Today</span></span></button>
@@ -1323,8 +1342,8 @@
     </div>
 
     <div id="panelSummary" class="panel" hidden>
-      <div class="card" id="eodCard"></div>
-      <div class="card" id="gallaCard">
+      <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 நாளை முடி (சுருக்கம் + காப்பு)</span><span class="en">Close day (summary + backup)</span></span></button>
+      <div class="card" id="gallaCard" style="margin-top:12px">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கல்லா சரிபார்ப்பு</span><span class="en">Cash box check</span></h2>
         <div class="help" id="gallaDate"></div>
         <div class="galla-days" id="gallaDays"><button type="button" data-gday="0"><span class="bi" style="align-items:center"><span class="ta">இன்று</span><span class="en">Today</span></span></button><button type="button" data-gday="-1"><span class="bi" style="align-items:center"><span class="ta">நேற்று</span><span class="en">Yesterday</span></span></button></div>
@@ -1352,7 +1371,9 @@
         <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
-      <button type="button" class="save close-day" id="btnCloseDay"><span class="bi" style="align-items:center"><span class="ta">🌙 நாளை முடி (சுருக்கம் + காப்பு)</span><span class="en">Close day (summary + backup)</span></span></button>
+      <div class="card" id="eodCard" style="margin-top:12px"></div>
+      <details class="sum-more" id="sumMore">
+        <summary><span aria-hidden="true">📈</span><span class="bi"><span class="ta">மேலும் அறிக்கைகள் — 7/30 நாள், வாரம், மாதம், நபர், அதிகம் விற்பவை</span><span class="en">More reports — 7/30 days, week, month, people, top items</span></span></summary>
       <div class="card" id="rollCard" style="margin-top:12px">
         <h2 class="sec bi" style="margin-top:0"><span class="ta">கடந்த 7 / 30 நாட்கள்</span><span class="en">Last 7 / 30 days</span></h2>
         <div class="seg" id="rollSeg">
@@ -1366,6 +1387,7 @@
       <div class="card person-card" id="personSumCard"></div>
       <div class="card" id="topCard"></div>
       <button type="button" class="ghost" id="btnCsv" style="width:100%"><span class="bi" style="align-items:center"><span class="ta">Excel-க்கு CSV பதிவிறக்கம்</span><span class="en">Download CSV for Excel</span></span></button>
+      </details>
     </div>
 
     <div id="panelShop" class="panel" hidden>

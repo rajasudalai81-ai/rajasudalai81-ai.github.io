@@ -519,6 +519,8 @@
   }
 
   function render() {
+    // v19.3: Summary / Shop never stay open in worker view (the PIN session ran out, or 🔒 was pressed)
+    if ((state.tab === "Summary" || state.tab === "Shop") && L.isWorkerMode(state.settings, pinSessionOk())) state.tab = "Today";
     L.setPersonMerges(state.settings.peopleMerges);
     applyStaticLang();
     document.getElementById("shopName").textContent = shopTitle();
@@ -760,6 +762,8 @@
   }
 
   function setTab(tab) {
+    // v19.3: Summary and Shop are owner-only in worker view (the buttons are hidden too, but the rule lives here)
+    if ((tab === "Summary" || tab === "Shop") && gated("profit", {}, () => setTab(tab), "profit")) return;
     state.tab = tab;
     render();
   }
@@ -1301,6 +1305,8 @@
     const wageIds = [];
     const saved = [];
     const staffLines = [];
+    const payIds = [];
+    const payLines = [];
     const skipped = (result.failed || []).map((f) => f.raw).filter(Boolean);
     const known = knownNames();
     const split = { ready, pending: pending || [] };
@@ -1346,6 +1352,24 @@
           staffLines.push("👷 " + member.name + " — " + S("பணியாளர் கணக்கில் சேர்ந்தது", "added to staff account"));
         }
       }
+      // v19.3: "Ravi gave me 500" first clears what Ravi owes in the Credit book (same rule as Person ledger → Got); only the rest is a new "received from" income
+      if (!member && data.category === "received-from" && data.type === "income" && String(data.customerName || "").trim()) {
+        const g = kadanGroup(data.customerName);
+        const part = g ? Math.min(Number(data.amount) || 0, g.owed) : 0;
+        if (part > 0) {
+          const via = data.payMode === "upi" ? "upi" : "cash";
+          const rp = L.addKadanPayment(state.entries, state.settings.kadanPay, { name: g.name, amount: part, method: via, date: state.date, note: data.note || "" });
+          if (rp.ok) {
+            state.settings.kadanPay = rp.payments;
+            payIds.push(rp.rec.id);
+            audit("paid", null, null, { name: g.name, amount: part, via, date: rp.rec.date, remaining: rp.remaining });
+            payLines.push("✓ " + L.clipText(g.name, 18) + " — " + formatMoney(part) + " " + S("கடனில் கழிந்தது", "cleared from credit") + (rp.remaining > 0 ? " · " + formatMoney(rp.remaining) + " " + S("பாக்கி", "left") : ""));
+            const rest = L.roundMoney((Number(data.amount) || 0) - part);
+            if (rest <= 0) continue;
+            data = Object.assign({}, data, { amount: rest });
+          }
+        }
+      }
       const res = led.add(data);
       if (res.ok) {
         ids.push(res.entry.id);
@@ -1359,31 +1383,32 @@
         skipped.push(parsed.raw || parsed.item || "");
       }
     }
-    if (!ids.length && !oweCount && split.pending.length) {
+    if (!ids.length && !oweCount && !payIds.length && split.pending.length) {
       queueKinds(split.pending, state.date, raw);
       if (q && opts.source !== "voice") q.value = "";
       hideCalc();
       return true;
     }
-    if (!ids.length && !oweCount) {
+    if (!ids.length && !oweCount && !payIds.length) {
       openConfirmation(raw);
       return false;
     }
     state.undoEntry = null;
-    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds, before: (oweCount || remLines.length) ? before : null };
+    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds, payIds: payIds.slice(), before: (oweCount || remLines.length) ? before : null };
     state.lastSavedIds = ids.slice();
     if (last) state.entries = last.entries;
     saveStore();
     render();
     if (q && opts.source !== "voice") q.value = "";
     hideCalc();
-    const nSaved = saved.length + oweCount;
+    const nSaved = saved.length + oweCount + payIds.length;
     if (nSaved) buzz();
     const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
     // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
     const lines = saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(L.clipText(e.calc, 40)) + "</span>" : ""));
     oweLines.forEach((l) => lines.push('<span class="t-line">' + escapeHtml(l) + "</span>"));
+    payLines.forEach((l) => lines.push('<span class="t-line">' + escapeHtml(l) + "</span>"));
     remLines.forEach((l) => lines.push('<span class="t-line">' + escapeHtml(l) + "</span>"));
     html += lines.slice(0, 3).join("");
     if (lines.length > 3) html += '<span class="t-line">' + escapeHtml("+" + (lines.length - 3) + " " + S("மேலும்", "more")) + "</span>";
@@ -1491,9 +1516,7 @@
   function closeConfirm() {
     document.getElementById("confirmCard").hidden = true;
     state.pendingParse = null;
-    if (document.getElementById("sheet").hidden && document.getElementById("modal").hidden && document.getElementById("settings").hidden) {
-      document.getElementById("backdrop").hidden = true;
-    }
+    hideBackdropIfFree();
   }
 
   function saveParsed() {
@@ -1586,9 +1609,7 @@
 
   function closeForm() {
     document.getElementById("sheet").hidden = true;
-    if (document.getElementById("modal").hidden && document.getElementById("settings").hidden && document.getElementById("confirmCard").hidden) {
-      document.getElementById("backdrop").hidden = true;
-    }
+    hideBackdropIfFree();
     state.form = null;
   }
 
@@ -1789,9 +1810,7 @@
     document.getElementById("modal").hidden = true;
     state.pendingDeleteId = null;
     state.pendingPaidName = null;
-    if (document.getElementById("sheet").hidden && document.getElementById("settings").hidden && document.getElementById("confirmCard").hidden) {
-      document.getElementById("backdrop").hidden = true;
-    }
+    hideBackdropIfFree();
   }
 
 
@@ -1803,6 +1822,8 @@
   }
 
   function openSettings() {
+    // v19.3: every way into Settings (☰ More, 💾, storage banner, ⚙️) needs the owner PIN in worker view
+    if (gated("settings", {}, openSettings, "settings")) return;
     renderPinSettings();
     renderBackupSettings();
     document.getElementById("setShopName").value = shopTitle();
@@ -2198,9 +2219,7 @@
 
   function closeSettings() {
     document.getElementById("settings").hidden = true;
-    if (document.getElementById("sheet").hidden && document.getElementById("modal").hidden && document.getElementById("confirmCard").hidden) {
-      document.getElementById("backdrop").hidden = true;
-    }
+    hideBackdropIfFree();
   }
 
   function renderMenuEditor() {
@@ -2334,8 +2353,7 @@
   function closePin() {
     pinEl("pinModal").hidden = true;
     pinUi = null;
-    const anyOpen = ["sheet", "settings", "confirmCard", "modal"].some((id) => pinEl(id) && !pinEl(id).hidden);
-    if (!anyOpen) pinEl("backdrop").hidden = true;
+    hideBackdropIfFree();
   }
   function fmtWait(ms) {
     const s = Math.ceil(ms / 1000);
@@ -2564,6 +2582,13 @@
   function applyWorkerMode() {
     const w = L.isWorkerMode(state.settings, pinSessionOk());
     document.body.classList.toggle("worker-mode", w);
+    // v19.3: owner-only controls of the simple screen are removed in worker view (the JS gates in openSettings / setTab are the real lock)
+    const bq = document.getElementById("btnBackupQuick");
+    if (bq) bq.hidden = w;
+    document.querySelectorAll("#moreList [data-more]").forEach((b) => {
+      const k = b.getAttribute("data-more");
+      if (k === "summary" || k === "shop" || k === "settings" || k === "backup" || k === "classic") b.hidden = w;
+    });
     const rib = document.getElementById("workerRibbon");
     if (rib) rib.hidden = !w;
     const lock = document.getElementById("btnLock");
@@ -3405,10 +3430,6 @@
    *      storage meter + save-failure safety + archive, merge-restore.
    * ===================================================================== */
   function esc(s) { return escapeHtml(s); }
-  function anyLayerOpen() {
-    return ["sheet", "settings", "confirmCard", "modal", "pinModal", "dlg"].some((id) => { const e = document.getElementById(id); return e && !e.hidden; });
-  }
-
   // ---- generic dialog ----
   let dlgState = null;
   function openDlg(bodyHtml, actions, opts) {
@@ -3425,7 +3446,7 @@
     const st = dlgState;
     dlgState = null;
     document.getElementById("dlg").hidden = true;
-    if (!anyLayerOpen()) document.getElementById("backdrop").hidden = true;
+    hideBackdropIfFree();
     if (cancelled && st && st.onCancel) st.onCancel();
   }
   function bindDlg() {
@@ -3811,6 +3832,7 @@
     return !!g;
   }
   function openSettingsAt(id) {
+    if (gated("settings", {}, () => openSettingsAt(id), "settings")) return;
     openSettings();
     openSetGroupFor(id);
     setTimeout(() => { const el = document.getElementById(id); if (el) el.scrollIntoView({ block: "start" }); }, 60);
@@ -4738,7 +4760,8 @@
   function dueLabel(r) {
     return r.status === "today" ? P("இன்று", "Today") : r.overdueDays + " " + P("நாள் தாமதம்", "days late");
   }
-  function renderDueStrip() {
+  function renderDueStrip() { renderDueStripCore(); renderMoreBadges(); renderSimpleStatus(); } // v19.3: the ☰ dot and the status line read the strip, so they refresh after it
+  function renderDueStripCore() {
     const box = document.getElementById("dueStrip");
     if (!box) return;
     const today = L.todayISO();
@@ -5003,7 +5026,8 @@
     document.getElementById("btnExpense").addEventListener("click", () => setAddMenuOpen(false));
     document.getElementById("backdrop").addEventListener("click", () => {
       setAddMenuOpen(false);
-      closeForm(); closeModal(); closeSettings(); closeConfirm(); resetDeleteButtons(); closePin();
+      closeTopOverlay();
+      hideBackdropIfFree();
     });
     document.getElementById("closeForm").addEventListener("click", closeForm);
     document.getElementById("entryForm").addEventListener("submit", saveForm);
@@ -5414,11 +5438,7 @@
     if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म" })[curLang()] || "அ";
     const nm = document.getElementById("navMore");
     if (nm) nm.classList.toggle("on", on && (state.tab === "Summary" || state.tab === "Shop"));
-    const nDue = dueCountForMore();
-    const dot = document.getElementById("moreDot");
-    if (dot) dot.hidden = !(on && nDue > 0 && !b.classList.contains("show-due"));
-    const nEl = document.getElementById("moreDueN");
-    if (nEl) { nEl.hidden = !nDue; nEl.textContent = String(nDue); }
+    renderMoreBadges();
     // Cash / UPI switch: only for shops that use UPI (a UPI entry in the last 30 days, or the switch already on UPI)
     const since = L.addDaysISO ? L.addDaysISO(L.todayISO(), -30) : "";
     const upi = state.menuPay === "upi" || (state.entries || []).some((e) => e && !e.deleted && e.payMode === "upi" && (!since || String(e.date) >= since));
@@ -5428,11 +5448,45 @@
     const th = document.querySelector('#moreList [data-more="theme"]');
     const bt = document.getElementById("btnTheme");
     if (th && bt) th.hidden = !!bt.hidden;
+    renderSimpleStatus();
     const sb = document.getElementById("shakeBox");
     if (sb) sb.hidden = !shakeSupported();
     const sc = document.getElementById("setShake");
     if (sc) sc.checked = state.settings.shakeVoice === true;
     syncShake();
+  }
+  function renderMoreBadges() {
+    const b = document.body;
+    const nDue = dueCountForMore();
+    const dot = document.getElementById("moreDot");
+    if (dot) dot.hidden = !(simpleOn() && nDue > 0 && !b.classList.contains("show-due"));
+    const nEl = document.getElementById("moreDueN");
+    if (nEl) { nEl.hidden = !nDue; nEl.textContent = String(nDue); }
+  }
+  /** v19.3: one slim line under the header — only what needs attention: night-time business date, reminders due, low stock. Each part is tappable. */
+  function renderSimpleStatus() {
+    const el = document.getElementById("simpleStatus");
+    if (!el) return;
+    const parts = [];
+    if (simpleOn() && state.tab === "Today") {
+      const b = document.body;
+      const info = L.businessDayInfo();
+      // after midnight the entries still go to the earlier business day: say which date (the full date bar stays hidden on the simple screen)
+      if (info.shifted && state.date === info.biz && !b.classList.contains("show-date")) parts.push('<button type="button" data-ss="date">🌙 ' + escapeHtml(formatDateTa(state.date)) + "</button>");
+      const nDue = dueCountForMore();
+      if (nDue > 0 && !b.classList.contains("show-due")) parts.push('<button type="button" data-ss="due">⏰ ' + nDue + " " + escapeHtml(P("நினைவூட்டல்", "Reminders")) + "</button>");
+      if (!L.isWorkerMode(state.settings, pinSessionOk())) {
+        const low = L.lowStockItems(state.settings.stock, state.settings.stockMoves);
+        if (low.length) parts.push('<button type="button" data-ss="stock">⚠️ ' + escapeHtml(P("குறைவு", "Low stock")) + ": " + escapeHtml(L.clipText(stockName(low[0]), 14)) + (low.length > 1 ? " +" + (low.length - 1) : "") + "</button>");
+      }
+    }
+    el.hidden = !parts.length;
+    el.innerHTML = parts.join('<span class="ss-dot" aria-hidden="true">·</span>');
+  }
+  function statusAction(k) {
+    if (k === "date") moreAction("date");
+    else if (k === "due") moreAction("due");
+    else if (k === "stock") withPin("stock", {}, () => { state.tab = "Shop"; state.shopSection = "stock"; render(); }, "stock");
   }
   function dueCountForMore() {
     const box = document.getElementById("dueStrip");
@@ -5443,9 +5497,19 @@
   function anyLayerOpen() {
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
+  /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()]];
   function hideBackdropIfFree() {
-    const busy = ["sheet", "modal", "confirmCard", "settings", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
+    const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
+  }
+  /** Tapping the dim backdrop closes only the top-most layer (a dialog over Settings closes the dialog, not Settings behind it). */
+  function closeTopOverlay() {
+    for (const o of OVERLAYS) {
+      const e = document.getElementById(o[0]);
+      if (e && !e.hidden) { o[1](); return true; }
+    }
+    return false;
   }
   function openMore() {
     renderSimple();
@@ -5471,7 +5535,7 @@
     else if (key === "help") openHelp();
     else if (key === "theme") { const bt = document.getElementById("btnTheme"); if (bt) bt.click(); }
     else if (key === "install") { const ib = document.getElementById("installBtn"); if (ib) ib.click(); }
-    else if (key === "classic") { state.settings.simpleUI = false; saveStore(); render(); toast(S("முழு திரை — அமைப்புகளில் மீண்டும் எளிய திரைக்கு மாற்றலாம்", "Full screen — switch back to the simple screen in Settings")); }
+    else if (key === "classic") withPin("settings", {}, () => { state.settings.simpleUI = false; saveStore(); render(); toast(S("முழு திரை — அமைப்புகளில் மீண்டும் எளிய திரைக்கு மாற்றலாம்", "Full screen — switch back to the simple screen in Settings")); }, "settings");
   }
 
   /* shake: two strong shakes within 1.5 s (logic.createShakeDetector) → open voice entry; only while the app is open and visible */
@@ -5541,9 +5605,9 @@
     on("btnLangQuick", openLangSheet);
     on("closeLangSheet", closeLangSheet);
     on("btnBackupQuick", () => openSettingsAt("btnShareBackup"));
+    document.getElementById("simpleStatus").addEventListener("click", (e) => { const b = e.target.closest("[data-ss]"); if (b) statusAction(b.getAttribute("data-ss")); });
     document.getElementById("moreList").addEventListener("click", (e) => { const b = e.target.closest("[data-more]"); if (b) moreAction(b.getAttribute("data-more")); });
     document.getElementById("quickLangGrid").addEventListener("click", (e) => { const b = e.target.closest("[data-quicklang]"); if (!b) return; setLanguage(b.getAttribute("data-quicklang")); closeLangSheet(); });
-    document.getElementById("backdrop").addEventListener("click", () => { closeMore(); closeLangSheet(); });
     document.getElementById("setSimpleUI").addEventListener("change", (e) => { state.settings.simpleUI = !!e.target.checked; saveStore(); render(); });
     document.getElementById("setShake").addEventListener("change", (e) => {
       const want = !!e.target.checked;

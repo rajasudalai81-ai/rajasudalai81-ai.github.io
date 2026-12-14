@@ -628,6 +628,8 @@
     "Install as an app": T("ऐप की तरह इंस्टॉल करें", "ॲपसारखे इंस्टॉल करा"),
     "On a new, empty phone choose ‘Replace everything’ to bring back the shop name, prices, PIN and staff too.": T("नए, खाली फ़ोन पर दुकान का नाम, दाम, PIN और स्टाफ़ समेत सब वापस लाने के लिए ‘सब कुछ बदलें’ चुनें।", "नवीन, रिकाम्या फोनवर दुकानाचे नाव, भाव, PIN आणि स्टाफसह सगळे परत आणण्यासाठी ‘सगळे बदला’ निवडा."),
     "© 2026 Raja Labs · All rights reserved": T("© 2026 Raja Labs · सर्वाधिकार सुरक्षित", "© 2026 Raja Labs · सर्व हक्क राखीव"),
+    "cleared from credit": T("उधार से कटा", "उधारीतून वजा झाले"),
+    "More reports — 7/30 days, week, month, people, top items": T("और रिपोर्ट — 7/30 दिन, हफ़्ता, महीना, लोग, ज़्यादा बिकने वाले", "आणखी अहवाल — 7/30 दिवस, आठवडा, महिना, माणसे, जास्त खपणारे"),
     "Show small English text under labels": T("लेबल के नीचे छोटा अंग्रेज़ी लिखा दिखाएँ", "लेबलखाली लहान इंग्रजी मजकूर दाखवा"),
     "Turn off to hide the English lines and make the main text a little bigger.": T("बंद करने पर अंग्रेज़ी लाइनें छिप जाती हैं और मुख्य अक्षर थोड़े बड़े हो जाते हैं।", "बंद केल्यास इंग्रजी ओळी लपतात आणि मुख्य अक्षरे थोडी मोठी होतात."),
   };

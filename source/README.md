@@ -105,6 +105,17 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
 
+## v19.3 — review fixes (build ff4349d9)
+
+An outside review of v19.2 was checked claim by claim against the code before anything was changed.
+
+- **PIN on the simple screen (real):** `openSettings()` / `openSettingsAt()` now ask for the owner PIN themselves (so 💾, ☰ More → Settings / Backup, the storage banner and ⚙️ all go through one gate); `setTab("Summary"|"Shop")` asks for the PIN in worker view; ☰ More → Full screen needs the PIN; `render()` returns to Today when worker view starts while Summary / Shop is open. In worker view 💾 and the Settings / Backup / Reports / Shop / Full-screen tiles are also hidden. (Turning the PIN *off* or changing it already asked for the PIN — that part of the claim was overstated.)
+- **"Ravi kitta 500 vaanginen" (real):** `commitParsed()` now settles Ravi's Credit-book balance first with `L.addKadanPayment` (same rule as Person ledger → Got); only the leftover is a new `received-from` income entry. Undo (`removeMany` with `payIds`) reverses both.
+- **Simple Today (partly real):** the Cash / UPI pill is always shown; `#installBanner` is no longer forced hidden (still one banner at a time via `enforceOneBanner`); one slim `#simpleStatus` line shows only what needs attention — 🌙 business date after midnight, ⏰ reminders due, ⚠️ low stock — each part tappable. It stays hidden when there is nothing to say.
+- **Backdrop (real):** one `anyLayerOpen()`; one `OVERLAYS` list; tapping the dim backdrop closes only the top-most layer (a dialog over Settings closes the dialog first).
+- **UI:** ☰ More is a 2-column tile grid (all `data-more` selectors kept); Summary starts with 🌙 Close Day and the cash-box check, the heavy reports (7/30 days, week, month, by person, top items, CSV) are in a collapsible `#sumMore` block. The Credit tab was **not** changed: People + History alone would lose the itemised Credit book (credit sales by date, *Receive payment* with cash/UPI/day/note, part-payments and payment history).
+- Tests: `node tests/ui-smoke.js --only-v193`. Screenshots: `shot-v193-*.png`.
+
 ## v19.1 — custom domain
 - The app now lives at **https://galla.rajalabs.in/** (CNAME file at the repo root, written by `node build.js`; the old github.io address redirects there). Browser data is kept per address, so each phone must **restore its backup once** on the new link: open the link → 💾 → Restore. An old home-screen icon from github.io should be removed and the app installed again from the new link.
 
