@@ -166,3 +166,7 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **One person, many spellings:** Ravi / ரவி / रवि / Ravii count as one person in the credit book, payments, by-person lists, staff wages and summaries (first-used name is shown). Nothing stored is rewritten. If two names did not join, ⚙ Settings → **👥 People** → pick the two → **Merge** (PIN when set); **Unmerge** undoes it.
 - **Unknown items:** typing or saying an item that is not on the menu / known expense words and has no *podu* / *kazhi* (e.g. "banana 50") asks **Varavu / Selavu** instead of guessing income, and remembers the answer (⚙ Settings → 🧠 Remembered items → Forget). In a multi-item line the known items are saved at once.
 - Tests: `node tests/ui-smoke.js --only-v15`.
+
+## License
+
+© 2026 Raja Sudalai / Raja Labs. All rights reserved — see [LICENSE](LICENSE).
