@@ -12,10 +12,10 @@
   var KEY = "kadai-theme-v1", D = document.documentElement;
   var ACC = {
     brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
-    /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. */
-    green:  { l: ["#126B4A", "#178058", "#EAF4EE", "#D3E4DA", "#DCEEE3"], d: ["#14704F", "#188058"], p: ["#0F241B", "#4E6B5D", "rgba(18,107,74,0.35)"], n: ["#07130E", "#0D2018", "#122920", "#1F4A38", "#F1F8F5", "#93B5A6", "#0C2218"] },
-    blue:   { l: ["#1D56D8", "#2563EB", "#EEF3FB", "#D5E0F3", "#DCE7F8"], d: ["#2552C4", "#2F63DE"], p: ["#0F172A", "#475569", "rgba(37,99,235,0.35)"], n: ["#08101E", "#0F1B2E", "#15243D", "#1F3A63", "#F1F5F9", "#94A3B8", "#0C1A33"] },
-    purple: { l: ["#5B3FD9", "#7C3AED", "#F2EFFA", "#DED8F2", "#E6E0F8"], d: ["#6A4DE0", "#8248F0"], p: ["#16102B", "#584E75", "rgba(124,58,237,0.35)"], n: ["#0B0817", "#151029", "#1E1738", "#3A2B66", "#F5F3FF", "#A79EC4", "#17102E"] },
+    /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. v19.5: green / purple / blue from Raja's mockups, near-black glowing night. */
+    green:  { l: ["#1A7F4B", "#188550", "#EAF5EF", "#D1E7DA", "#DAF0E3"], d: ["#13653E", "#18784A"], p: ["#0E2418", "#4A6B5A", "rgba(26,127,75,0.35)"], n: ["#050A07", "#0B1410", "#101C16", "#1E5A3C", "#EEF7F2", "#9DB8AA", "#0C2016"] },
+    blue:   { l: ["#1F5FD6", "#2A6BE3", "#EEF3FC", "#D3DEF4", "#DCE6F9"], d: ["#1A50B8", "#2D6EE8"], p: ["#0F172A", "#475569", "rgba(31,95,214,0.35)"], n: ["#05080F", "#0C1322", "#111B30", "#1E3D75", "#F1F5FB", "#9BAAC2", "#0B1731"] },
+    purple: { l: ["#6D3FD6", "#7C4DE6", "#F3F0FC", "#DDD5F4", "#E7E0FA"], d: ["#6338C4", "#7F52EA"], p: ["#160F2E", "#5A5078", "rgba(109,63,214,0.35)"], n: ["#07050D", "#100C1C", "#171127", "#3E2C78", "#F5F2FF", "#AFA6CC", "#150F2B"] },
     maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
   };
   var DEF = { mode: "light", accent: "green" }; /* v19.4 preview: fresh green by default */
