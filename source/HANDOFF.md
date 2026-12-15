@@ -1,4 +1,4 @@
-# Kadai Tracker – Project Handoff (Dec 14, 2026) — v19.4 calm redesign (released) on v19.3 review fixes on v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
+# Kadai Tracker – Project Handoff (Dec 15, 2026) — v19.4.1 English lines everywhere on v19.4 calm redesign (released) on v19.3 review fixes on v19.1 custom domain galla.rajalabs.in on v19 (simple screen, shake to speak, icon shortcuts, voice payment confirm) on v18.2 (clean GPay-style UI polish) on v18.1 (natural local language & Mumbai stall slang) on v18 (fixes, tombstones, Cash/UPI switch, worker view, shop wizard, cloud-sync scaffold) on v17 (people ledger, 2-way kadan, reminders, spoken-verb fixes) on v16.1 (narrow-phone header fix) on v16 (Tamil voice amounts fixed, several amounts per sentence, voice review screen, ₹50,000 check; builds on v15 people matching + unknown items, v14 themes, v13 manual)
 
 ## What this is
 A Tamil-first (bilingual Tamil + English) sales and expense tracker web app for a family roadside idli/dosa/tea stall in the Mumbai area. Users are family members and workers who are not tech-savvy, on Android phones. Main problem it solves: at end of day nobody knows the clear total sales.
@@ -17,6 +17,15 @@ Typed input is the primary, most reliable path. Voice is a secondary extra and t
 - `sw.src.js`, `manifest.src.json`, `icons/*.png`, `tools/make-icons.py` — v10 PWA sources (`python3 tools/make-icons.py` regenerates the PNG icons; needs Pillow).
 - `kadai-tracker-full.zip` — project zip (Python `zipfile`; the `zip` CLI is not available). Does not include `DEPLOY.json` (claim tokens) or `shot-*.png` (sample-data screenshots only, not shipped).
 - Data stays compatible with localStorage key `kadai-tracker-v3` (settings: `kadai-tracker-settings-v3`). Older entries without `payMode` still load as cash. Shop data (stock, staff, wages, stock moves, menu `costPrice`) is stored inside settings. If this phone already ran Raja’s Phase 2 HTML, stock/staff are migrated from `kadai-tracker-stock-v2` / `kadai-tracker-staff-v2`.
+
+## v19.4.1 (Dec 15, 2026) — a small English line under every Tamil / Hindi / Marathi word
+Raja: "i told you to add english small version why you didn't put it?". See README "v19.4.1".
+- Cause 1: CSS from previews 4–6 hid `.en` on the simple-screen toast, its buttons, the slim backup link and row labels — removed.
+- Cause 2: single-language `P()` text on the Credit tab / person page / timeline / voice review / guide pictures — now `H()` / `TL()` / new `HN(ta, en, pre, suf)` (same count / ₹ on both lines), `txKindHtml`, `balWordHtml`, `itemHtml`, `unitHtml`, `vrSumHtml`; help-core `btx()` for manual buttons; `PLACEHOLDERS` carry English.
+- Cause 3 (old phones): v19 – v19.3 loaded `simpleEnSub: !!(parsed.simpleEnSub === true)` (default OFF) and saved it, so every phone had `simpleEnSub:false`. v19.4 kept "a saved OFF". v19.4.1: settings loader turns `simpleEnSub` and `showEnSub` ON once when `enSubV1941` is missing, then saves `enSubV1941: true`; later OFF choices stay.
+- Names / typed words are marked `data-user` (avatars, people, own items, mic transcript); the audit (`tests/en-audit-fn.js`) skips them, plus numbers / ₹ / dates.
+- Tests: `tests/ui-v1941.js` (in the full ui-smoke run; `--only-v1941`), new unit checks in `tests/run.js` ("v19.4.1 …"). ui-smoke now leaves each page (about:blank) before closing it: Chrome 157 otherwise stops opening tabs after ~10 closed service-worker pages.
+- `window.KADAI_VERSION = "19.4.1"`, More footer `v19.4.1`.
 
 ## v19.4 (Dec 14, 2026) — calm redesign, released as v19.4 (build 91bbd828) after Raja approved
 

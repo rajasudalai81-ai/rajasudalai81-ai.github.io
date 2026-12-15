@@ -52,6 +52,13 @@
     if (curLang() === "en" || p === en) return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + "</span></span>";
     return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + '</span><span class="en">' + en + suf + "</span></span>";
   }
+  /** v19.4.1: H() with the same prefix / suffix (counts, ₹ amounts) on both lines: "4 பேர்" + "4 people". pre / suf must be safe HTML. */
+  function HN(ta, en, pre, suf) {
+    const p = P(ta, en);
+    pre = pre || ""; suf = suf || "";
+    if (curLang() === "en" || p === en) return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + "</span></span>";
+    return '<span class="bi" data-dyn="1"><span class="ta">' + pre + p + suf + '</span><span class="en">' + pre + en + suf + "</span></span>";
+  }
   function S(ta, en) {
     const p = P(ta, en);
     if (curLang() === "en" || p === en) return en;
@@ -80,6 +87,16 @@
     if (curLang() === "en") return "";
     const en = L.itemLabel(item, "en");
     return en && en !== itemName(item) ? en : "";
+  }
+  /** v19.4.1: item name for lists — known items get the small English line; the owner's own items are their own names. */
+  function itemHtml(item) {
+    const sub = itemEnSub(item);
+    return sub ? '<strong class="tl"><span class="ta">' + escapeHtml(itemName(item)) + '</span><span class="en">' + escapeHtml(sub) + "</span></strong>" : "<strong data-user>" + escapeHtml(itemName(item)) + "</strong>";
+  }
+  /** v19.4.1: unit with its English line (லிட்டர் / litre). */
+  function unitHtml(u) {
+    const t = unitName(u), en = L.unitLabel(u, "en");
+    return curLang() !== "en" && en && en !== t ? '<span class="tl"><span class="ta">' + escapeHtml(t) + '</span><span class="en">' + escapeHtml(en) + "</span></span>" : escapeHtml(t);
   }
   function unitName(u) {
     return L.unitLabel(u, curLang());
@@ -141,7 +158,7 @@
   const state = {
     date: L.todayISO(),
     entries: [],
-    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, showEnSub: true, simpleUI: true, simpleEnSub: false, shakeVoice: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
+    settings: { shopName: "இட்லி தோசை டீ கடை", menu: L.defaultMenu(), voiceLang: "ta-IN", lang: null, stock: L.defaultStockItems(), staff: [], wages: [], stockMoves: [], voiceMode: "tap", micPulse: false, showEnSub: true, simpleUI: true, simpleEnSub: true, shakeVoice: false, voiceFixV9: true, recipes: {}, autoStockSince: null, lastBackup: null, backupSnoozeUntil: null, pin: null, auditLog: [], deviceName: "", galla: {}, suppliers: [], supplierTx: [], combos: [], dayCutoffHour: 3, kadanPay: null, lastArchive: null },
     pinUnlockedAt: 0,
     personFilter: "", openRow: "",
     pendingCalc: null,
@@ -207,9 +224,12 @@
       // v9: one-time reset — v8's mic meter (getUserMedia) broke voice on Android; meter off, tap mode.
       voiceMode: parsed && parsed.voiceFixV9 && parsed.voiceMode === "hold" ? "hold" : "tap",
       micPulse: !!(parsed && parsed.voiceFixV9 && parsed.micPulse === true),
-      showEnSub: !(parsed && parsed.showEnSub === false), // v18.2: small English lines under labels (default ON)
+      // v19.4.1: v19 – v19.3 saved simpleEnSub:false for EVERY phone (that was the default, users could not tell), so a one-time move turns
+      // the English lines back on for everyone who updates; after that (enSubV1941 saved) a deliberate OFF choice is kept.
+      showEnSub: parsed && !parsed.enSubV1941 ? true : !(parsed && parsed.showEnSub === false), // v18.2: small English lines under labels (default ON)
       simpleUI: !(parsed && parsed.simpleUI === false), // v19: simple Today screen (default ON); OFF = the full v18 screen
-      simpleEnSub: !(parsed && parsed.simpleEnSub === false), // v19.4 preview 2: small English lines on the simple screen default ON (ta / hi / mr); a saved OFF choice is kept
+      enSubV1941: true,
+      simpleEnSub: parsed && !parsed.enSubV1941 ? true : !(parsed && parsed.simpleEnSub === false), // v19.4 preview 2: small English lines on the simple screen default ON (ta / hi / mr); a saved OFF choice is kept
       defaultPay: parsed && parsed.defaultPay === "cash" ? "cash" : "upi", // v19.4 preview 5: new sales default to UPI (a saved "cash" choice is kept)
       guidePending: !!(parsed && parsed.guidePending === true), // v19.4 preview 7: first-run guide waiting to be shown
       guideSeen: !!(parsed && parsed.guideSeen === true),
@@ -407,9 +427,9 @@
     { art: "moon", ta: "இரவு 'கணக்கு முடி'", en: "At night, Close Day" }
   ];
   function guideArt(i) {
-    if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">“' + escapeHtml(P("இட்லி 5", "Idli 5")) + '”</div><div class="g-ok">✓ ₹50</div>';
-    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + escapeHtml(P("சேமிக்கப்பட்டது", "Saved")) + ' ✓</span><span class="g-undo">↩ ' + escapeHtml(P("திரும்பப் பெறு", "Undo")) + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
-    return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + escapeHtml(P("கணக்கு முடி", "Close day")) + '</b></div>';
+    if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">' + HN("இட்லி 5", "Idli 5", "“", "”") + '</div><div class="g-ok">✓ ₹50</div>';
+    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிக்கப்பட்டது", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
+    return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + H("கணக்கு முடி", "Close day") + '</b></div>';
   }
   function paintGuide() {
     const i = state.guideStep || 0;
@@ -929,7 +949,7 @@
       const isOpen = state.openRow === e.id;
       return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}${state.justSaved && state.justSaved.has(e.id) ? " saved-ok" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
         <div class="row-main">
-          <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt">${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
+          <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt"${sub ? "" : " data-user"}>${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
           <div class="row-sub">
             <span class="row-top"><span class="kind">${kind}</span>${pay}${rowTime(e)}${adj}</span>
             <span class="row-meta">${qtyBit}${calcBit}${veh}${cust}${note}${fx}</span>
@@ -958,7 +978,7 @@
       if (r.received) bits.push(`<span class="get">${escapeHtml(S("பெற்றது", "Received"))} ${formatMoney(r.received)}</span>`);
       if (r.credit) bits.push(`<span class="give">${escapeHtml(S("கடன்", "Credit"))} ${formatMoney(r.credit)}</span>`);
       return `<button type="button" class="person-row${L.nameKey(r.name) === pf ? " on" : ""}" data-person="${escapeHtml(r.name)}">
-        <span class="pn">👤 ${escapeHtml(r.name)}${alsoHtml(r)}</span>
+        <span class="pn">👤 <span data-user>${escapeHtml(r.name)}</span>${alsoHtml(r)}</span>
         <span class="pv">${bits.join("<br>")}</span>
       </button>`;
     }).join("");
@@ -1022,7 +1042,7 @@
     document.getElementById("topCard").innerHTML =
       H("இந்த மாதம் அதிகம் விற்றவை", "Top-selling items this month") +
       (top.length
-        ? "<ol style='margin:10px 0 0;padding-left:20px'>" + top.map((x) => `<li><strong>${escapeHtml(itemName(x.item))}</strong> — ${formatMoney(x.amount)}${x.qty ? " (" + x.qty + ")" : ""}</li>`).join("") + "</ol>"
+        ? "<ol style='margin:10px 0 0;padding-left:20px'>" + top.map((x) => `<li>${itemHtml(x.item)} — ${formatMoney(x.amount)}${x.qty ? " (" + x.qty + ")" : ""}</li>`).join("") + "</ol>"
         : "<p class='help'>" + H("இந்த மாதம் வரவுப் பதிவு இல்லை.", "No sales this month.") + "</p>");
   }
 
@@ -2242,7 +2262,7 @@
             ${Number(s.qty) < 0 ? `<div class="help" style="color:var(--t-9B1C1C;font-weight:700">${escapeHtml(S("இருப்பு குறைவாகப் பதிவானது — புதிய இருப்பைச் சேர்க்கவும்", "Sales used more than the counted stock — add your real stock"))}</div>` : ""}
           </div>
           <div style="text-align:right;align-self:center;white-space:nowrap">
-            ${isLow && Number(s.qty) >= 0 ? `<span class="badge low">${escapeHtml(S("குறைவு", "LOW"))}</span> ` : ""}<span class="badge ${Number(s.qty) < 0 ? "neg" : isLow ? "warn" : "ok"}">${escapeHtml(String(s.qty))} ${escapeHtml(unitName(s.unit))}</span>
+            ${isLow && Number(s.qty) >= 0 ? `<span class="badge low">${escapeHtml(S("குறைவு", "LOW"))}</span> ` : ""}<span class="badge ${Number(s.qty) < 0 ? "neg" : isLow ? "warn" : "ok"}">${escapeHtml(String(s.qty))} ${unitHtml(s.unit)}</span>
           </div>
         </div>`;
       }).join("");
@@ -3375,7 +3395,7 @@
     const maxInc = Math.max(1, ...r.perDay.map((x) => x.income));
     const bars = r.perDay.map((x) => `<i title="${escapeHtml(x.date)}" style="height:${Math.max(2, Math.round(56 * x.income / maxInc))}px"></i>`).join("");
     const top = r.top.length
-      ? "<ol style='margin:6px 0 0;padding-left:20px'>" + r.top.map((x) => `<li><strong>${escapeHtml(itemName(x.item))}</strong> — ${formatMoney(x.amount)}${x.qty ? " (" + x.qty + ")" : ""}</li>`).join("") + "</ol>"
+      ? "<ol style='margin:6px 0 0;padding-left:20px'>" + r.top.map((x) => `<li>${itemHtml(x.item)} — ${formatMoney(x.amount)}${x.qty ? " (" + x.qty + ")" : ""}</li>`).join("") + "</ol>"
       : "<p class='help'>" + H("இந்தக் காலத்தில் வரவுப் பதிவு இல்லை.", "No sales in this period.") + "</p>";
     document.getElementById("rollBody").innerHTML =
       `<div class="help">${escapeHtml(r.from)} – ${escapeHtml(r.to)}</div>
@@ -3935,7 +3955,7 @@
       return `<div class="card">
         <div class="kadan-row">
           <div>
-            <div style="font-weight:700;font-size:18px">${esc(g.name)}${alsoHtml(g)}</div>
+            <div style="font-weight:700;font-size:18px"><span data-user>${esc(g.name)}</span>${alsoHtml(g)}</div>
             <div class="row-meta">${g.count} ${esc(S("பதிவு", "entries"))}<br>${lines}</div>
           </div>
           <div style="text-align:right">
@@ -3959,7 +3979,7 @@
     state.payVia = "cash";
     state.payDay = 0;
     state.payName = g.name;
-    const body = `<div class="modal-q"><strong>${esc(g.name)}</strong></div>
+    const body = `<div class="modal-q"><strong data-user>${esc(g.name)}</strong></div>
       <div class="dlg-stat"><span>${TL("மொத்தக் கடன்", "Credit total")}</span><span>${esc(formatMoney(g.credited))}</span></div>
       <div class="dlg-stat"><span>${TL("இதுவரை செலுத்தியது", "Paid so far")}</span><span>${esc(formatMoney(g.paid))}</span></div>
       <div class="dlg-stat" style="font-weight:800"><span>${TL("இன்னும் பாக்கி", "Still owed")}</span><span>${esc(formatMoney(g.owed))}</span></div>
@@ -4488,7 +4508,7 @@
     const unclear = r.isName && !String(r.text || "").trim();
     const payUi = r.pay && r.kind !== "owe";
     return `<div class="vr-row${amtWarn && !r.okBig ? " big" : ""}${unclear ? " unclear" : ""}${r.pay ? " pay" : ""}" data-vid="${escapeHtml(r.id)}">
-      ${r.pay ? `<div class="vr-sum" data-vsum="${escapeHtml(r.id)}">${escapeHtml(vrSumText(r))}</div>` : ""}
+      ${r.pay ? `<div class="vr-sum" data-vsum="${escapeHtml(r.id)}">${vrSumHtml(r)}</div>` : ""}
       ${payUi ? vrKindsHtml(r) : ""}
       ${r.parsed && r.parsed.ledgerKind === "owe" ? `<span class="vr-type exp" style="display:grid;place-items:center">${H("நான் கொடுக்கணும்", "I owe")}</span>` : ""}
       <button type="button" ${(r.parsed && r.parsed.ledgerKind === "owe") || payUi ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
@@ -4512,9 +4532,11 @@
     const f = VR_KINDS.find((x) => x[0] === k);
     return f ? P(f[1], f[2]) : "";
   }
-  function vrSumText(r) {
+  /** v19.4.1: the review line on screen — the name as said, ₹, and the kind with its English line. */
+  function vrSumHtml(r) {
     const who = String(r.text || "").trim() || (r.isName ? "?" : "");
-    return [who, formatMoney(r.amount), vrKindLabel(r.kind)].filter(Boolean).join(" · ");
+    const f = r.kind === "credit" ? ["credit", "கடனில் விற்றது", "Sold on credit"] : r.kind === "owe" ? ["owe", "நான் கொடுக்கணும்", "I owe"] : VR_KINDS.find((x) => x[0] === r.kind);
+    return [who ? '<span data-user>' + escapeHtml(who) + "</span>" : "", escapeHtml(formatMoney(r.amount)), f ? TL(f[1], f[2]) : ""].filter(Boolean).join(" · ");
   }
   function vrKindsHtml(r) {
     const list = VR_KINDS.slice();
@@ -4522,7 +4544,7 @@
     return `<div class="vr-kinds" role="group" aria-label="${escapeHtml(S("வகை", "Type"))}">` + list.map((k) =>
       `<button type="button" class="${r.kind === k[0] ? "on" : ""}" data-vkind="${escapeHtml(r.id)}:${k[0]}" aria-pressed="${r.kind === k[0] ? "true" : "false"}">${H(k[1], k[2])}</button>`).join("") + "</div>";
   }
-  function vrSyncSum(r) { const el = document.querySelector('[data-vsum="' + r.id + '"]'); if (el) el.textContent = vrSumText(r); }
+  function vrSyncSum(r) { const el = document.querySelector('[data-vsum="' + r.id + '"]'); if (el) el.innerHTML = vrSumHtml(r); }
   function renderVoiceReview() {
     const card = document.getElementById("voiceReview");
     if (!card) return;
@@ -4781,7 +4803,7 @@
    * ===================================================================== */
   const AV_COLORS = ["#5A3822", "#1F4D2E", "#1E3A6B", "#6B1D2A", "#6B4F00", "#4B2C6B", "#0F5A5A", "#8A3A00"];
   function avColor(key) { let h = 0; for (const c of String(key || "")) h = (h * 31 + c.codePointAt(0)) >>> 0; return AV_COLORS[h % AV_COLORS.length]; }
-  function avHtml(name, key) { const ch = (Array.from(String(name || "?").trim())[0] || "?").toUpperCase(); return '<span class="av" aria-hidden="true" style="background:' + avColor(key || name) + '">' + escapeHtml(ch) + "</span>"; }
+  function avHtml(name, key) { const ch = (Array.from(String(name || "?").trim())[0] || "?").toUpperCase(); return '<span class="av" data-user aria-hidden="true" style="background:' + avColor(key || name) + '">' + escapeHtml(ch) + "</span>"; }
   function fmtDMY(iso) { const p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "-" + p[1] + "-" + p[0] : String(iso || ""); }
   function peopleList() { return L.personBalances(state.entries, state.settings); }
   function dayHeading(iso) {
@@ -4791,8 +4813,8 @@
     return formatDateTa(iso);
   }
   function modeBadge(mode) {
-    const label = mode === "upi" ? "UPI" : mode === "credit" ? P("கடன்", "Credit") : mode === "owe" ? P("கொடுக்கணும்", "To pay") : P("ரொக்கம்", "Cash");
-    return '<span class="mode-badge ' + escapeHtml(mode) + '">' + escapeHtml(label) + "</span>";
+    const label = mode === "upi" ? "UPI" : mode === "credit" ? TL("கடன்", "Credit") : mode === "owe" ? TL("கொடுக்கணும்", "To pay") : TL("ரொக்கம்", "Cash");
+    return '<span class="mode-badge ' + escapeHtml(mode) + '">' + label + "</span>";
   }
   function txKindLabel(t) {
     if (t.kind === "credit") return P("கடன் விற்பனை", "Credit sale");
@@ -4802,6 +4824,16 @@
     if (t.kind === "owe-exp") return P("கடனில் வாங்கியது", "Bought on credit");
     return P("நான் கொடுக்கணும்", "I owe");
   }
+  /** v19.4.1: the same words with the small English line (for screens; txKindLabel stays plain text for shares). */
+  function txKindHtml(t) {
+    if (t.kind === "credit") return TL("கடன் விற்பனை", "Credit sale");
+    if (t.kind === "paid-to") return TL("கொடுத்தது", "Gave");
+    if (t.kind === "received-from") return TL("வந்தது", "Got");
+    if (t.kind === "kadan-pay") return TL("கடன் வசூல்", "Payment received");
+    if (t.kind === "owe-exp") return TL("கடனில் வாங்கியது", "Bought on credit");
+    return TL("நான் கொடுக்கணும்", "I owe");
+  }
+  function balWordHtml(p) { return p.owedToMe > 0 ? TL("தரணும்", "owes me") : p.iOwe > 0 ? TL("கொடுக்கணும்", "I owe") : TL("தீர்ந்தது", "settled"); }
   function txAmountText(t) { return (t.dir === "gave" ? "−" : "+") + formatMoney(t.amount); }
   function balWord(p) { return p.owedToMe > 0 ? P("தரணும்", "owes me") : p.iOwe > 0 ? P("கொடுக்கணும்", "I owe") : P("தீர்ந்தது", "settled"); }
 
@@ -4816,8 +4848,8 @@
     const vbtn = (id, ico, label) => '<button type="button" data-kview="' + id + '" class="' + (v === id ? "on" : "") + '" aria-pressed="' + (v === id) + '"><span aria-hidden="true">' + ico + "</span> " + label + "</button>";
     box.innerHTML =
       '<div class="tw-tiles">' +
-      '<button type="button" class="tw-tile rec' + (f === "owe-me" ? " sel" : "") + '" data-kfilter="owe-me" id="twRecTile"><span class="tw-lab">' + (simpleOn() ? H("நமக்கு வர வேண்டியது", "They owe me") : H("அவர்கள் தரணும்", "They owe me")) + '</span><span class="tw-amt" id="twRec">' + escapeHtml(formatMoney(t.receivable)) + '</span><span class="tw-sub">' + t.receivableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
-      '<button type="button" class="tw-tile pay' + (t.payable > 0 ? "" : " zero") + (f === "i-owe" ? " sel" : "") + '" data-kfilter="i-owe" id="twPayTile"><span class="tw-lab">' + H("நான் கொடுக்கணும்", "I owe them") + '</span><span class="tw-amt" id="twPay">' + escapeHtml(formatMoney(t.payable)) + '</span><span class="tw-sub">' + t.payableCount + " " + escapeHtml(P("பேர்", "people")) + "</span></button>" +
+      '<button type="button" class="tw-tile rec' + (f === "owe-me" ? " sel" : "") + '" data-kfilter="owe-me" id="twRecTile"><span class="tw-lab">' + (simpleOn() ? H("நமக்கு வர வேண்டியது", "They owe me") : H("அவர்கள் தரணும்", "They owe me")) + '</span><span class="tw-amt" id="twRec">' + escapeHtml(formatMoney(t.receivable)) + '</span><span class="tw-sub">' + HN("பேர்", "people", t.receivableCount + " ") + "</span></button>" +
+      '<button type="button" class="tw-tile pay' + (t.payable > 0 ? "" : " zero") + (f === "i-owe" ? " sel" : "") + '" data-kfilter="i-owe" id="twPayTile"><span class="tw-lab">' + H("நான் கொடுக்கணும்", "I owe them") + '</span><span class="tw-amt" id="twPay">' + escapeHtml(formatMoney(t.payable)) + '</span><span class="tw-sub">' + HN("பேர்", "people", t.payableCount + " ") + "</span></button>" +
       "</div>" +
       '<div class="tw-views" id="twViews">' + vbtn("book", "📒", H("கடன் புத்தகம்", "Credit book")) + vbtn("people", "👥", H("மக்கள்", "People")) + vbtn("timeline", "🕒", H("பரிவர்த்தனை", "Timeline")) + "</div>" +
       '<div class="tw-pills" id="twPills"' + (v === "book" ? " hidden" : "") + ">" + pill("all", H("எல்லோரும்", "All"), t.all) + pill("owe-me", H("அவர்கள் தரணும்", "They owe me"), t.receivableCount) + pill("i-owe", H("நான் கொடுக்கணும்", "I owe them"), t.payableCount) + "</div>";
@@ -4859,8 +4891,8 @@
         const cls = p.owedToMe > 0 ? "rec" : p.iOwe > 0 ? "pay" : "ok";
         const last = p.txs[0];
         return '<button type="button" class="pp-row" data-person="' + escapeHtml(p.name) + '">' + avHtml(p.name, p.key) +
-          '<span class="pp-main"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(last ? fmtDMY(last.date) + (simpleOn() ? "" : " · " + p.count + " " + P("பதிவு", "entries")) : "") + (r ? " · ⏰ " + escapeHtml(fmtDMY(r.due)) : "") + "</small></span>" +
-          '<span class="pp-amt ' + cls + '">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "<small>" + escapeHtml(balWord(p)) + "</small></span></button>";
+          '<span class="pp-main"><strong data-user>' + escapeHtml(p.name) + '</strong><small>' + (last ? escapeHtml(fmtDMY(last.date)) + (simpleOn() ? "" : " · " + HN("பதிவு", "entries", p.count + " ")) : "") + (r ? " · ⏰ " + escapeHtml(fmtDMY(r.due)) : "") + "</small></span>" +
+          '<span class="pp-amt ' + cls + '">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "<small>" + balWordHtml(p) + "</small></span></button>";
       }).join("") + "</div>";
     }
     box.innerHTML = html;
@@ -4881,7 +4913,7 @@
       for (const t of txs) {
         if (t.date !== day) { day = t.date; html += '<div class="tl-day">' + escapeHtml(dayHeading(day)) + "</div>"; }
         html += '<button type="button" class="tl-row" data-person="' + escapeHtml(t.name) + '" data-tx="' + escapeHtml(t.id) + '">' + avHtml(t.name, t.key) +
-          '<span class="tl-main"><strong>' + escapeHtml(t.name) + "</strong><small>" + escapeHtml(t.time) + " · " + escapeHtml(txKindLabel(t)) + (t.note ? " · " + escapeHtml(L.clipText(t.note, 30)) : "") + "</small>" +
+          '<span class="tl-main"><strong data-user>' + escapeHtml(t.name) + "</strong><small>" + escapeHtml(t.time) + " · " + txKindHtml(t) + (t.note ? " · " + escapeHtml(L.clipText(t.note, 30)) : "") + "</small>" +
           "<span>" + modeBadge(t.mode) + "</span></span>" +
           '<span class="tl-amt ' + t.dir + '">' + escapeHtml(txAmountText(t)) + "</span></button>";
       }
@@ -4930,18 +4962,18 @@
     for (const t of asc) {
       run = L.roundMoney(run + t.effect);
       if (t.date !== day) { day = t.date; list += '<div class="pl-day">' + escapeHtml(dayHeading(day)) + "</div>"; }
-      const runTxt = run > 0 ? P("தரணும்", "owes me") + " " + formatMoney(run) : run < 0 ? P("கொடுக்கணும்", "I owe") + " " + formatMoney(-run) : P("தீர்ந்தது", "settled");
+      const runTxt = run > 0 ? HN("தரணும்", "owes me", "", " " + escapeHtml(formatMoney(run))) : run < 0 ? HN("கொடுக்கணும்", "I owe", "", " " + escapeHtml(formatMoney(-run))) : H("தீர்ந்தது", "settled");
       list += '<div class="pl-tx ' + t.dir + '" data-tx="' + escapeHtml(t.id) + '">' +
         '<div class="amt">' + escapeHtml(txAmountText(t)) + "</div>" +
-        '<div class="meta">' + modeBadge(t.mode) + "<span>" + escapeHtml(t.time) + " · " + escapeHtml(txKindLabel(t)) + "</span></div>" +
+        '<div class="meta">' + modeBadge(t.mode) + "<span>" + escapeHtml(t.time) + " · " + txKindHtml(t) + "</span></div>" +
         (t.note ? '<div class="note">' + escapeHtml(L.clipText(t.note, 80)) + "</div>" : "") +
-        '<div class="run">' + escapeHtml(runTxt) + "</div>" +
+        '<div class="run">' + runTxt + "</div>" +
         '<button type="button" class="btn-del" data-pldel="' + escapeHtml(t.id) + '" aria-label="' + escapeHtml(S("நீக்கு", "Delete")) + '">🗑️</button></div>';
     }
     if (!asc.length) list = '<div class="empty">' + H("இன்னும் பரிவர்த்தனை இல்லை.", "No transactions yet.") + "</div>";
     el.innerHTML =
       '<div class="pl-head"><button type="button" class="pl-back" id="plBack" aria-label="' + escapeHtml(S("பின்னால்", "Back")) + '">←</button>' + avHtml(name, p.key) +
-      '<div class="pl-who"><strong id="plName">' + escapeHtml(name) + "</strong><small>" + escapeHtml(phone ? "📱 " + phone : P("எண் இல்லை", "No number saved")) + "</small></div></div>" +
+      '<div class="pl-who"><strong id="plName" data-user>' + escapeHtml(name) + "</strong><small>" + (phone ? escapeHtml("📱 " + phone) : H("எண் இல்லை", "No number saved")) + "</small></div></div>" +
       '<div class="pl-body" id="plBody">' +
       '<div class="pl-bal ' + cls + '" id="plBal"><span class="pl-lab">' + label + '</span><span class="pl-amt" id="plAmt">' + escapeHtml(formatMoney(Math.abs(p.bal))) + "</span></div>" +
       (rem ? '<div class="pl-rem" id="plRem"><span>⏰ ' + escapeHtml(P("நினைவூட்டல்", "Reminder")) + ": " + escapeHtml(fmtDMY(rem.due)) + (rem.note ? " · " + escapeHtml(L.clipText(rem.note, 30)) : "") + '</span><button type="button" data-plremdel="' + escapeHtml(rem.id) + '" aria-label="' + escapeHtml(S("நீக்கு", "Delete")) + '">✕</button></div>' : "") +
@@ -4970,7 +5002,7 @@
     state.mv = { kind, via: "cash", name: String(presetName || "").trim() };
     const title = kind === "gave" ? H("நீங்கள் கொடுத்தது", "You gave") : kind === "got" ? H("உங்களுக்கு வந்தது", "You got") : H("நான் கொடுக்க வேண்டியது", "I have to give");
     const who = state.mv.name
-      ? '<div class="modal-q"><strong id="mvWho">' + escapeHtml(state.mv.name) + "</strong></div>"
+      ? '<div class="modal-q"><strong id="mvWho" data-user>' + escapeHtml(state.mv.name) + "</strong></div>"
       : '<div class="dlg-field"><label class="lab" for="mvName">' + H("யார்?", "Who?") + '</label><input id="mvName" list="mvNames" autocomplete="off" maxlength="40"><datalist id="mvNames">' + knownNames().map((n) => '<option value="' + escapeHtml(n) + '"></option>').join("") + "</datalist></div>";
     const body = '<div class="modal-q">' + title + "</div>" + who +
       '<div class="dlg-field"><label class="lab" for="mvAmt">' + H("தொகை (₹)", "Amount (₹)") + '</label><input id="mvAmt" inputmode="decimal" autocomplete="off"></div>' +
@@ -5073,7 +5105,7 @@
     const open = L.openReminderFor(state.settings.reminders, name);
     state.rem = { name, spec: "tomorrow" };
     const today = L.todayISO();
-    const body = '<div class="modal-q">⏰ ' + H("நினைவூட்டல் தேதி", "Reminder date") + '</div><div class="modal-q"><strong>' + escapeHtml(name) + "</strong></div>" +
+    const body = '<div class="modal-q">⏰ ' + H("நினைவூட்டல் தேதி", "Reminder date") + '</div><div class="modal-q"><strong data-user>' + escapeHtml(name) + "</strong></div>" +
       '<div class="mv-chips" id="remChips"><button type="button" data-remspec="today">' + H("இன்று", "Today") + '</button><button type="button" class="on" data-remspec="tomorrow">' + H("நாளை", "Tomorrow") + '</button><button type="button" data-remspec="d3">' + H("3 நாள்", "3 days") + '</button><button type="button" data-remspec="d7">' + H("1 வாரம்", "1 week") + "</button></div>" +
       '<div class="dlg-field"><label class="lab" for="remDate">' + H("அல்லது தேதியைத் தேர்ந்தெடு", "Or pick a date") + '</label><input id="remDate" type="date" min="' + today + '" value="' + L.addDaysISO(today, 1) + '"></div>' +
       '<div class="dlg-field"><input id="remNote" maxlength="80" placeholder="' + escapeHtml(S("குறிப்பு (விரும்பினால்)", "Note (optional)")) + '" value="' + escapeHtml(open ? open.note : "") + '"></div>' +
@@ -5106,7 +5138,7 @@
     const key = L.nameKey(name);
     const cur = (state.settings.peoplePhones || {})[key] || "";
     state.phoneFor = { name, key };
-    const body = '<div class="modal-q">📱 ' + H("WhatsApp எண்", "WhatsApp number") + '</div><div class="modal-q"><strong>' + escapeHtml(name) + "</strong></div>" +
+    const body = '<div class="modal-q">📱 ' + H("WhatsApp எண்", "WhatsApp number") + '</div><div class="modal-q"><strong data-user>' + escapeHtml(name) + "</strong></div>" +
       '<div class="dlg-field"><input id="phoneIn" type="tel" inputmode="tel" autocomplete="off" maxlength="16" placeholder="98XXXXXXXX" value="' + escapeHtml(cur) + '"></div>' +
       '<div class="mv-note">' + H("எண் இல்லாவிட்டால் WhatsApp திறந்ததும் நீங்களே தேர்ந்தெடுக்கலாம்.", "Without a number, WhatsApp opens and you pick the contact.") + "</div>";
     openDlg(body, [
@@ -5799,7 +5831,7 @@
     if (window.__KADAI_CLASSIC__ || DEMO) return false;
     return state.settings.simpleUI !== false;
   }
-  /** Small English lines under labels: full screen → showEnSub (default ON); simple screen → simpleEnSub (default OFF). */
+  /** Small English lines under labels: full screen → showEnSub, simple screen → simpleEnSub (both default ON; v19.4.1 one-time ON for older phones). */
   function enSubOn() { return simpleOn() ? state.settings.simpleEnSub !== false : state.settings.showEnSub !== false; }
   function renderSimple() {
     const on = simpleOn();
@@ -6059,24 +6091,26 @@
     syncMicLabel();
   }
 
+  // v19.4.1: Tamil / Hindi / Marathi hints carry the English too ("… / e.g. idli, rice")
   const PLACEHOLDERS = {
     quickEntry: {
-      ta: "இட்லி 5 · டீ 3 · 50 ரூ",
+      ta: "இட்லி 5 · டீ 3 / idli 5 · tea 3",
       en: "idli 5 · tea 3 · 50 rupees",
-      hi: "इडली 5 · चाय 3 · 50 रु",
-      mr: "इडली 5 · चहा 3 · 50 रु"
+      hi: "इडली 5 · चाय 3 / idli 5 · tea 3",
+      mr: "इडली 5 · चहा 3 / idli 5 · tea 3"
     },
-    fldItem: { ta: "எ.கா. இட்லி, அரிசி, எண்ணெய்", en: "e.g. idli, rice, oil", hi: "जैसे इडली, चावल, तेल", mr: "उदा. इडली, तांदूळ, तेल" },
-    fldQty: { ta: "3 / மூன்று / moonu", en: "3 / three", hi: "3 / तीन / teen", mr: "3 / तीन" },
-    fldUnitPrice: { ta: "ஐம்பது / 50 / aimbadhu", en: "50 / fifty", hi: "50 / पचास / pachas", mr: "50 / पन्नास" },
-    fldAmount: { ta: "நூற்றி ஐம்பது / 150", en: "150", hi: "150 / डेढ़ सौ", mr: "150 / दीडशे" },
-    fldRefQty: { ta: "பத்து / 10 / pathu", en: "10 / ten", hi: "10 / दस", mr: "10 / दहा" },
-    fldRefAmount: { ta: "நூறு / 100 / nooru", en: "100 / hundred", hi: "100 / सौ", mr: "100 / शंभर" },
-    fldNote: { ta: "சரிகட்டு, கழிவு, அல்லது வேறு விவரம்", en: "Adjustment or other detail", hi: "समायोजन या कोई और बात", mr: "समायोजन किंवा इतर तपशील" },
+    kEntry: { ta: "முருகன் 50 கடன் / Murugan 50 credit", en: "Murugan 50 credit", hi: "मुरुगन 50 उधार / Murugan 50 credit", mr: "मुरुगन 50 उधार / Murugan 50 credit" },
+    fldItem: { ta: "எ.கா. இட்லி, அரிசி / e.g. idli, rice", en: "e.g. idli, rice, oil", hi: "जैसे इडली, चावल / e.g. idli, rice", mr: "उदा. इडली, तांदूळ / e.g. idli, rice" },
+    fldQty: { ta: "3 / மூன்று / three", en: "3 / three", hi: "3 / तीन / three", mr: "3 / तीन / three" },
+    fldUnitPrice: { ta: "50 / ஐம்பது / fifty", en: "50 / fifty", hi: "50 / पचास / fifty", mr: "50 / पन्नास / fifty" },
+    fldAmount: { ta: "150 / நூற்றி ஐம்பது / one fifty", en: "150", hi: "150 / डेढ़ सौ / one fifty", mr: "150 / दीडशे / one fifty" },
+    fldRefQty: { ta: "10 / பத்து / ten", en: "10 / ten", hi: "10 / दस / ten", mr: "10 / दहा / ten" },
+    fldRefAmount: { ta: "100 / நூறு / hundred", en: "100 / hundred", hi: "100 / सौ / hundred", mr: "100 / शंभर / hundred" },
+    fldNote: { ta: "சரிகட்டு, கழிவு, அல்லது வேறு விவரம் / Adjustment or other detail", en: "Adjustment or other detail", hi: "समायोजन या कोई और बात / Adjustment or other detail", mr: "समायोजन किंवा इतर तपशील / Adjustment or other detail" },
     fldCustomer: { ta: "எ.கா. ரமேஷ் / Ramesh", en: "e.g. Ramesh", hi: "जैसे रमेश / Ramesh", mr: "उदा. रमेश / Ramesh" },
-    staffName: { ta: "எ.கா. முருகன்", en: "e.g. Murugan", hi: "जैसे राजू", mr: "उदा. राजू" },
-    stockAmount: { ta: "விருப்பம்", en: "optional", hi: "चाहें तो", mr: "हवे असल्यास" },
-    stockNote: { ta: "விருப்பம்", en: "optional", hi: "चाहें तो", mr: "हवे असल्यास" }
+    staffName: { ta: "எ.கா. முருகன் / e.g. Murugan", en: "e.g. Murugan", hi: "जैसे राजू / e.g. Raju", mr: "उदा. राजू / e.g. Raju" },
+    stockAmount: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" },
+    stockNote: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" }
   };
 
   /** Re-label the static page (Tamil originals stay in data-ta0 / data-en0). */

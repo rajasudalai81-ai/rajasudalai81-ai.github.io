@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
-  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.4";</script>
+  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.4.1";</script>
   <script>
   /* v13: practice shop for the guided demo (index.html?demo=1&lang=ta). Uses an in-memory store, so real data is never read or written. */
   (function () {
@@ -1087,7 +1087,7 @@
     .row .it-ico, .row .it-ico svg { width: 32px; height: 32px; }
     .row-sub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; margin: 2px 0 0 40px; font-size: 12.5px; line-height: 1.35; color: var(--muted); font-weight: 650; }
     .row-top, .row-meta { display: contents; }
-    .row-sub .tl { display: inline; } .row-sub .tl .en { display: none; }
+    .row-sub .tl { display: inline; } .row-sub .tl .en { display: inline; margin-left: 3px; } /* v19.4.1: English kept (inline, small) */
     .row .kind { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
     .row .pay, .row .adj-tag { background: none; padding: 0; border-radius: 0; font-size: 12.5px; font-weight: 700; color: var(--muted); }
     .row .pay.upi { color: var(--t-1D4ED8); }
@@ -1321,12 +1321,16 @@
     .icon-btn { background: transparent !important; border: 0 !important; box-shadow: none !important; width: 44px; height: 48px; font-size: 20px; color: var(--muted) !important; }
     .head-btns { gap: 0; margin-right: -8px; }
     #btnLangQuick #langQuickGlyph { font-size: 19px; }
+    /* v19.4.1: small English word under the language glyph */
+    .lq-stack { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; }
+    .lq-stack .lq-en { display: block; font-size: 9.5px; font-weight: 700; margin-top: 2px; opacity: .9; }
+    body.lang-en .lq-stack .lq-en { display: none; }
     /* backup reminder: one small quiet line, no box */
     .sys-banners { margin: 0 0 4px; }
     .sys-banner.backup.slim { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none; min-height: 0; font-size: 13px; }
     .sys-banner.backup.slim .bk-text { font-weight: 600; color: var(--muted); }
     .sys-banner.backup.slim #backupNow { background: none !important; color: var(--acc-t) !important; box-shadow: none; text-decoration: underline; padding: 4px 8px; font-size: 13px; min-height: 40px; }
-    .sys-banner.backup.slim #backupNow .en, .sys-banner.backup.slim #backupNow .bi .en { display: none; }
+    .sys-banner.backup.slim #backupNow .bi .en { font-size: 10.5px !important; color: inherit; text-decoration: none; } /* v19.4.1: small English line kept */
     .sys-banner.backup.slim #backupLater { color: var(--muted); font-size: 16px; }
     /* hero + metric cards: more air, lighter */
     .totals.p3 { gap: 12px; margin: 10px 0 18px; }
@@ -1561,17 +1565,15 @@
     }
     /* compact toast on Today: one short line + [UPI ✓ → Cash] [Undo] side by side, so the new entry stays visible above it */
     body.simple #toast { padding: 10px 14px 12px !important; gap: 8px; }
-    body.simple #toastMsg .en, body.simple #toastMsg .t-line { display: none !important; }
+    body.simple #toastMsg .t-line { display: none !important; } /* v19.4.1: the English line stays (only the detail line is dropped) */
     body.simple #toastMsg .ta, body.simple #toastMsg { font-size: 17px; font-weight: 800; }
     body.simple .toast-btns { flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; }
     body.simple #toastPay { flex: 1.5 1 0 !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
     body.simple #toastUndo { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
-    body.simple #toastPay .pc-sw .en { display: none; }
     body.simple #toastPay .pc-sw { font-size: 16px; font-weight: 800; white-space: nowrap; }
     body.simple #toastPay .pc-now { white-space: nowrap; }
-    body.simple #toastUndo .en { display: none; }
     body.simple #toast.undo-timer::after { bottom: 4px; }
-    .row .pay .en, .row .tl .en { display: none !important; }
+    .row .tl .en { display: inline !important; margin-left: 3px; } /* v19.4.1: English kept, inline + small */
     /* listening: only the big mic and what is being heard; no language switch, tips or red status box */
     body.simple #voicePanel .lang-tog, body.simple #voicePanel #listenState, body.simple #voicePanel #levelWrap { display: none !important; }
     body.simple #voicePanel .live-box { font-size: 19px; font-weight: 700; text-align: center; min-height: 0; padding: 10px 14px; border-radius: 16px; }
@@ -1742,7 +1744,10 @@
     body:not(.simple) .pl-actions .wa .en, body:not(.simple) #plWa .en { color: #fff !important; opacity: 0.92 !important; }
     .vr-bigmsg button .en { color: #fff !important; opacity: 0.92 !important; }
     .pl-head .pl-back { background: rgba(0, 0, 0, 0.22); }
-  </style>
+      /* v19.4.1: English lines that now show on coloured headers / badges keep the text colour */
+    .pl-who small .bi .en, .tw-sub .bi .en, .mode-badge .tl .en, #backupNow .bi .en, .g-toast .bi .en, .g-bubble .bi .en, .g-card .bi .en { color: inherit !important; opacity: 1 !important; }
+    .tw-sub .bi { align-items: flex-end; }
+</style>
 </head>
 <body>
   <div class="app">
@@ -1754,7 +1759,7 @@
           <div class="sub">இட்லி • தோசை • டீ — Mumbai</div>
         </div>
         <div class="head-btns">
-          <button type="button" class="icon-btn simple-only lang-quick" id="btnLangQuick" aria-label="மொழி / Language" data-i18n-aria="மொழி|Language" aria-haspopup="dialog"><span id="langQuickGlyph" aria-hidden="true">அ</span></button>
+          <button type="button" class="icon-btn simple-only lang-quick" id="btnLangQuick" aria-label="மொழி / Language" data-i18n-aria="மொழி|Language" aria-haspopup="dialog"><span class="lq-stack" aria-hidden="true"><span id="langQuickGlyph">அ</span><span class="en-sub lq-en">Lang</span></span></button>
           <button type="button" class="icon-btn simple-only" id="btnBackupQuick" aria-label="காப்பு / Backup" data-i18n-aria="காப்பு|Backup">💾</button>
           <button type="button" class="icon-btn" id="btnHelp" aria-label="உதவி / Help" data-i18n-aria="உதவி|Help">?</button>
           <button type="button" class="icon-btn" id="btnTheme" aria-label="தீம் / Theme">🌙</button>
@@ -1837,7 +1842,7 @@
         <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
       </button>
       <div class="quick" id="quickRow">
-        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 · 50 ரூ">
+        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 / idli 5 · tea 3">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
       </div>
       <button type="button" class="people-link" id="btnPeople"><span aria-hidden="true">👥</span><span class="bi" style="align-items:center"><span class="ta">மக்கள்</span><span class="en">People</span></span></button>
@@ -1862,7 +1867,7 @@
           <span class="bi"><span class="ta">கேட்டதைச் சரிபாருங்கள்</span><span class="en">Check what was heard</span></span>
           <button type="button" class="x" id="vrClose" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
         </div>
-        <div class="vr-heard"><span class="bi"><span class="ta">கேட்டது</span><span class="en">Heard</span></span>: <b id="vrHeard"></b></div>
+        <div class="vr-heard"><span class="bi"><span class="ta">கேட்டது</span><span class="en">Heard</span></span>: <b id="vrHeard" data-user></b></div>
         <div id="vrRows"></div>
         <div class="vr-hint" id="vrHint" hidden></div>
         <div class="vr-actions">
@@ -1943,7 +1948,7 @@
           <span class="bi"><span class="ta">எழுது</span><span class="en">Type it</span></span>
         </button>
         <div class="quick" id="kQuickRow" hidden>
-          <input id="kEntry" autocomplete="off" enterkeyhint="done" placeholder="முருகன் 50 கடன்">
+          <input id="kEntry" autocomplete="off" enterkeyhint="done" placeholder="முருகன் 50 கடன் / Murugan 50 credit">
           <button type="button" id="kQuickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
         </div>
         <div id="voiceSlotKadan"></div>
@@ -2230,7 +2235,7 @@
           </div>
           <form class="shop-form" id="staffForm" hidden>
             <label class="lab bi" for="staffName"><span class="ta">பெயர்</span><span class="en">Name</span></label>
-            <input id="staffName" class="full" placeholder="எ.கா. முருகன்">
+            <input id="staffName" class="full" placeholder="எ.கா. முருகன் / e.g. Murugan">
             <div class="row2">
               <div>
                 <label class="lab bi" for="staffDaily"><span class="ta">தினக்கூலி (₹)</span><span class="en">Daily wage (₹)</span></label>
@@ -2311,14 +2316,14 @@
       <div class="chips" id="chips"></div>
       <div class="field with-ico" style="margin-top:8px">
         <span class="it-ico" id="fldItemIco" aria-hidden="true"></span>
-        <input class="full" id="fldItem" name="item" autocomplete="off" placeholder="எ.கா. இட்லி, அரிசி, எண்ணெய்">
+        <input class="full" id="fldItem" name="item" autocomplete="off" placeholder="எ.கா. இட்லி, அரிசி / e.g. idli, rice">
       </div>
 
       <div class="row2">
         <div>
           <label class="lab bi" for="fldQty"><span class="ta">அளவு</span><span class="en">Quantity</span></label>
           <div class="field">
-            <input id="fldQty" name="qty" inputmode="decimal" autocomplete="off" placeholder="3 / மூன்று / moonu">
+            <input id="fldQty" name="qty" inputmode="decimal" autocomplete="off" placeholder="3 / மூன்று / three">
           </div>
           <div class="hint" id="hintQty"></div>
         </div>
@@ -2340,11 +2345,11 @@
       <div class="unit-chips" id="unitChips"></div>
 
       <label class="lab bi" for="fldUnitPrice"><span class="ta">ஒன்றின் விலை</span><span class="en">Unit price</span></label>
-      <div class="field"><input id="fldUnitPrice" inputmode="decimal" autocomplete="off" placeholder="ஐம்பது / 50 / aimbadhu"></div>
+      <div class="field"><input id="fldUnitPrice" inputmode="decimal" autocomplete="off" placeholder="50 / ஐம்பது / fifty"></div>
       <div class="hint" id="hintUnitPrice"></div>
 
       <label class="lab bi" for="fldAmount"><span class="ta">மொத்தத் தொகை (₹)</span><span class="en">Total amount (₹)</span></label>
-      <div class="field"><input id="fldAmount" inputmode="decimal" autocomplete="off" placeholder="நூற்றி ஐம்பது / 150"></div>
+      <div class="field"><input id="fldAmount" inputmode="decimal" autocomplete="off" placeholder="150 / நூற்றி ஐம்பது / one fifty"></div>
       <div class="hint" id="hintAmount"></div>
       <div class="calc" id="calcPreview"></div>
 
@@ -2354,12 +2359,12 @@
         <div class="row2">
           <div>
             <label class="lab bi" for="fldRefQty"><span class="ta">குறிப்பு அளவு</span><span class="en">Reference qty</span></label>
-            <div class="field"><input id="fldRefQty" inputmode="decimal" autocomplete="off" placeholder="பத்து / 10 / pathu"></div>
+            <div class="field"><input id="fldRefQty" inputmode="decimal" autocomplete="off" placeholder="10 / பத்து / ten"></div>
             <div class="hint" id="hintRefQty"></div>
           </div>
           <div>
             <label class="lab bi" for="fldRefAmount"><span class="ta">அந்த அளவின் விலை</span><span class="en">Price for that qty</span></label>
-            <div class="field"><input id="fldRefAmount" inputmode="decimal" autocomplete="off" placeholder="நூறு / 100 / nooru"></div>
+            <div class="field"><input id="fldRefAmount" inputmode="decimal" autocomplete="off" placeholder="100 / நூறு / hundred"></div>
             <div class="hint" id="hintRefAmount"></div>
           </div>
         </div>
@@ -2480,7 +2485,7 @@
       <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">நிறுவு</span><span class="en">Install</span></span></button>
       <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
     </div>
-    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.4</span></div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.4.1</span></div>
   </div>
 
   <div class="settings lang-sheet" id="langSheet" hidden role="dialog" aria-modal="true">
