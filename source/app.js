@@ -261,6 +261,11 @@
       reminders: parsed && parsed.reminders,
       peoplePhones: parsed && parsed.peoplePhones,
       shopSub: parsed && parsed.shopSub,
+      // v19.5: shop profile (owner, place, small photo) + one-time "add your shop name" card
+      ownerName: L.cleanProfileText(parsed && parsed.ownerName, 40),
+      shopPlace: L.cleanProfileText(parsed && parsed.shopPlace, 60),
+      shopPhoto: L.cleanShopPhoto(parsed && parsed.shopPhoto),
+      profileAsked: !!(parsed && parsed.profileAsked === true),
       wizardDone: parsed && parsed.wizardDone,
       shopTemplate: parsed && parsed.shopTemplate
     };
@@ -424,9 +429,17 @@
   const GUIDE = [
     { art: "mic", ta: "மைக்கை தொடுங்க, 'இட்லி 5' சொல்லுங்க", en: "Tap the mic, say 'Idli 5'" },
     { art: "undo", ta: "தப்பா போனா 'திரும்பப் பெறு'", en: "Mistake? Tap Undo" },
-    { art: "moon", ta: "இரவு 'கணக்கு முடி'", en: "At night, Close Day" }
+    { art: "moon", ta: "இரவு 'கணக்கு முடி'", en: "At night, Close Day" },
+    { art: "shop", ta: "உங்க கடை பேர், உங்க பேர் சொல்லுங்க", en: "Say your shop name and your name" }
   ];
   function guideArt(i) {
+    if (i === 3) {
+      const shop = isDefaultShopName(state.settings.shopName) ? "" : state.settings.shopName;
+      return '<div class="g-form" id="gForm">' +
+        '<label class="lab" for="gShop">' + H("கடை பேர்", "Shop name") + '</label><div class="pf-field"><input class="full" id="gShop" maxlength="60" autocomplete="off" value="' + escapeHtml(shop) + '"><button type="button" class="pf-mic" data-dictate="gShop" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<label class="lab" for="gOwner">' + H("உங்க பேர்", "Owner name") + '</label><div class="pf-field"><input class="full" id="gOwner" maxlength="40" autocomplete="off" value="' + escapeHtml(state.settings.ownerName || "") + '"><button type="button" class="pf-mic" data-dictate="gOwner" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<div class="g-form-note">' + H("பிறகும் மாற்றலாம் — மேலே கடை பேரைத் தொடுங்க", "You can change it later — tap the shop name at the top") + "</div></div>";
+    }
     if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">' + HN("இட்லி 5", "Idli 5", "“", "”") + '</div><div class="g-ok">✓ ₹50</div>';
     if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிக்கப்பட்டது", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
     return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + H("கணக்கு முடி", "Close day") + '</b></div>';
@@ -445,7 +458,7 @@
     const ne = document.getElementById("guideNextEn");
     ne.textContent = last ? "Let's start" : "Next";
     ne.hidden = curLang() === "en";
-    document.getElementById("guideSkip").hidden = last;
+    document.getElementById("guideSkip").hidden = false; // v19.5: the last step (shop name) can be skipped too
     document.getElementById("guide").setAttribute("data-step", String(i + 1));
     speak(P(g.ta, g.en));
   }
@@ -459,10 +472,19 @@
     document.getElementById("guide").hidden = true;
     document.body.classList.remove("guide-open");
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-    if (state.settings.guidePending || !state.settings.guideSeen) { state.settings.guidePending = false; state.settings.guideSeen = true; saveStore(); }
+    if (state.settings.guidePending || !state.settings.guideSeen || !state.settings.profileAsked) { state.settings.guidePending = false; state.settings.guideSeen = true; state.settings.profileAsked = true; saveStore(); }
+    render();
+  }
+  /** v19.5: the guide's last step — save what was typed or said (empty = keep as it is) */
+  function saveGuideShop() {
+    const sh = document.getElementById("gShop"), ow = document.getElementById("gOwner");
+    const shop = L.cleanProfileText(sh && sh.value, 60), owner = L.cleanProfileText(ow && ow.value, 40);
+    if (shop) state.settings.shopName = shop;
+    if (owner) state.settings.ownerName = owner;
+    state.settings.profileAsked = true;
   }
   function guideNext() {
-    if ((state.guideStep || 0) >= GUIDE.length - 1) { closeGuide(); return; }
+    if ((state.guideStep || 0) >= GUIDE.length - 1) { saveGuideShop(); closeGuide(); return; }
     state.guideStep = (state.guideStep || 0) + 1;
     paintGuide();
   }
@@ -627,7 +649,7 @@
     if (on) setTimeout(() => { const q = document.getElementById("quickEntry"); if (q && q.focus) q.focus({ preventScroll: false }); }, 60);
   }
   /** v19.4 preview 5: tactile taps — a 10 ms buzz (if supported and not switched off) + a quick ripple; the press-down scale is pure CSS */
-  const TAP_SEL = "button, [role=button], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row";
+  const TAP_SEL = "button, [role=button], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row, label.pf-btn";
   function bindTactile() {
     document.addEventListener("pointerdown", (ev) => {
       const t = ev.target && ev.target.closest ? ev.target.closest(TAP_SEL) : null;
@@ -794,6 +816,7 @@
     applyStaticLang();
     document.getElementById("shopName").textContent = shopTitle();
     document.getElementById("shopName").title = shopTitle();
+    renderShopHead();
     document.getElementById("dateLabel").textContent = formatDateTa(state.date);
     document.getElementById("dateInput").value = state.date;
     document.getElementById("todayBtn").hidden = isToday(state.date);
@@ -3181,7 +3204,7 @@
     const bkDays = L.daysSinceBackup(state.settings);
     const due = !storageShown && L.backupReminderDue(state.settings, state.entries.length) && (bkDays == null ? neverBackedUpOld() : bkDays >= 3);
     // one nudge at a time (storage warning > backup reminder > install offer): the backup reminder wins over the install offer (keeps the screen free for the shop)
-    document.getElementById("installBanner").hidden = !(state.installEvt && state.installOffer) || due || storageShown;
+    document.getElementById("installBanner").hidden = !installable() || !state.installOffer || due || storageShown;
     if (!due) { b.hidden = true; b.innerHTML = ""; return; }
     b.classList.add("slim");
     const bkTa = bkDays == null ? P("இன்னும் காப்பு இல்லை", "No backup yet") : bkDays + " " + P("நாளா காப்பு இல்லை", "days without backup");
@@ -3228,29 +3251,62 @@
       if (m && window.KADAI_BUILD && /^[0-9a-f]{8}$/.test(window.KADAI_BUILD) && m[1] !== window.KADAI_BUILD) showUpdateBanner(state.updateWorker);
     }).catch(() => { /* offline: nothing to check */ });
   }
+  /* v19.5: "📲 App-ஆ போடு / Install app" — Android: the browser's own prompt; iPhone Safari: Share → Add to Home Screen steps.
+     Never inside the installed app, gone after appinstalled, ✕ hides it for 7 days. */
+  function isStandalone() {
+    try { if (window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches)) return true; } catch (e) { /* ignore */ }
+    return navigator.standalone === true;
+  }
+  function installDone() { try { return localStorage.getItem("kadai-installed") === "1"; } catch (e) { return false; } }
+  function installable() { return !DEMO && !isStandalone() && !installDone() && !!(state.installEvt || state.iosInstall); }
+  function refreshInstallOffer() {
+    let dismissed = 0;
+    try { dismissed = Number(localStorage.getItem("kadai-install-dismissed") || 0); } catch (err) { /* ignore */ }
+    state.installOffer = L.installOfferDue(dismissed, Date.now(), isStandalone());
+  }
+  function installAction() {
+    const ev = state.installEvt;
+    if (ev && ev.prompt) {
+      try {
+        const r = ev.prompt();
+        if (r && r.then) r.catch(() => {});
+        if (ev.userChoice && ev.userChoice.then) ev.userChoice.then((c) => { if (c && c.outcome === "accepted") { try { localStorage.setItem("kadai-installed", "1"); } catch (e) { /* ignore */ } } renderBanners(); renderSimple(); }).catch(() => {});
+      } catch (e) { /* ignore */ }
+      state.installEvt = null; // a prompt can only be used once; Chrome sends a new one later
+      state.installPrompted = true;
+      document.getElementById("installBanner").hidden = true;
+      return;
+    }
+    if (state.iosInstall) openIosSheet();
+  }
+  function openIosSheet() { document.getElementById("iosSheet").hidden = false; document.getElementById("backdrop").hidden = false; }
+  function closeIosSheet() { document.getElementById("iosSheet").hidden = true; hideBackdropIfFree(); }
   function setupPwa() {
     if (DEMO) return;
+    state.iosInstall = L.isIosSafari(navigator.userAgent, navigator.maxTouchPoints);
+    refreshInstallOffer();
     window.addEventListener("beforeinstallprompt", (e) => {
       e.preventDefault();
       state.installEvt = e;
-      let dismissed = 0;
-      try { dismissed = Number(localStorage.getItem("kadai-install-dismissed") || 0); } catch (err) { /* ignore */ }
-      state.installOffer = Date.now() - dismissed > 7 * 86400000;
+      refreshInstallOffer();
       renderBanners();
+      renderSimple();
     });
-    window.addEventListener("appinstalled", () => { document.getElementById("installBanner").hidden = true; state.installEvt = null; });
-    document.getElementById("installBtn").addEventListener("click", () => {
-      const ev = state.installEvt;
-      state.installOffer = false;
+    window.addEventListener("appinstalled", () => {
       document.getElementById("installBanner").hidden = true;
-      if (ev && ev.prompt) { try { ev.prompt(); } catch (e) { /* ignore */ } }
       state.installEvt = null;
+      try { localStorage.setItem("kadai-installed", "1"); } catch (e) { /* ignore */ }
+      renderSimple();
     });
+    document.getElementById("installBtn").addEventListener("click", installAction);
     document.getElementById("installClose").addEventListener("click", () => {
       state.installOffer = false;
       document.getElementById("installBanner").hidden = true;
       try { localStorage.setItem("kadai-install-dismissed", String(Date.now())); } catch (e) { /* ignore */ }
     });
+    document.getElementById("closeIosSheet").addEventListener("click", closeIosSheet);
+    document.getElementById("iosSheetOk").addEventListener("click", closeIosSheet);
+    if (state.iosInstall) renderBanners();
     document.getElementById("updateBtn").addEventListener("click", applyUpdate);
     if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
     navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -5863,7 +5919,8 @@
     const upi = curPay() === "upi" || (state.entries || []).some((e) => e && !e.deleted && e.payMode === "upi" && (!since || String(e.date) >= since));
     b.classList.toggle("pay-switch", upi);
     const ins = document.querySelector('#moreList [data-more="install"]');
-    if (ins) ins.hidden = !state.installEvt;
+    if (ins) ins.hidden = !installable();
+    renderProfileNudge();
     const th = document.querySelector('#moreList [data-more="theme"]');
     const bt = document.getElementById("btnTheme");
     if (th && bt) th.hidden = !!bt.hidden;
@@ -5928,7 +5985,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -5945,6 +6002,182 @@
     renderSimple();
     document.getElementById("moreSheet").hidden = false;
     document.getElementById("backdrop").hidden = false;
+  }
+  /* ================= v19.5: shop profile header, colour dots, profile sheet ================= */
+  /** Today header: round photo (or the shop's first letter on the theme colour), the place under the name, "வணக்கம் <owner> 🙏". */
+  function renderShopHead() {
+    const photo = L.cleanShopPhoto(state.settings.shopPhoto);
+    const letter = L.shopInitial(shopTitle());
+    for (const [imgId, letId] of [["shopAvImg", "shopAvLetter"], ["pfAvImg", "pfAvLetter"]]) {
+      const img = document.getElementById(imgId), let1 = document.getElementById(letId);
+      if (!img || !let1) continue;
+      const src = imgId === "pfAvImg" && state.pfDraft ? state.pfDraft.photo : photo;
+      if (src) { if (img.getAttribute("src") !== src) img.src = src; img.hidden = false; let1.hidden = true; }
+      else { img.removeAttribute("src"); img.hidden = true; let1.hidden = false; let1.textContent = imgId === "pfAvImg" && state.pfDraft ? L.shopInitial(state.pfDraft.shop || shopTitle()) : letter; }
+    }
+    const av = document.getElementById("shopAv");
+    if (av) av.classList.toggle("has-photo", !!photo);
+    const place = document.getElementById("shopPlaceLine");
+    if (place) { const t = L.cleanProfileText(state.settings.shopPlace, 60); place.textContent = t ? "📍 " + t : ""; place.hidden = !t; }
+    const g = document.getElementById("greetLine");
+    if (g) {
+      const owner = L.cleanProfileText(state.settings.ownerName, 40);
+      const who = owner ? ' <span data-user>' + escapeHtml(owner) + "</span>" : "";
+      const word = P("வணக்கம்", "Hello");
+      g.innerHTML = curLang() === "en"
+        ? '<span class="bi"><span class="ta">Hello' + who + " 🙏</span></span>"
+        : '<span class="bi"><span class="ta">' + escapeHtml(word) + who + ' 🙏</span><span class="en">Hello</span></span>'; // owner name is not repeated in the English line
+    }
+  }
+  function renderProfileNudge() {
+    const el = document.getElementById("profileNudge");
+    if (!el) return;
+    const due = !window.__KADAI_NO_INTRO__ && !DEMO && simpleOn() && state.tab === "Today" && L.profileNudgeDue(state.settings, (state.entries || []).length, !isDefaultShopName(state.settings.shopName));
+    el.hidden = !due;
+    document.body.classList.toggle("nudge-on", !!due); // one strip at a time: the shop-name card wins over Install
+  }
+  /* --- colour: 3 dots + "+" sheet (same setting as Settings → Theme) --- */
+  function setAccent(acc) {
+    const T = window.KadaiTheme;
+    if (!T || !T.ACC[acc]) return;
+    T.set({ mode: T.read().mode, accent: acc });
+    syncTheme();
+    syncColorSheet();
+  }
+  function syncColorSheet() {
+    const T = window.KadaiTheme;
+    if (!T) return;
+    const m = T.read().mode;
+    document.querySelectorAll("[data-cs-mode]").forEach((b) => { const on = b.getAttribute("data-cs-mode") === m; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
+  }
+  function openColorSheet() { syncTheme(); syncColorSheet(); document.getElementById("colorSheet").hidden = false; document.getElementById("backdrop").hidden = false; }
+  function closeColorSheet() { document.getElementById("colorSheet").hidden = true; hideBackdropIfFree(); }
+  /* --- profile sheet --- */
+  function openProfile() {
+    state.pfDraft = { photo: L.cleanShopPhoto(state.settings.shopPhoto), shop: isDefaultShopName(state.settings.shopName) ? "" : state.settings.shopName };
+    document.getElementById("pfShop").value = state.pfDraft.shop;
+    document.getElementById("pfOwner").value = state.settings.ownerName || "";
+    document.getElementById("pfPlace").value = state.settings.shopPlace || "";
+    syncProfilePhoto();
+    document.getElementById("profileSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeProfile() {
+    state.pfDraft = null;
+    document.getElementById("profileSheet").hidden = true;
+    hideBackdropIfFree();
+    renderShopHead();
+  }
+  function syncProfilePhoto() {
+    const d = state.pfDraft || {};
+    document.getElementById("pfPhotoDel").hidden = !d.photo;
+    renderShopHead();
+  }
+  function saveProfile() {
+    const shop = L.cleanProfileText(document.getElementById("pfShop").value, 60);
+    state.settings.shopName = shop || DEFAULT_SHOP_TA;
+    state.settings.ownerName = L.cleanProfileText(document.getElementById("pfOwner").value, 40);
+    state.settings.shopPlace = L.cleanProfileText(document.getElementById("pfPlace").value, 60);
+    state.settings.shopPhoto = L.cleanShopPhoto(state.pfDraft && state.pfDraft.photo);
+    state.settings.profileAsked = true;
+    saveStore();
+    closeProfile();
+    render();
+    toast(S("கடை விவரம் சேமிக்கப்பட்டது ✓", "Shop profile saved ✓"));
+  }
+  /** Camera / gallery photo → centre square, 256 px, JPEG ≤ ~30 KB (quality steps down until it fits). */
+  function shrinkPhoto(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type || "image/")) { reject(new Error("not an image")); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const side = Math.min(img.naturalWidth, img.naturalHeight);
+          const sx = (img.naturalWidth - side) / 2, sy = (img.naturalHeight - side) / 2;
+          const c = document.createElement("canvas");
+          c.width = 256; c.height = 256;
+          const g = c.getContext("2d");
+          g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, 256, 256);
+          g.imageSmoothingQuality = "high";
+          g.drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+          let q = 0.82, out = c.toDataURL("image/jpeg", q);
+          while (out.length > 40000 && q > 0.35) { q -= 0.08; out = c.toDataURL("image/jpeg", q); }
+          URL.revokeObjectURL(url);
+          resolve(out);
+        } catch (e) { URL.revokeObjectURL(url); reject(e); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+  /** 🎤 next to a field: one short phrase goes into that box (does not touch the sale / expense voice). */
+  function dictateInto(id, btn) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const inp = document.getElementById(id);
+    if (!inp) return;
+    if (!SR) { toast(S("இந்த போனில் குரல் இல்லை — தட்டச்சு செய்யுங்கள்", "Voice is not available here — please type")); inp.focus(); return; }
+    if (state.listening) return;
+    let rec;
+    try { rec = new SR(); } catch (e) { inp.focus(); return; }
+    rec.lang = recLang();
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    if (btn) btn.classList.add("rec-on");
+    rec.onresult = (ev) => {
+      const r = ev && ev.results && ev.results[0] && ev.results[0][0];
+      const t = L.cleanProfileText(r && r.transcript ? String(r.transcript).replace(/[.।]+$/, "") : "", 60);
+      if (t) { inp.value = t; inp.dispatchEvent(new Event("input", { bubbles: true })); }
+    };
+    rec.onend = rec.onerror = () => { if (btn) btn.classList.remove("rec-on"); };
+    try { rec.start(); } catch (e) { if (btn) btn.classList.remove("rec-on"); }
+  }
+  function bindV195() {
+    const spb = document.getElementById("shopProfileBtn");
+    if (spb) spb.addEventListener("click", () => openProfile());
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    const dots = document.getElementById("colorDots");
+    if (dots) dots.addEventListener("click", (e) => {
+      if (e.target.closest("#colorMore")) { openColorSheet(); return; }
+      const b = e.target.closest("[data-accent]");
+      if (b) setAccent(b.getAttribute("data-accent"));
+    });
+    const grid = document.getElementById("colorSheetGrid");
+    if (grid) grid.addEventListener("click", (e) => { const b = e.target.closest("[data-accent]"); if (b) setAccent(b.getAttribute("data-accent")); });
+    const modes = document.getElementById("colorSheetModes");
+    if (modes) modes.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-cs-mode]");
+      const T = window.KadaiTheme;
+      if (!b || !T) return;
+      T.set({ mode: b.getAttribute("data-cs-mode"), accent: T.read().accent });
+      syncTheme();
+      syncColorSheet();
+    });
+    on("closeColorSheet", closeColorSheet);
+    if (!window.KadaiTheme) { const d = document.getElementById("colorDots"); if (d) d.hidden = true; }
+    window.addEventListener("kadai-theme", syncColorSheet);
+    // profile
+    on("shopAv", openProfile);
+    const hid = document.getElementById("headId");
+    if (hid) hid.addEventListener("click", () => { if (simpleOn()) openProfile(); });
+    on("closeProfileSheet", closeProfile);
+    on("pfSave", saveProfile);
+    on("pfPhotoDel", () => { if (state.pfDraft) state.pfDraft.photo = ""; syncProfilePhoto(); });
+    document.getElementById("pfPhotoInput").addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = "";
+      if (!f) return;
+      shrinkPhoto(f).then((data) => {
+        if (!state.pfDraft) return;
+        state.pfDraft.photo = L.cleanShopPhoto(data);
+        if (!state.pfDraft.photo) toast(S("படம் பெரியது — வேறு படம் போடுங்க", "Photo too big — try another"));
+        syncProfilePhoto();
+      }).catch(() => toast(S("இந்தப் படத்தைத் திறக்க முடியவில்லை", "Could not open that photo")));
+    });
+    document.getElementById("pfShop").addEventListener("input", (e) => { if (state.pfDraft) { state.pfDraft.shop = e.target.value; renderShopHead(); } });
+    document.addEventListener("click", (e) => { const b = e.target.closest("[data-dictate]"); if (b) dictateInto(b.getAttribute("data-dictate"), b); });
+    on("profileNudgeGo", () => { state.settings.profileAsked = true; saveStore(); renderProfileNudge(); openProfile(); });
+    on("profileNudgeX", () => { state.settings.profileAsked = true; saveStore(); renderProfileNudge(); });
   }
   function closeMore() { document.getElementById("moreSheet").hidden = true; hideBackdropIfFree(); }
   function openLangSheet() {
@@ -5965,7 +6198,8 @@
     else if (key === "help") openHelp();
     else if (key === "guide") openGuide();
     else if (key === "theme") { const bt = document.getElementById("btnTheme"); if (bt) bt.click(); }
-    else if (key === "install") { const ib = document.getElementById("installBtn"); if (ib) ib.click(); }
+    else if (key === "install") installAction();
+    else if (key === "profile") openProfile();
     else if (key === "classic") withPin("settings", {}, () => { state.settings.simpleUI = false; saveStore(); render(); toast(S("முழு திரை — அமைப்புகளில் மீண்டும் எளிய திரைக்கு மாற்றலாம்", "Full screen — switch back to the simple screen in Settings")); }, "settings");
   }
 
@@ -6166,6 +6400,7 @@
   }
   bind();
   bindV19();
+  bindV195();
   watchBanners();
   bindPin();
   bindRecipes();

@@ -6354,6 +6354,50 @@
     for (const e of Array.isArray(list) ? list : []) { if (!e || typeof e !== "object") continue; (e.deleted ? tombs : live).push(e); }
     return { live, tombs };
   }
+  /* ---------- v19.5: shop profile (owner name, place, photo) + install offer ---------- */
+  const SHOP_PHOTO_MAX = 60000; // characters of the data: URL (≈ 44 KB JPEG); the app makes ≈ 256 px / ≤ 30 KB
+  /** Keep only a small JPEG / PNG / WebP data URL; anything else (or too big) is dropped. */
+  function cleanShopPhoto(v) {
+    const t = typeof v === "string" ? v : "";
+    return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(t) && t.length <= SHOP_PHOTO_MAX ? t : "";
+  }
+  /** Free-text profile line (trimmed, single line, capped). */
+  function cleanProfileText(v, max) {
+    return String(v == null ? "" : v).replace(/[\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, max || 60);
+  }
+  /** Round avatar letter: first visible character of the shop name (a Tamil letter keeps its vowel sign). */
+  function shopInitial(name) {
+    const t = cleanProfileText(name, 80);
+    if (!t) return "?";
+    const m = /^(\p{L}[\p{M}]*)/u.exec(t);
+    return (m ? m[1] : Array.from(t)[0]).toUpperCase();
+  }
+  /** "வணக்கம் Raja 🙏" — owner name may be empty. */
+  function greetText(owner, lang) {
+    const o = cleanProfileText(owner, 40);
+    const w = { ta: "வணக்கம்", en: "Hello", hi: "नमस्ते", mr: "नमस्कार" }[lang] || "வணக்கம்";
+    return (o ? w + " " + o : w) + " 🙏";
+  }
+  /** Install offer: never inside the installed app; after ✕ it may come back after 7 days. */
+  function installOfferDue(dismissedAt, now, standalone) {
+    if (standalone) return false;
+    const d = Number(dismissedAt) || 0;
+    return !d || (Number(now) || Date.now()) - d >= 7 * 86400000;
+  }
+  /** iPhone / iPad Safari (no install prompt there): show the "Share → Add to Home Screen" steps instead. */
+  function isIosSafari(ua, maxTouch) {
+    const u = String(ua || "");
+    const ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && Number(maxTouch) > 1);
+    return ios && /Safari\//.test(u) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(u);
+  }
+  /** One-time "Add your shop name" card for people who used the app before v19.5. */
+  function profileNudgeDue(settings, entryCount, hasOwnShopName) {
+    const s = settings || {};
+    if (s.profileAsked) return false;
+    if (!s.guideSeen && !(Number(entryCount) > 0)) return false;
+    return !cleanProfileText(s.ownerName) || !hasOwnShopName;
+  }
+
   function mergeBackups(local, incoming) {
     const lEnt = (local && local.entries) || [];
     const iEnt = (incoming && incoming.entries) || [];
@@ -6372,6 +6416,9 @@
     // v18: a newer delete (tombstone) beats an older live copy and the other way round; on a tie the delete wins
     const entries = mergeEntryLists(lEnt, iEnt);
     const s = { ...lSet };
+    // v19.5: shop profile — this phone's values first, fill what is missing from the file
+    for (const k of ["ownerName", "shopPlace"]) if (!cleanProfileText(s[k]) && cleanProfileText(iSet[k])) s[k] = cleanProfileText(iSet[k]);
+    if (!cleanShopPhoto(s.shopPhoto) && cleanShopPhoto(iSet.shopPhoto)) s.shopPhoto = iSet.shopPhoto;
     // suppliers: same name (case-insensitive) = same supplier
     const sups = normalizeSuppliers(lSet.suppliers);
     const remap = new Map();
@@ -6588,6 +6635,7 @@
     PAY_METHODS, normalizeKadanPay, kadanBalances, kadanBookV12, addKadanPayment, removeKadanPayment, setKadanPaymentDate, syncCreditFlags, migrateKadanPay,
     STORAGE_LIMIT_BYTES, storageUsage, storageLevel, formatBytes, compactSettings, archiveCutoff, archiveBefore,
     mergeBackups, parseBackupText, migrateV12,
+    SHOP_PHOTO_MAX, cleanShopPhoto, cleanProfileText, shopInitial, greetText, installOfferDue, isIosSafari, profileNudgeDue,
     normalizeDate,
     roundMoney,
     newId,
