@@ -201,3 +201,11 @@ An outside review of v19.2 was checked claim by claim against the code before an
 ## License
 
 © 2026 Raja Sudalai / Raja Labs. All rights reserved — see [LICENSE](LICENSE).
+
+## v19.5 (preview, not deployed) — Raja's colours, glowing night, Install app, shop profile
+
+- **Colours:** three dots 🟢🟣🔵 on the Today header switch Green (#1A7F4B) / Purple (#6D3FD6) / Blue (#1F5FD6) at once (ring = current); **+** opens a sheet with all 5 colours (adds Brown, Maroon) and Day / Night / Auto. Same setting as Settings → Theme.
+- **Night:** near-black page in the colour's own tint; cards get a thin glow border in the theme colour. Round coloured icons on the number card. Meaning colours never follow the theme: sales green, expense red, credit orange, UPI blue.
+- **Install:** "📲 App-ஆ போடு / Install app" strip on Today (Android → the browser's own prompt; iPhone Safari → Share → Add to Home Screen steps). Hidden inside the installed app, after install, or for 7 days after ✕; More → Install app tile meanwhile. Manifest short_name "Galla".
+- **Shop profile:** shop name, owner name, place (free text, not an address), photo (camera / gallery, shrunk to a 256px JPEG on the phone, in backups). Header: round photo or first letter, shop name, 📍 place, "வணக்கம் <owner> 🙏". Edit: tap the header, or More → Shop → Shop profile. First-run guide step 4 asks the names; existing users get a one-time "Add your shop name" card.
+- Tests: `node tests/run.js`, `node tests/ui-smoke.js --only-v195` (or the whole suite; `--from=ui-v19` re-runs from a module).

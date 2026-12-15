@@ -2046,9 +2046,9 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   let r = runTheme({});
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: default (nothing saved) = light, so existing users see no change");
   assertEqual(r.attrs["data-accent"], "green", "v14 theme: default colour = green (v19.4)");
-  assertEqual(r.props["--coffee"], "#126B4A", "v14 theme: default header colour is the green one");
-  assertEqual(r.props["--bg"], "#EAF4EE", "v14 theme: default page colour is the green one");
-  assertEqual(r.meta.c, "#126B4A", "v14 theme: browser bar colour = header (light)");
+  assertEqual(r.props["--coffee"], "#1A7F4B", "v14 theme: default header colour is the green one");
+  assertEqual(r.props["--bg"], "#EAF5EF", "v14 theme: default page colour is the green one");
+  assertEqual(r.meta.c, "#1A7F4B", "v14 theme: browser bar colour = header (light)");
   r = runTheme({ "kadai-theme-v1": "{not json" });
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: corrupt saved value falls back to light");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "neon", accent: "pink" }) });
@@ -3146,6 +3146,79 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   // the browser audit is wired in
   assert(fs1941.existsSync(path1941.join(__dirname, "en-audit-fn.js")) && fs1941.existsSync(path1941.join(__dirname, "ui-v1941.js")), "v19.4.1: English-line audit files present");
   assert(/require\("\.\/ui-v1941"\)/.test(fs1941.readFileSync(path1941.join(__dirname, "ui-smoke.js"), "utf8")), "v19.4.1: ui-smoke runs the English-line audit");
+}
+
+// ================= v19.5 preview: colours, glowing night, install strip, shop profile =================
+{
+  const fs195 = require("fs"), path195 = require("path");
+  const L5 = require("../logic.js");
+  const { DICT } = require("../i18n.js");
+  const src = fs195.readFileSync(path195.join(__dirname, "..", "index.src.html"), "utf8");
+  const app5 = fs195.readFileSync(path195.join(__dirname, "..", "app.js"), "utf8");
+  const man = JSON.parse(fs195.readFileSync(path195.join(__dirname, "..", "manifest.src.json"), "utf8"));
+  // photo: only small data:image jpeg/png/webp
+  const jpg = "data:image/jpeg;base64," + "A".repeat(1000);
+  assertEqual(L5.cleanShopPhoto(jpg), jpg, "v19.5 photo: a small JPEG data URL is kept");
+  assertEqual(L5.cleanShopPhoto("data:image/svg+xml;base64,AAAA"), "", "v19.5 photo: SVG is refused");
+  assertEqual(L5.cleanShopPhoto("https://x.test/a.jpg"), "", "v19.5 photo: a web link is refused");
+  assertEqual(L5.cleanShopPhoto("data:image/jpeg;base64," + "A".repeat(L5.SHOP_PHOTO_MAX)), "", "v19.5 photo: too big is refused");
+  assertEqual(L5.cleanShopPhoto(null), "", "v19.5 photo: nothing → empty");
+  assertEqual(L5.cleanProfileText("  பஸ்  ஸ்டாண்ட்\nஅருகில் ", 60), "பஸ் ஸ்டாண்ட் அருகில்", "v19.5 profile text: one line, trimmed");
+  assertEqual(L5.cleanProfileText("x".repeat(90), 40).length, 40, "v19.5 profile text: capped");
+  assertEqual(L5.shopInitial("முருகன் டீ கடை"), "மு", "v19.5 avatar letter keeps the Tamil vowel sign");
+  assertEqual(L5.shopInitial("raja stores"), "R", "v19.5 avatar letter: English upper-case");
+  assertEqual(L5.shopInitial(""), "?", "v19.5 avatar letter: empty name");
+  assertEqual(L5.greetText("முருகன்", "ta"), "வணக்கம் முருகன் 🙏", "v19.5 greeting ta");
+  assertEqual(L5.greetText("", "ta"), "வணக்கம் 🙏", "v19.5 greeting without a name");
+  assertEqual(L5.greetText("Raja", "hi"), "नमस्ते Raja 🙏", "v19.5 greeting hi");
+  assertEqual(L5.greetText("Raja", "en"), "Hello Raja 🙏", "v19.5 greeting en");
+  const day = 86400000, t0 = Date.parse("2026-12-15T10:00:00Z");
+  assert(L5.installOfferDue(0, t0, false) === true, "v19.5 install: offered when never dismissed");
+  assert(L5.installOfferDue(t0 - 2 * day, t0, false) === false, "v19.5 install: hidden 2 days after ✕");
+  assert(L5.installOfferDue(t0 - 7 * day, t0, false) === true, "v19.5 install: may come back after 7 days");
+  assert(L5.installOfferDue(0, t0, true) === false, "v19.5 install: never inside the installed app");
+  const iph = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+  assert(L5.isIosSafari(iph, 5), "v19.5 iPhone Safari detected");
+  assert(!L5.isIosSafari(iph.replace("Version/18.1", "CriOS/131.0"), 5), "v19.5 Chrome on iPhone is not Safari");
+  assert(L5.isIosSafari("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15", 5), "v19.5 iPad (desktop UA + touch) detected");
+  assert(!L5.isIosSafari("Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", 5), "v19.5 Android is not iOS");
+  assert(L5.profileNudgeDue({ guideSeen: true }, 10, false) === true, "v19.5 nudge: an existing user with no names gets the card");
+  assert(L5.profileNudgeDue({ guideSeen: true, ownerName: "Raja" }, 10, true) === false, "v19.5 nudge: not when both names are there");
+  assert(L5.profileNudgeDue({ guideSeen: true, profileAsked: true }, 10, false) === false, "v19.5 nudge: only once");
+  assert(L5.profileNudgeDue({}, 0, false) === false, "v19.5 nudge: not for a brand-new phone (the guide asks instead)");
+  // backup + restore carry the profile and the photo
+  const pay = L5.buildBackupPayload({ shopName: "முருகன் டீ கடை", ownerName: "முருகன்", shopPlace: "பஸ் ஸ்டாண்ட்", shopPhoto: jpg }, [], t0);
+  const back = L5.parseBackupText(JSON.stringify(pay));
+  assert(back && back.settings.shopPhoto === jpg && back.settings.ownerName === "முருகன்" && back.settings.shopPlace === "பஸ் ஸ்டாண்ட்", "v19.5 backup file keeps photo, owner and place");
+  const mg = L5.mergeBackups({ entries: [], settings: { shopName: "x" } }, back);
+  assert(mg.settings.shopPhoto === jpg && mg.settings.ownerName === "முருகன்" && mg.settings.shopPlace === "பஸ் ஸ்டாண்ட்", "v19.5 merge fills a missing photo / owner / place");
+  const mg2 = L5.mergeBackups({ entries: [], settings: { ownerName: "Raja", shopPhoto: "data:image/png;base64,BBBB" } }, back);
+  assert(mg2.settings.ownerName === "Raja" && mg2.settings.shopPhoto === "data:image/png;base64,BBBB", "v19.5 merge keeps this phone's own profile");
+  // manifest: installable, short label "Galla"
+  assertEqual(man.short_name, "Galla", "v19.5 manifest short_name");
+  assert(man.display === "standalone" && man.name && man.start_url && Array.isArray(man.icons) && man.icons.some((i) => /192/.test(i.sizes)) && man.icons.some((i) => /512/.test(i.sizes)), "v19.5 manifest is installable (name, start_url, standalone, 192 + 512 icons)");
+  // markup
+  for (const id of ["shopAv", "colorDots", "colorMore", "colorSheet", "iosSheet", "profileSheet", "pfPhotoInput", "pfShop", "pfOwner", "pfPlace", "profileNudge", "greetLine", "shopPlaceLine"]) assert(src.includes('id="' + id + '"'), "v19.5 markup has #" + id);
+  for (const a of ["green", "purple", "blue"]) assert(new RegExp('class="cdot[^"]*" data-accent="' + a + '"').test(src), "v19.5 Today dot for " + a);
+  assert(/<input[^>]*id="pfPhotoInput"[^>]*accept="image\/\*"[^>]*capture/.test(src) || /<input[^>]*accept="image\/\*"[^>]*id="pfPhotoInput"/.test(src), "v19.5 photo input: image/* with camera");
+  assert((src.match(/class="cs-sw[^"]*" data-accent=/g) || []).length === 5, "v19.5 colour sheet lists 5 colours");
+  assert(/📲 App-ஆ போடு/.test(src) && /Install app/.test(src), "v19.5 install strip text");
+  assert(/id="shopProfileBtn"/.test(src) && /data-more="install"/.test(src) && !/data-more="profile"/.test(src), "v19.5 More → Shop has the Shop profile button (no extra More tile); More has Install");
+  // fixed meaning colours do not follow the theme
+  assert(/\.totals\.p6 \.hero \.upi \.v \{ color: var\(--m-blue\) !important; \}/.test(src) && /\.totals\.p6 \.hero \.expense \.v \{ color: var\(--m-red\) !important; \}/.test(src) && /\.totals\.p6 \.hero \.income \.v \{ color: var\(--m-green\) !important; \}/.test(src), "v19.5 sales green / UPI blue / expense red are fixed");
+  assert(/--m-orange:/.test(src), "v19.5 credit orange defined");
+  assert(/html\[data-theme="dark"\] \{ --glow-line:/.test(src), "v19.5 night glow defined");
+  // palettes: Raja's three colours, white text AA
+  const accOf = (a) => { const m = new RegExp(a + ':\\s*\\{ l: \\["(#[0-9A-F]{6})"').exec(src); return m && m[1]; };
+  assert(accOf("green") === "#1A7F4B" && accOf("purple") === "#6D3FD6" && accOf("blue") === "#1F5FD6", "v19.5 palettes green #1A7F4B / purple #6D3FD6 / blue #1F5FD6: " + ["green", "purple", "blue"].map(accOf).join(","));
+  // profile + photo code
+  assert(/function shrinkPhoto\(/.test(app5) && /256/.test(app5.slice(app5.indexOf("function shrinkPhoto("), app5.indexOf("function shrinkPhoto(") + 1500)) && /image\/jpeg/.test(app5.slice(app5.indexOf("function shrinkPhoto("), app5.indexOf("function shrinkPhoto(") + 1500)), "v19.5 photo is shrunk to 256px JPEG on the phone");
+  assert(/beforeinstallprompt/.test(app5) && /appinstalled/.test(app5) && /\.prompt\(\)/.test(app5), "v19.5 install: prompt + appinstalled wired");
+  assert(/art: ?"shop"/.test(app5), "v19.5 first-run guide has the shop step");
+  // hi + mr for every new English line
+  for (const k of ["Shop profile", "Colour", "More colours", "Green", "Purple", "Blue", "Brown", "Maroon", "Day", "Night", "Auto", "Install app", "In Safari, tap Share ⬆️ at the bottom", "Choose \"Add to Home Screen\" ➕", "Tap \"Add\" at the top", "OK", "Add photo", "Remove photo", "Shop name", "Owner name", "Location (optional)", "A street or landmark is enough — no full address needed", "Save", "Say it", "Add your shop name", "Hello", "Say your shop name and your name", "You can change it later — tap the shop name at the top", "Shop profile saved ✓", "Photo too big — try another", "Could not open that photo", "Voice is not available here — please type"])
+    assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.5 hi/mr for: " + k);
+  assert(/require\("\.\/ui-v195"\)/.test(fs195.readFileSync(path195.join(__dirname, "ui-smoke.js"), "utf8")), "v19.5: ui-smoke runs the v19.5 checks");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
