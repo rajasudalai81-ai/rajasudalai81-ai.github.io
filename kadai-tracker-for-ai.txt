@@ -8,13 +8,13 @@ SECTIONS
   2. Links
   3. How it is built and hosted
   4. Data and storage (localStorage keys)
-  5. LIVE v19.5 (build 6c158949): every screen and feature
-  6. PENDING v19.6 preview, not live yet (build d6e5d326)
+  5. LIVE app (v19.6, build d6e5d326): every screen and feature
+  6. New in v19.6 (LIVE since 15 Dec 2026, build d6e5d326)
   7. Known open issue
   8. Design rules (must keep)
   9. How to suggest changes (for other AIs)
   10. Version history (short)
-  APPENDIX: full source code of the live v19.5 version (build 6c158949)
+  APPENDIX: full source code of the live v19.6 version (build d6e5d326)
 
 ======================================================================
 1. WHAT THE APP IS AND WHO USES IT
@@ -23,7 +23,7 @@ SECTIONS
 - Users: non-technical family members and shop workers in the Mumbai area, many from Tamil Nadu. They are not comfortable typing in English. Tamil-first; also English, Hindi (हिंदी) and Marathi (मराठी).
 - Device: mainly cheap Android phones (often 360 px wide screens) with Chrome. It also works on iPhone Safari (typing only; voice needs Chrome).
 - Main idea: speak or type one natural sentence ("இட்லி 5", "டீ 10 UPI", "முருகன் 50 கடன்", "30 ரூவா கழி பால்") and it is saved at once, with Undo.
-- Origin: built for an idli / dosa / tea stall, so the parser and the old default menu know tea-stall words. v19.6 (pending) removes the assumed tea stall for new users.
+- Origin: built for an idli / dosa / tea stall, so the parser and the old default menu know tea-stall words. v19.6 (live) removes the assumed tea stall for new users.
 
 ======================================================================
 2. LINKS
@@ -60,20 +60,23 @@ All data stays in the phone's browser (localStorage, about 5 MB). Nothing is sen
 - Backup: JSON file shared via WhatsApp / Drive or downloaded; restore = Merge (default, by id, newer updatedAt wins) or Replace (PIN + confirm), with "Undo last restore".
 
 ======================================================================
-5. LIVE v19.5 (BUILD 6c158949): EVERY SCREEN AND FEATURE
+5. LIVE APP (v19.6, BUILD d6e5d326): EVERY SCREEN AND FEATURE
+(Base features up to v19.5; the v19.6 additions are in section 6 and are noted inline.)
 ======================================================================
 The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer layout; ☰ More → Full screen, PIN-gated). Bottom tabs on the simple screen: இன்று Today · கடன் Credit · ☰ இன்னும் More. Full screen tabs: Today · Credit · Shop (கடை) · Summary (சுருக்கம்).
 
 5.1 First run
 - Language picker (தமிழ் / English / हिंदी / मराठी).
-- Shop wizard (skippable): Tea & Tiffin, Kirana, Snacks / Chaat / Juice, Blank. In v19.5 the tea-stall menu is pre-selected and the default shop name is a built-in tea-stall name (v19.6 changes this).
+- Shop wizard (skippable): Tea & Tiffin, Kirana, Snacks / Chaat / Juice, Blank. Since v19.6 nothing is pre-selected for new installs and there is no built-in shop name (see section 6).
 - First-run guide: full-screen steps (mic "இட்லி 5", Undo, Close day, shop / owner names), read aloud when speak-back is on. Re-open: More → Guide.
 
 5.2 Today (simple screen)
-- Header: round shop photo or first letter, shop name, 📍 place, "வணக்கம் <owner> 🙏 · Hello", language button (அ / Lang).
+- Header: round shop photo or first letter (🏪 if no name), shop name (or the tappable placeholder "உங்க கடை பெயர் போடுங்க / Add your shop name"), 📍 place, "வணக்கம் <owner> 🙏 · Hello", language button (அ / Lang).
+- v19.6 chip "🧰 முழு திரை / Full screen" next to the colour dots (PIN-gated); on the full screen "✨ எளிய திரை / Simple screen" switches back.
 - Colour dots 🟢🟣🔵 (Green #1A7F4B default, Purple #6D3FD6, Blue #1F5FD6) and "+" sheet with all 5 colours (adds Brown, Maroon) and Day / Night / Auto. Night = near-black tinted page with a thin glowing border on cards.
 - Big profit card: today's profit, with Sales / UPI / Expense numbers and round coloured icons (meaning colours never change: sales green, expense red, credit orange, UPI blue). Tap → Summary.
-- Giant mic (பேசு / Speak) + hint "சொல்லுங்க: இட்லி 5 / Say: Idli 5"; ⌨ எழுது / Type it opens a one-line box.
+- Giant mic (பேசு / Speak) + hint built from the shop's first item ("சொல்லுங்க: இட்லி 2 / Say: Idli 2"), or "சொல்லுங்க: பொருள் + எண்ணிக்கை / Say: item name + quantity" when there are no items; ⌨ எழுது / Type it opens a one-line box.
+- v19.6: when the item list is empty, a "What do you sell?" card offers "+ Add your item" and "☕ Use tea stall menu".
 - Save = ding + spoken confirmation (speak-back) + toast with Undo / Edit and a UPI ↔ Cash chip. UPI is the default for sales (Settings → Default payment); expenses stay Cash.
 - Today's entries list (food pictures for idli, dosa, vada, parotta, pongal, appam, poori, tea, coffee; neutral icon otherwise), tap to open / edit.
 - Install strip "📲 App-ஆ போடு / Install app" (Android prompt; iPhone shows Share → Add to Home Screen steps). Hidden after install, inside the app, or for 7 days after ✕.
@@ -118,9 +121,9 @@ The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer
 - Undo after every save (multi-entry undo, stock rolls back), soft delete with undo, Android Back closes one layer at a time ("press Back again to exit"), business-day cutoff after midnight, user manual in the app (Read + Watch practice shop with captions / narration) and help.html.
 
 ======================================================================
-6. PENDING v19.6 PREVIEW, NOT LIVE YET (BUILD d6e5d326)
+6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326)
 ======================================================================
-These changes exist only as a preview in the developer's workspace. They are NOT in the live app or in the appendix code.
+These changes are live at https://galla.rajalabs.in/ and included in the appendix code. Note: the More screen footer still reads "v19.6 preview" (version label only).
 (a) One-tap screen-switch chip
 - On the simple Today header, next to the colour dots: "🧰 முழு திரை / Full screen". Going to Full asks for the owner PIN (same gate as More → Full screen).
 - On the full screen (Today tab): "✨ எளிய திரை / Simple screen" returns at once, saves, toast "எளிய திரை ✓ / Simple screen ✓".
@@ -157,16 +160,16 @@ These changes exist only as a preview in the developer's workspace. They are NOT
 - Read sections 5–8, then check the code in the appendix before claiming a bug (earlier outside reviews overstated some claims).
 - For each suggestion give: the problem as a shop worker would see it, the exact file and function (logic.js / app.js / index.src.html / i18n.js), the proposed change (small diff or clear steps), the Tamil text plus English line (and Hindi / Marathi if new text), and how to test it on a 360 px Android Chrome screen.
 - Keep the design rules in section 8. Prefer small, safe, reversible changes; do not add frameworks, servers, logins or paid services.
-- Say whether your idea applies to live v19.5 or to the pending v19.6 preview.
+- Say which part of the live v19.6 app your idea changes.
 - Raja reviews and approves every change before it goes live.
 
 ======================================================================
 10. VERSION HISTORY (SHORT)
 ======================================================================
-v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (LIVE, build 6c158949) · v19.6 screen chip + neutral defaults (PREVIEW, build d6e5d326).
+v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (LIVE, build d6e5d326).
 
 ######################################################################
-APPENDIX — FULL SOURCE CODE OF LIVE v19.5 (BUILD 6c158949)
+APPENDIX — FULL SOURCE CODE OF LIVE v19.6 (BUILD d6e5d326)
 Files: README.md, LICENSE, logic.js, app.js, i18n.js, index.src.html, sync.js, firestore.rules, sw.src.js, build.js, manifest.src.json, help-core.js, help.html, tests. The built index.html / sw.js are generated from these by `node build.js`. Generated screenshot data (help-img-*.js) is omitted.
 ######################################################################
 
@@ -7210,6 +7213,9 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     return P(row.ta, row.en);
   }
   const DEFAULT_SHOP_TA = "இட்லி தோசை டீ கடை";
+  /* v19.6: a fresh install no longer assumes an idli / dosa / tea stall (no default shop name, empty item list).
+     Older test suites set window.__KADAI_LEGACY_DEFAULTS__ = true to keep the old fixture (default name + 6 items). */
+  const LEGACY_DEFAULTS = typeof window !== "undefined" && window.__KADAI_LEGACY_DEFAULTS__ === true;
 
   const ICONS = {
     idli: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="50" rx="26" ry="9" fill="#5B8C3A"/><ellipse cx="32" cy="47" rx="24" ry="8" fill="#7CB35A"/><ellipse cx="20" cy="40" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="20" cy="38" rx="11" ry="7" fill="#FFFDF8"/><ellipse cx="44" cy="40" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="44" cy="38" rx="11" ry="7" fill="#FFFDF8"/><ellipse cx="32" cy="34" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="32" cy="32" rx="11" ry="7" fill="#FFFDF8"/><path d="M26 24c0-4 3-7 6-8" stroke="#C5B8A4" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M32 22c0-4 2-6 5-7" stroke="#C5B8A4" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
@@ -7317,8 +7323,9 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   function applySettingsObject(parsed) {
     const shop = L.loadShopExtras(parsed || {}, loadLegacyShop());
     state.settings = {
-      shopName: (parsed && parsed.shopName) || state.settings.shopName || "இட்லி தோசை டீ கடை",
-      menu: L.normalizeMenu(parsed && parsed.menu),
+      shopName: parsed && parsed.newDefaultsV196 ? String(parsed.shopName || "") : ((parsed && parsed.shopName) || state.settings.shopName || "இட்லி தோசை டீ கடை"),
+      menu: parsed && parsed.newDefaultsV196 && Array.isArray(parsed.menu) && !parsed.menu.length ? [] : L.normalizeMenu(parsed && parsed.menu),
+      newDefaultsV196: !!(parsed && parsed.newDefaultsV196), // v19.6: started on the "no assumed shop" defaults (empty item list stays empty)
       voiceLang: normalizeVoiceLang(parsed && parsed.voiceLang, parsed && parsed.lang),
       lang: parsed && LANGS.indexOf(parsed.lang) !== -1 ? parsed.lang : null,
       stock: shop.stock,
@@ -7390,6 +7397,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   }
 
   function loadStore() {
+    let fresh = false;
+    try { fresh = !LEGACY_DEFAULTS && !localStorage.getItem(STORE_KEY) && !localStorage.getItem(SETTINGS_KEY); } catch (e) { fresh = false; }
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -7406,6 +7415,12 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       const s = localStorage.getItem(SETTINGS_KEY);
       applySettingsObject(s ? JSON.parse(s) : null);
     } catch (e) { /* keep defaults */ }
+    if (fresh) { // v19.6: genuinely new phone — no shop name, no items until the owner adds them
+      state.settings.shopName = "";
+      state.settings.menu = [];
+      state.settings.newDefaultsV196 = true;
+      state.settingsMigrated = true;
+    }
   }
 
   /** Reconcile the automatic stock moves with the current entries (idempotent). */
@@ -7540,7 +7555,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if (i === 3) {
       const shop = isDefaultShopName(state.settings.shopName) ? "" : state.settings.shopName;
       return '<div class="g-form" id="gForm">' +
-        '<label class="lab" for="gShop">' + H("கடை பேர்", "Shop name") + '</label><div class="pf-field"><input class="full" id="gShop" maxlength="60" autocomplete="off" value="' + escapeHtml(shop) + '"><button type="button" class="pf-mic" data-dictate="gShop" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<label class="lab" for="gShop">' + H("கடை பேர்", "Shop name") + '</label><div class="pf-field"><input class="full" id="gShop" maxlength="60" autocomplete="off" placeholder="' + escapeHtml(S("வடா பாவ், மெடிக்கல், டீ கடை…", "Vada pav, Medical, Tea stall…")) + '" value="' + escapeHtml(shop) + '"><button type="button" class="pf-mic" data-dictate="gShop" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<div class="g-ex">' + H("எ.கா: வடா பாவ், மெடிக்கல், டீ கடை, சைனீஸ்", "e.g. Vada pav, Medical, Tea stall, Chinese") + '</div>' +
         '<label class="lab" for="gOwner">' + H("உங்க பேர்", "Owner name") + '</label><div class="pf-field"><input class="full" id="gOwner" maxlength="40" autocomplete="off" value="' + escapeHtml(state.settings.ownerName || "") + '"><button type="button" class="pf-mic" data-dictate="gOwner" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
         '<div class="g-form-note">' + H("பிறகும் மாற்றலாம் — மேலே கடை பேரைத் தொடுங்க", "You can change it later — tap the shop name at the top") + "</div></div>";
     }
@@ -7910,7 +7926,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   }
   function shopTitle() {
     const n = state.settings.shopName;
-    return isDefaultShopName(n) ? DEFAULT_SHOP[curLang()] : n;
+    // v19.6: the old built-in "Idli Dosa Tea Stall" name (never typed by the owner) now counts as "no name yet"
+    return isDefaultShopName(n) ? (LEGACY_DEFAULTS ? DEFAULT_SHOP[curLang()] : "") : n;
   }
 
   function render() {
@@ -7918,8 +7935,12 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if ((state.tab === "Summary" || state.tab === "Shop") && L.isWorkerMode(state.settings, pinSessionOk())) state.tab = "Today";
     L.setPersonMerges(state.settings.peopleMerges);
     applyStaticLang();
-    document.getElementById("shopName").textContent = shopTitle();
-    document.getElementById("shopName").title = shopTitle();
+    {
+      const sn = document.getElementById("shopName"), t = shopTitle();
+      sn.classList.toggle("shop-ph", !t);
+      if (t) { sn.textContent = t; sn.title = t; }
+      else { sn.innerHTML = '<span class="bi">' + '<span class="ta">' + escapeHtml(P("உங்க கடை பெயர் போடுங்க", "Add your shop name")) + "</span>" + (curLang() === "en" ? "" : '<span class="en">Add your shop name</span>') + "</span>"; sn.title = S("உங்க கடை பெயர் போடுங்க", "Add your shop name"); }
+    }
     renderShopHead();
     document.getElementById("dateLabel").textContent = formatDateTa(state.date);
     document.getElementById("dateInput").value = state.date;
@@ -12354,7 +12375,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
 
   /* ---------- v18: shop wizard (first launch only), note counter, close day ---------- */
   function showWizard() {
-    state.wizTpl = "tea";
+    state.wizTpl = LEGACY_DEFAULTS || !state.settings.newDefaultsV196 ? "tea" : null; // v19.6: nothing pre-chosen on a new phone
     const box = document.getElementById("shopFirst");
     box.hidden = false;
     document.getElementById("wizName").value = "";
@@ -12371,10 +12392,20 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     const lang = curLang();
     const nm = document.getElementById("wizName");
     const sb = document.getElementById("wizSub");
-    nm.placeholder = tpl && tpl.defaultName ? (tpl.defaultName[lang] || tpl.defaultName.en) : shopTitle();
+    nm.placeholder = tpl && tpl.defaultName ? (tpl.defaultName[lang] || tpl.defaultName.en) : (shopTitle() || S("வடா பாவ், மெடிக்கல், டீ கடை…", "Vada pav, Medical, Tea stall…"));
     sb.placeholder = state.wizTpl === "tea" ? "இட்லி • தோசை • டீ — Mumbai" : (L.templateSub(tpl, lang) || "");
   }
   function finishWizard(apply) {
+    if (apply && !state.wizTpl) { // v19.6: no shop type chosen — keep the empty item list, just take the typed name
+      const nm = L.cleanProfileText(document.getElementById("wizName").value, 60);
+      if (nm) state.settings.shopName = nm;
+      state.settings.shopSub = String(document.getElementById("wizSub").value || "").trim().slice(0, 60);
+      state.settings.wizardDone = true;
+      document.getElementById("shopFirst").hidden = true;
+      saveStore(); render(); applyStaticLang();
+      return;
+    }
+    if (apply && state.wizTpl === "tea" && !(state.settings.menu || []).length) state.settings.menu = L.defaultMenu(); // tea template on a new phone = the tea stall menu
     if (apply) {
       const res = L.applyShopTemplate(state.settings, state.wizTpl || "tea", {
         name: document.getElementById("wizName").value,
@@ -12759,9 +12790,9 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     document.getElementById("closeSettings").addEventListener("click", closeSettings);
     document.getElementById("saveSettings").addEventListener("click", () => {
       const typedShop = document.getElementById("setShopName").value.trim();
-      state.settings.shopName = isDefaultShopName(typedShop) ? DEFAULT_SHOP_TA : typedShop;
+      state.settings.shopName = isDefaultShopName(typedShop) ? (LEGACY_DEFAULTS ? DEFAULT_SHOP_TA : "") : typedShop;
       state.settings.shopSub = document.getElementById("setShopSub").value.trim().slice(0, 60);
-      state.settings.menu = L.normalizeMenu(readMenuEditor());
+      { const ed = readMenuEditor(); state.settings.menu = state.settings.newDefaultsV196 && !ed.some((m) => String(m.nameTa || m.nameEn || "").trim()) ? [] : L.normalizeMenu(ed); }
       state.settings.deviceName = document.getElementById("setDevice").value.trim().slice(0, 40);
       const oldToday = L.todayISO();
       const cut = Number(document.getElementById("setCutoff").value);
@@ -13025,6 +13056,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     const ins = document.querySelector('#moreList [data-more="install"]');
     if (ins) ins.hidden = !installable();
     renderProfileNudge();
+    renderMenuEmpty();
+    renderItemHints();
     const th = document.querySelector('#moreList [data-more="theme"]');
     const bt = document.getElementById("btnTheme");
     if (th && bt) th.hidden = !!bt.hidden;
@@ -13111,13 +13144,13 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   /** Today header: round photo (or the shop's first letter on the theme colour), the place under the name, "வணக்கம் <owner> 🙏". */
   function renderShopHead() {
     const photo = L.cleanShopPhoto(state.settings.shopPhoto);
-    const letter = L.shopInitial(shopTitle());
+    const letter = shopTitle() ? L.shopInitial(shopTitle()) : "🏪";
     for (const [imgId, letId] of [["shopAvImg", "shopAvLetter"], ["pfAvImg", "pfAvLetter"]]) {
       const img = document.getElementById(imgId), let1 = document.getElementById(letId);
       if (!img || !let1) continue;
       const src = imgId === "pfAvImg" && state.pfDraft ? state.pfDraft.photo : photo;
       if (src) { if (img.getAttribute("src") !== src) img.src = src; img.hidden = false; let1.hidden = true; }
-      else { img.removeAttribute("src"); img.hidden = true; let1.hidden = false; let1.textContent = imgId === "pfAvImg" && state.pfDraft ? L.shopInitial(state.pfDraft.shop || shopTitle()) : letter; }
+      else { img.removeAttribute("src"); img.hidden = true; let1.hidden = false; let1.textContent = imgId === "pfAvImg" && state.pfDraft ? ((state.pfDraft.shop || shopTitle()) ? L.shopInitial(state.pfDraft.shop || shopTitle()) : "🏪") : letter; }
     }
     const av = document.getElementById("shopAv");
     if (av) av.classList.toggle("has-photo", !!photo);
@@ -13129,9 +13162,65 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       const who = owner ? ' <span data-user>' + escapeHtml(owner) + "</span>" : "";
       const word = P("வணக்கம்", "Hello");
       g.innerHTML = curLang() === "en"
-        ? '<span class="bi"><span class="ta">Hello' + who + " 🙏</span></span>"
-        : '<span class="bi"><span class="ta">' + escapeHtml(word) + who + ' 🙏</span><span class="en">Hello</span></span>'; // owner name is not repeated in the English line
+        ? '<span class="g-ta">Hello' + who + " 🙏</span>"
+        : '<span class="g-ta">' + escapeHtml(word) + who + ' 🙏</span><span class="g-en">· Hello</span>'; // v19.6: one line under the shop name; English inline, owner name not repeated
     }
+  }
+  /* v19.6: a new phone has no items — friendly card instead of an empty grid */
+  /* v19.6: the voice hint and the type-box hint use the shop's own first item (or a neutral hint when there are none) */
+  function itemHintName(m, l) {
+    if (l === "en") return m.nameEn || m.nameTa;
+    if (l === "ta") return m.nameTa || m.nameEn;
+    const tr = L.itemLabel(m.nameTa, l);
+    return tr && tr !== m.nameTa ? tr : (m.nameEn || m.nameTa);
+  }
+  function renderItemHints() {
+    if (LEGACY_DEFAULTS) return; // older test fixture keeps the old "இட்லி 5" hints
+    const l = curLang();
+    const first = (state.settings.menu || []).find((m) => String(m.nameTa || m.nameEn || "").trim());
+    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला" };
+    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या" };
+    const loc = first ? itemHintName(first, l) + " 2" : NEUTRAL[l] || NEUTRAL.en;
+    const enTxt = first ? (first.nameEn || first.nameTa) + " 2" : NEUTRAL.en;
+    const hint = document.getElementById("micHint");
+    if (hint) {
+      hint.setAttribute("data-dyn", "1");
+      hint.classList.toggle("mh-neutral", !first);
+      const line = (SAY[l] || SAY.en) + ": " + loc;
+      hint.innerHTML = '<span class="ta">' + escapeHtml(line) + "</span>" + (l === "en" ? "" : '<span class="en">' + escapeHtml("Say: " + enTxt) + "</span>");
+    }
+    const q = document.getElementById("quickEntry");
+    if (q) {
+      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल" };
+      const ex = first ? loc + " · 50" : (ITEM[l] || "item") + " 2 · 50";
+      const exEn = first ? enTxt + " · 50" : "item 2 · 50";
+      q.setAttribute("placeholder", l === "en" ? (first ? ex : "item name + quantity · 50") : ex + " / " + exEn);
+    }
+  }
+  function renderMenuEmpty() {
+    const el = document.getElementById("menuEmpty");
+    if (!el) return;
+    el.hidden = !(state.tab === "Today" && !(state.settings.menu || []).length);
+  }
+  function addFirstItem() {
+    if (gated("settings", {}, addFirstItem, "settings")) return;
+    openSettings();
+    openSetGroupFor("menuEditor");
+    document.getElementById("addMenuItem").click();
+    setTimeout(() => {
+      const ins = document.querySelectorAll('#menuEditor input[data-k="nameTa"]');
+      const last = ins[ins.length - 1];
+      if (last) { try { last.scrollIntoView({ block: "center" }); } catch (e) { /* ignore */ } last.focus(); }
+    }, 80);
+  }
+  function useTeaMenu() {
+    const prev = (state.settings.menu || []).map((m) => ({ ...m }));
+    state.settings.menu = L.defaultMenu();
+    saveStore();
+    render();
+    state.undoEntry = null;
+    state.undoAction = { kind: "settings", prev: { menu: prev } };
+    toast(S("டீ கடை மெனு போட்டாச்சு ✓ (6 பொருள்)", "Tea stall menu added ✓ (6 items)"), { undo: true });
   }
   function renderProfileNudge() {
     const el = document.getElementById("profileNudge");
@@ -13179,7 +13268,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   }
   function saveProfile() {
     const shop = L.cleanProfileText(document.getElementById("pfShop").value, 60);
-    state.settings.shopName = shop || DEFAULT_SHOP_TA;
+    state.settings.shopName = shop || (LEGACY_DEFAULTS ? DEFAULT_SHOP_TA : "");
     state.settings.ownerName = L.cleanProfileText(document.getElementById("pfOwner").value, 40);
     state.settings.shopPlace = L.cleanProfileText(document.getElementById("pfPlace").value, 60);
     state.settings.shopPhoto = L.cleanShopPhoto(state.pfDraft && state.pfDraft.photo);
@@ -13237,6 +13326,18 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     try { rec.start(); } catch (e) { if (btn) btn.classList.remove("rec-on"); }
   }
   function bindV195() {
+    // v19.6: empty item list → "Add your item" / "Use tea stall menu"
+    const mea = document.getElementById("menuEmptyAdd");
+    if (mea) mea.addEventListener("click", addFirstItem);
+    const met = document.getElementById("menuEmptyTea");
+    if (met) met.addEventListener("click", useTeaMenu);
+    const snm = document.getElementById("shopName");
+    if (snm) snm.addEventListener("click", () => { if (!simpleOn() && snm.classList.contains("shop-ph")) openProfile(); });
+    // v19.6: one-tap Simple ⇄ Full screen chip (going to Full uses the same PIN gate as ☰ More → Full screen)
+    const cf = document.getElementById("chipFull");
+    if (cf) cf.addEventListener("click", () => moreAction("classic"));
+    const cs = document.getElementById("chipSimple");
+    if (cs) cs.addEventListener("click", () => { state.settings.simpleUI = true; saveStore(); render(); toast(S("எளிய திரை ✓", "Simple screen ✓")); });
     const spb = document.getElementById("shopProfileBtn");
     if (spb) spb.addEventListener("click", () => openProfile());
     const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
@@ -13486,7 +13587,9 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     });
     const sub = document.querySelector("header.top .sub");
     if (sub && String(state.settings.shopSub || "").trim()) sub.textContent = String(state.settings.shopSub).trim();
+    else if (sub && state.settings.newDefaultsV196) sub.textContent = ""; // v19.6: no tea-stall sub title on a new phone
     else if (sub) sub.textContent = l === "ta" ? "இட்லி • தோசை • டீ — Mumbai" : [itemName("இட்லி"), itemName("தோசை"), itemName("டீ")].join(" • ") + " — Mumbai";
+    renderItemHints();
     const mic = document.getElementById("micLabel");
     if (mic && !state.listening) syncMicLabel();
     syncTheme();
@@ -14236,6 +14339,14 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     "A street or landmark is enough — no full address needed": T("गली या पहचान की जगह काफ़ी है — पूरा पता नहीं चाहिए", "गल्ली किंवा खूण पुरेशी — पूर्ण पत्ता नको"),
     "Say your shop name and your name": T("अपनी दुकान का नाम और अपना नाम बोलिए", "तुमच्या दुकानाचे नाव आणि तुमचे नाव सांगा"),
     "Shop profile — name, place, photo": T("दुकान की जानकारी — नाम, जगह, फ़ोटो", "दुकानाची माहिती — नाव, ठिकाण, फोटो"),
+    "Simple screen": T("आसान स्क्रीन", "सोपी स्क्रीन"),
+    "Simple screen ✓": T("आसान स्क्रीन ✓", "सोपी स्क्रीन ✓"),
+    "What do you sell?": T("आप क्या बेचते हैं?", "तुम्ही काय विकता?"),
+    "Add your item": T("+ अपना सामान जोड़ें", "+ तुमचा माल जोडा"),
+    "Use tea stall menu": T("☕ चाय दुकान मेनू लगाएँ", "☕ चहा दुकान मेनू टाका"),
+    "Tea stall menu added ✓ (6 items)": T("चाय दुकान मेनू लग गया ✓ (6 चीज़ें)", "चहा दुकान मेनू आला ✓ (6 वस्तू)"),
+    "Vada pav, Medical, Tea stall…": T("वड़ा पाव, मेडिकल, चाय दुकान…", "वडा पाव, मेडिकल, चहा दुकान…"),
+    "e.g. Vada pav, Medical, Tea stall, Chinese": T("जैसे: वड़ा पाव, मेडिकल, चाय दुकान, चाइनीज़", "उदा: वडा पाव, मेडिकल, चहा दुकान, चायनीज"),
     "More colours": T("और रंग", "आणखी रंग"),
   };
   const api = { DICT };
@@ -14253,7 +14364,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
-  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.5-preview";</script>
+  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.6-preview";</script>
   <script>
   /* v13: practice shop for the guided demo (index.html?demo=1&lang=ta). Uses an in-memory store, so real data is never read or written. */
   (function () {
@@ -15766,6 +15877,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     .mic-hint { grid-column: 1 / -1; grid-row: 2; align-items: center !important; text-align: center; margin: 2px 0 0; }
     .mic-hint .ta { font-size: 17px; font-weight: 700; color: var(--ink); }
     .mic-hint .en { font-size: 11.5px; color: var(--muted); }
+    .mic-hint.mh-neutral .ta { font-size: 15px; white-space: nowrap; } /* v19.6: neutral hint stays on one line at 360px */
     body.simple.not-today .mic-hint, body:not(.simple) .mic-hint, body:not(.simple) .type-toggle { display: none; }
     .type-toggle { grid-column: 1 / -1; grid-row: 3; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); color: var(--coffee); font-weight: 800; margin-top: 4px; box-shadow: none; }
     html[data-theme="dark"] .type-toggle { color: #fff; }
@@ -16087,6 +16199,35 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     .g-form .lab { display: block; margin: 6px 0 4px; font-weight: 800; }
     .g-form-note { font-size: 13px; color: var(--muted); margin-top: 6px; }
     @media (max-width: 340px) { .shop-av { width: 40px; height: 40px; margin-right: 8px; } }
+    /* ===== v19.6 preview: one-tap Simple ⇄ Full screen chip on the Today header ===== */
+    .screen-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; min-height: 34px; padding: 2px 9px 2px 7px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font-weight: 800; font-size: 12.5px; line-height: 1.1; cursor: pointer; white-space: nowrap; }
+    .screen-chip .sc-ico { font-size: 14px; }
+    .screen-chip .bi { align-items: flex-start; }
+    .screen-chip .ta { font-size: 12.5px; }
+    .screen-chip .en { font-size: 9.5px !important; color: var(--muted) !important; }
+    .screen-chip:active { transform: scale(.95); }
+    /* v19.6: greeting moves under the shop name / place; row 2 = [screen chip] … [colour dots] */
+    body.simple .head-id .greet { font-size: 13px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; line-height: 1.25; }
+    body.simple .head-id .greet .g-en { font-size: 11px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+    body.simple .head-row2 { gap: 6px; }
+    .head-row-full { display: flex; justify-content: flex-end; margin-top: 6px; }
+    body.simple .head-row-full, body:not(.on-today) .head-row-full, body:not(.on-today) #chipFull { display: none !important; }
+    body.worker-mode #chipFull, body.worker-mode #chipSimple, body.worker-mode .head-row-full { display: none !important; }
+    html[data-theme="dark"] .screen-chip { box-shadow: 0 0 0 1px var(--glow-line), 0 0 12px -2px var(--glow-soft); border-color: transparent; }
+    @media (max-width: 370px) { .screen-chip { padding: 2px 7px 2px 5px; gap: 2px; } .screen-chip .ta { font-size: 12px; } .screen-chip .sc-ico { font-size: 12.5px; } body.simple .head-row2 { gap: 4px; } }
+    @media (max-width: 340px) { .screen-chip .sc-ico { display: none; } .screen-chip { padding: 2px 8px; } }
+    /* ===== v19.6 preview: no assumed shop — name placeholder + empty item card ===== */
+    #shopName.shop-ph { color: var(--muted); cursor: pointer; }
+    #shopName.shop-ph .ta { font-size: .82em; text-decoration: underline dotted; text-underline-offset: 4px; }
+    #shopName.shop-ph .en { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .g-form .g-ex { font-size: 12.5px; color: var(--muted); margin: -4px 0 6px; }
+    .menu-empty { background: var(--paper); border-radius: 18px; padding: 14px; margin: 4px 0 14px; box-shadow: var(--shadow); display: grid; gap: 10px; text-align: center; }
+    .menu-empty[hidden] { display: none !important; }
+    .menu-empty .mem-t { align-items: center; font-weight: 800; font-size: 16px; color: var(--ink); }
+    .menu-empty .mem-add { min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 800; width: 100%; }
+    .menu-empty .mem-tea { min-height: 46px; border-radius: 14px; font-size: 15px; font-weight: 700; width: 100%; }
+    html[data-theme="dark"] .menu-empty { box-shadow: 0 0 0 1px var(--glow-line), 0 0 18px -2px var(--glow-soft) !important; }
+    body.worker-mode #menuEmpty { display: none !important; }
 </style>
 </head>
 <body>
@@ -16098,6 +16239,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
           <div class="kicker bi"><span class="ta">கடை கணக்கு</span><span class="en">Kadai Tracker</span></div>
           <h1 id="shopName">இட்லி தோசை டீ கடை</h1>
           <div class="shop-place simple-only" id="shopPlaceLine" data-user hidden></div>
+          <div class="greet simple-only" id="greetLine"></div>
           <div class="sub">இட்லி • தோசை • டீ — Mumbai</div>
         </div>
         <div class="head-btns">
@@ -16110,13 +16252,16 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         </div>
       </div>
       <div class="head-row2 simple-only">
-        <div class="greet" id="greetLine"></div>
+        <button type="button" class="screen-chip" id="chipFull" data-screen-to="full" aria-label="முழு திரை / Full screen" data-i18n-aria="முழு திரை|Full screen"><span class="sc-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
         <div class="color-dots" id="colorDots" role="group" aria-label="நிறம் / Colour" data-i18n-aria="நிறம்|Colour">
           <button type="button" class="cdot" data-accent="green" aria-label="பச்சை / Green"><i></i></button>
           <button type="button" class="cdot" data-accent="purple" aria-label="ஊதா / Purple"><i></i></button>
           <button type="button" class="cdot" data-accent="blue" aria-label="நீலம் / Blue"><i></i></button>
           <button type="button" class="cdot more" id="colorMore" aria-label="மேலும் நிறங்கள் / More colours" data-i18n-aria="மேலும் நிறங்கள்|More colours" aria-haspopup="dialog"><i>+</i></button>
         </div>
+      </div>
+      <div class="head-row-full" id="headRowFull">
+        <button type="button" class="screen-chip" id="chipSimple" data-screen-to="simple" aria-label="எளிய திரை / Simple screen" data-i18n-aria="எளிய திரை|Simple screen"><span class="sc-ico" aria-hidden="true">✨</span><span class="bi"><span class="ta">எளிய திரை</span><span class="en">Simple screen</span></span></button>
       </div>
     </header>
 
@@ -16282,6 +16427,11 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       </div>
       <div class="menu-grid" id="menuGrid"></div>
 
+      <div class="menu-empty" id="menuEmpty" hidden>
+        <div class="mem-t bi"><span class="ta">உங்க கடையில என்ன விக்கிறீங்க?</span><span class="en">What do you sell?</span></div>
+        <button type="button" class="ok mem-add" id="menuEmptyAdd"><span class="bi" style="align-items:center"><span class="ta">+ உங்க பொருள் சேருங்க</span><span class="en">Add your item</span></span></button>
+        <button type="button" class="ghost mem-tea" id="menuEmptyTea"><span class="bi" style="align-items:center"><span class="ta">☕ டீ கடை மெனு போடு</span><span class="en">Use tea stall menu</span></span></button>
+      </div>
       <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
       <div class="filter-bar" id="filterBar" hidden></div>
       <div id="entryList"></div>
@@ -16840,7 +16990,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">App-ஆ போடு</span><span class="en">Install app</span></span></button>
       <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
     </div>
-    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.5 preview</span></div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.6 preview</span></div>
   </div>
 
   <!-- v19.5: colour sheet (the "+" dot on Today) — same setting as Settings → Theme -->
@@ -22053,6 +22203,41 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/require\("\.\/ui-v195"\)/.test(fs195.readFileSync(path195.join(__dirname, "ui-smoke.js"), "utf8")), "v19.5: ui-smoke runs the v19.5 checks");
 }
 
+// ================= v19.6 preview: Simple ⇄ Full screen chip =================
+{
+  const fs6 = require("fs"), path6 = require("path");
+  const src6 = fs6.readFileSync(path6.join(__dirname, "..", "index.src.html"), "utf8");
+  const app6 = fs6.readFileSync(path6.join(__dirname, "..", "app.js"), "utf8");
+  const { DICT } = require("../i18n.js");
+  assert(/id="chipFull"[^>]*>[\s\S]{0,200}முழு திரை<\/span><span class="en">Full screen</.test(src6), "v19.6: Full screen chip (ta + English line)");
+  assert(/id="chipSimple"[^>]*>[\s\S]{0,200}எளிய திரை<\/span><span class="en">Simple screen</.test(src6), "v19.6: Simple screen chip (ta + English line)");
+  assert(/chipFull"\)[\s\S]{0,120}moreAction\("classic"\)/.test(app6), "v19.6: Full chip reuses the PIN-gated More → Full screen action");
+  assert(/body\.worker-mode #chipFull, body\.worker-mode #chipSimple/.test(src6), "v19.6: chips hidden in worker view");
+  for (const k of ["Full screen", "Simple screen", "Simple screen ✓"]) assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.6 hi/mr for: " + k);
+  assert(/require\("\.\/ui-v196"\)/.test(fs6.readFileSync(path6.join(__dirname, "ui-smoke.js"), "utf8")), "v19.6: ui-smoke runs ui-v196");
+}
+
+// ================= v19.6 preview (2): a new phone does not assume a tea stall =================
+{
+  const fs7 = require("fs"), path7 = require("path");
+  const L7 = require("../logic.js");
+  const app7 = fs7.readFileSync(path7.join(__dirname, "..", "app.js"), "utf8");
+  const src7 = fs7.readFileSync(path7.join(__dirname, "..", "index.src.html"), "utf8");
+  const { DICT } = require("../i18n.js");
+  for (const t of ["சமோசா 2 20", "இட்லி 3", "மருந்து 150", "டீ 10 UPI"]) {
+    let r = null, err = null;
+    try { r = L7.parseCommand(t, { menu: [] }); } catch (e) { err = e; }
+    assert(!err && r && r.ok, "v19.6: parser works with an empty item list: " + t + (err ? " " + err.message : ""));
+  }
+  assert(L7.computeTotals([], "2026-12-15").income === 0, "v19.6: totals with no entries / no items");
+  assertEqual(L7.normalizeMenu(undefined).length, 6, "v19.6: an old phone without a saved menu still gets the 6 old items");
+  assert(/fresh = !LEGACY_DEFAULTS && !localStorage\.getItem\(STORE_KEY\) && !localStorage\.getItem\(SETTINGS_KEY\)/.test(app7), "v19.6: only a phone with no saved data gets the new defaults");
+  assert(/parsed\.newDefaultsV196 && Array\.isArray\(parsed\.menu\) && !parsed\.menu\.length \? \[\]/.test(app7), "v19.6: an empty item list stays empty after reload");
+  assert(/id="menuEmptyAdd"/.test(src7) && /id="menuEmptyTea"/.test(src7), "v19.6: empty item card markup");
+  for (const k of ["Add your shop name", "What do you sell?", "Add your item", "Use tea stall menu", "Tea stall menu added ✓ (6 items)", "Vada pav, Medical, Tea stall…"]) assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.6 hi/mr for: " + k);
+  assert(/__KADAI_LEGACY_DEFAULTS__ = true/.test(fs7.readFileSync(path7.join(__dirname, "ui-smoke.js"), "utf8")), "v19.6: older UI suites keep the old fixture via the harness flag");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
@@ -22140,6 +22325,9 @@ const server = http.createServer((req, res) => {
     const np = rawBrowser.newPage.bind(rawBrowser);
     rawBrowser.newPage = async (...a) => {
       const pg = await np(...a);
+      // v19.6: a new phone starts with no shop name and no items; the older suites were written for the old fixture
+      // (default name + 6 tea-stall items), so every harness page gets it unless a test sets the flag back to false (ui-v196).
+      await pg.evaluateOnNewDocument(() => { window.__KADAI_LEGACY_DEFAULTS__ = true; });
       const close = pg.close.bind(pg);
       pg.close = async (o) => { try { await pg.goto("about:blank", { timeout: 5000 }); } catch (e) { /* closing anyway */ } return close(o); };
       return pg;
@@ -22147,7 +22335,7 @@ const server = http.createServer((req, res) => {
   }
   // v19: the app opens on the new simple screen. The older modules (v8 … v18.2) test the full screen, which is still one
   // Settings switch away, so every page they open gets window.__KADAI_CLASSIC__ = true. ui-v19 uses rawBrowser (simple screen).
-  const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; }); return pg; };
+  const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; window.__KADAI_LEGACY_DEFAULTS__ = true; }); return pg; };
   const wrapCtx = (c) => new Proxy(c, { get(t, k) {
     if (k === "newPage") return async (...a) => markClassic(await t.newPage(...a));
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
@@ -22159,7 +22347,7 @@ const server = http.createServer((req, res) => {
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
   // v19.4: the simple screen (no classic switch) with the one-time guide / what's-new suppressed; ui-v194 uses rawBrowser to see them
-  const markNoIntro = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_NO_INTRO__ = true; }); return pg; };
+  const markNoIntro = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_NO_INTRO__ = true; window.__KADAI_LEGACY_DEFAULTS__ = true; }); return pg; };
   const wrapNoIntro = (c) => new Proxy(c, { get(t, k) {
     if (k === "newPage") return async (...a) => markNoIntro(await t.newPage(...a));
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
@@ -22171,9 +22359,9 @@ const server = http.createServer((req, res) => {
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
   { // v19.5: --from=ui-v14 runs that module and every later one (quick re-run after a failure); --only-v195 runs only the v19.5 checks
-    const MODS = ["ui-v10", "ui-v11", "ui-v12", "ui-v13", "ui-v14", "ui-v15", "ui-v16", "ui-v17", "ui-v18", "ui-v181", "ui-v182", "ui-v19", "ui-v191", "ui-v192", "ui-v193", "ui-v194", "ui-v1941", "ui-v195"];
+    const MODS = ["ui-v10", "ui-v11", "ui-v12", "ui-v13", "ui-v14", "ui-v15", "ui-v16", "ui-v17", "ui-v18", "ui-v181", "ui-v182", "ui-v19", "ui-v191", "ui-v192", "ui-v193", "ui-v194", "ui-v1941", "ui-v195", "ui-v196"];
     const fromArg = process.argv.find((x) => x.startsWith("--from="));
-    const pick = process.argv.includes("--only-v195") ? ["ui-v195"] : fromArg ? MODS.slice(Math.max(0, MODS.indexOf(fromArg.slice(7)))) : null;
+    const pick = process.argv.includes("--only-v196") ? ["ui-v196"] : process.argv.includes("--only-v195") ? ["ui-v195"] : fromArg ? MODS.slice(Math.max(0, MODS.indexOf(fromArg.slice(7)))) : null;
     if (pick) {
       for (const m of pick) {
         const simple = /^ui-v19/.test(m);
@@ -23129,6 +23317,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v195").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v196").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
@@ -25508,6 +25697,255 @@ module.exports.run = async function run(ctx) {
   }
   assert(errs.length === 0, "v19.5: no JS errors: " + errs.join(" | "));
   console.log("v19.5 preview UI checks passed");
+};
+
+==================== FILE: tests/ui-v196.js ====================
+"use strict";
+/* v19.6 preview: one-tap Simple ⇄ Full screen chip on the Today header.
+   Simple: "🧰 முழு திரை / Full screen" next to the colour dots → full screen (same PIN gate as ☰ More → Full screen).
+   Full: "✨ எளிய திரை / Simple screen" on the Today header → back to simple, saved, short toast.
+   Hidden in worker view; English line under ta / hi / mr, not doubled in English; fits 360px. */
+const fs = require("fs");
+const path = require("path");
+module.exports.run = async function run(ctx) {
+  const { rawBrowser, assert } = ctx;
+  const url = ctx.url;
+  const FN = fs.readFileSync(path.join(__dirname, "en-audit-fn.js"), "utf8");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const errs = [];
+  const SETTINGS = "kadai-tracker-settings-v3";
+  const C = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e) return false; e.click(); return true; }, sel);
+  const vis = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); if (!e || e.closest("[hidden]")) return false; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden"; }, sel);
+  const settings = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), SETTINGS);
+  const simple = (p) => p.evaluate(() => document.body.classList.contains("simple"));
+  async function open(lang, extra) {
+    const p = await rawBrowser.newPage();
+    await p.setViewport({ width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    p.setDefaultTimeout(9000);
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(url, { waitUntil: "networkidle0" });
+    await p.evaluate((S, lang, extra) => { localStorage.clear(); localStorage.setItem(S, JSON.stringify(Object.assign({ lang, guideSeen: true, introV194: true, profileAsked: true, enSubV1941: true, lastBackup: new Date().toISOString(), shopName: "முருகன் டீ கடை", ownerName: "முருகன்" }, extra || {}))); }, SETTINGS, lang, extra);
+    await p.reload({ waitUntil: "networkidle0" });
+    await sleep(400);
+    return p;
+  }
+  const fits = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); const r = e.getBoundingClientRect(); const row = e.parentElement.getBoundingClientRect(); return { ok: r.left >= 0 && r.right <= innerWidth && document.documentElement.scrollWidth <= innerWidth && r.height <= 44, oneLine: Math.round(r.top) >= Math.round(row.top) - 1 && Math.round(r.bottom) <= Math.round(row.bottom) + 1, r: [Math.round(r.left), Math.round(r.right), Math.round(r.height)], sw: document.documentElement.scrollWidth }; }, sel);
+  const auditChip = (p, sel) => p.evaluate(FN + '("' + sel + '")');
+
+  for (const lang of ["ta", "hi", "mr"]) {
+    const p = await open(lang);
+    assert(await simple(p), "v19.6 (" + lang + "): starts on the simple screen");
+    assert(await vis(p, "#chipFull") && !(await vis(p, "#chipSimple")), "v19.6 (" + lang + "): simple screen shows the Full screen chip only");
+    const f = await fits(p, "#chipFull");
+    assert(f.ok && f.oneLine, "v19.6 (" + lang + "): chip fits 360px in the dots row, no wrap / overflow: " + JSON.stringify(f));
+    const dots = await p.evaluate(() => { const d = document.getElementById("colorDots").getBoundingClientRect(); return d.right <= innerWidth && d.left > document.getElementById("chipFull").getBoundingClientRect().right - 1; });
+    assert(dots, "v19.6 (" + lang + "): colour dots still fully on screen, right of the chip");
+    const t = await p.$eval("#chipFull", (b) => b.innerText);
+    assert(/Full screen/.test(t) && (lang !== "ta" || /முழு திரை/.test(t)), "v19.6 (" + lang + "): chip text with English line: " + t);
+    let miss = await auditChip(p, "#chipFull");
+    assert(miss.length === 0, "v19.6 (" + lang + "): English line under the chip: " + JSON.stringify(miss));
+    // no PIN → straight to the full screen
+    await C(p, "#chipFull"); await sleep(400);
+    assert(!(await simple(p)) && (await settings(p)).simpleUI === false, "v19.6 (" + lang + "): chip → full screen (saved)");
+    assert(await vis(p, "#chipSimple") && !(await vis(p, "#chipFull")), "v19.6 (" + lang + "): full screen shows the Simple screen chip");
+    const f2 = await fits(p, "#chipSimple");
+    assert(f2.ok, "v19.6 (" + lang + "): Simple chip fits 360px: " + JSON.stringify(f2));
+    miss = await auditChip(p, "#chipSimple");
+    assert(miss.length === 0, "v19.6 (" + lang + "): English line under the Simple chip: " + JSON.stringify(miss));
+    await C(p, '.tabbar [data-tab="Kadan"], [data-tab="Kadan"]'); await sleep(300);
+    assert(!(await vis(p, "#chipSimple")), "v19.6 (" + lang + "): chip only on Today");
+    await p.evaluate(() => { const b = document.querySelector('[data-tab="Today"]'); if (b) b.click(); }); await sleep(300);
+    await C(p, "#chipSimple"); await sleep(400);
+    assert((await simple(p)) && (await settings(p)).simpleUI === true, "v19.6 (" + lang + "): Simple chip → simple screen (saved)");
+    const toast = await p.evaluate(() => { const t = document.getElementById("toast"); return t ? t.innerText : ""; });
+    assert(/Simple screen/.test(toast), "v19.6 (" + lang + "): short toast: " + toast);
+    await p.reload({ waitUntil: "networkidle0" }); await sleep(300);
+    assert(await simple(p), "v19.6 (" + lang + "): simple kept after reload");
+    // More item and Settings checkbox still there
+    assert(await p.evaluate(() => !!document.querySelector('#moreList [data-more="classic"]') && !!document.getElementById("setSimpleUI")), "v19.6: More → Full screen and the Settings switch are kept");
+    await p.close();
+  }
+  // English UI: one line, not doubled
+  {
+    const p = await open("en");
+    const t = await p.evaluate(() => [...document.querySelectorAll("#chipFull .ta, #chipFull .en")].filter((e) => e.getClientRects().length && getComputedStyle(e).display !== "none").map((e) => e.textContent.trim()));
+    assert(t.length === 1 && /Full screen/.test(t[0]), "v19.6 en: chip shows 'Full screen' once: " + JSON.stringify(t));
+    await p.close();
+  }
+  // PIN: worker view hides the chip; a forced tap asks for the PIN like ☰ More → Full screen
+  {
+    const p = await open("ta");
+    await C(p, "#btnSettings"); await p.waitForSelector("#settings:not([hidden])");
+    await p.evaluate(() => document.querySelectorAll("details.set-group").forEach((d) => { d.open = true; }));
+    await C(p, "#btnPinSet"); await p.waitForSelector("#pinModal:not([hidden])");
+    const pin = async (d) => { for (const k of d) await p.evaluate((k) => document.querySelector('#pinPad [data-pk="' + k + '"]').click(), k); await sleep(380); };
+    await pin("1234"); await pin("1234");
+    await p.waitForSelector("#pinViewSetup:not([hidden])");
+    await p.select("#pinQSel", "mother");
+    await p.evaluate(() => { const e = document.getElementById("pinASet"); e.value = "Lakshmi"; e.dispatchEvent(new Event("input", { bubbles: true })); });
+    await C(p, "#pinSetupSave"); await p.waitForFunction(() => document.getElementById("pinModal").hidden);
+    await C(p, "#closeSettings"); await sleep(200);
+    await C(p, "#btnLock"); await sleep(300);
+    assert(await p.evaluate(() => document.body.classList.contains("worker-mode")), "v19.6: worker view on");
+    assert(!(await vis(p, "#chipFull")) && !(await vis(p, "#chipSimple")), "v19.6 worker view: no screen chip");
+    await C(p, "#chipFull"); await sleep(300);
+    assert(await vis(p, "#pinModal") && (await simple(p)), "v19.6: going full asks for the PIN first (same gate as ☰ More)");
+    await pin("1234"); await sleep(400);
+    assert(!(await simple(p)) && (await settings(p)).simpleUI === false, "v19.6: right PIN → full screen");
+    await p.close();
+  }
+
+  /* ===== v19.6 part 2: a new phone does not assume an idli / dosa / tea stall ===== */
+  const ENTRIES = "kadai-tracker-v3";
+  async function freshPhone(lang, opts) {
+    opts = opts || {};
+    const p = await rawBrowser.newPage();
+    await p.evaluateOnNewDocument(() => { window.__KADAI_LEGACY_DEFAULTS__ = false; }); // the real new-phone defaults
+    await p.setViewport({ width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    p.setDefaultTimeout(9000);
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(url, { waitUntil: "networkidle0" });
+    await p.evaluate(() => localStorage.clear());
+    await p.reload({ waitUntil: "networkidle0" });
+    await p.waitForSelector("#langFirst:not([hidden])");
+    await p.evaluate((l) => document.querySelector('[data-firstlang="' + l + '"]').click(), lang);
+    await sleep(500);
+    if (opts.keepWizard) return p;
+    await p.evaluate(() => { const w = document.getElementById("shopFirst"); if (w && !w.hidden) document.getElementById("wizSkip").click(); });
+    await sleep(400);
+    if (opts.keepGuide) return p;
+    await p.evaluate(() => { const g = document.getElementById("guide"); if (g && !g.hidden) document.getElementById("guideSkip").click(); });
+    await sleep(400);
+    await p.evaluate(() => { const t = document.getElementById("toast"); if (t) t.classList.remove("show"); });
+    return p;
+  }
+  const noOverflow = (p) => p.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: innerWidth, bad: [...document.querySelectorAll("header *, #menuEmpty *")].filter((e) => e.getClientRects().length && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map((e) => e.id || e.className).slice(0, 5) }));
+  for (const lang of ["ta", "hi", "mr"]) {
+    const p = await freshPhone(lang);
+    const st = await settings(p);
+    assert(st.shopName === "" && Array.isArray(st.menu) && st.menu.length === 0 && st.newDefaultsV196 === true, "v19.6 fresh (" + lang + "): no shop name, no items saved: " + JSON.stringify({ n: st.shopName, m: (st.menu || []).length, f: st.newDefaultsV196 }));
+    const h = await p.evaluate(() => ({ ph: document.getElementById("shopName").classList.contains("shop-ph"), t: document.getElementById("shopName").innerText, av: document.getElementById("shopAvLetter").textContent }));
+    assert(h.ph && /Add your shop name/.test(h.t) && !/இட்லி|Idli|इडली/.test(h.t) && h.av === "🏪", "v19.6 fresh (" + lang + "): header placeholder + 🏪: " + JSON.stringify(h));
+    if (lang === "ta") assert(/உங்க கடை பெயர் போடுங்க/.test(h.t), "v19.6 fresh: Tamil placeholder wording");
+    const hint = await p.evaluate(() => ({ t: document.getElementById("micHint").innerText, q: document.getElementById("quickEntry").placeholder }));
+    assert(/Say: item name \+ quantity/.test(hint.t) && !/இட்லி|Idli|इडली/i.test(hint.t + hint.q) && /[A-Za-z]{3}/.test(hint.q), "v19.6 fresh (" + lang + "): neutral voice / type hints with English: " + JSON.stringify(hint));
+    if (lang === "ta") assert(/சொல்லுங்க: பொருள் \+ எண்ணிக்கை/.test(hint.t), "v19.6 fresh: Tamil neutral hint");
+    assert(await vis(p, "#menuEmpty") && await vis(p, "#menuEmptyAdd") && await vis(p, "#menuEmptyTea"), "v19.6 fresh (" + lang + "): empty item card with Add your item + Use tea stall menu");
+    let miss = await p.evaluate(FN + '("body")');
+    assert(miss.length === 0, "v19.6 fresh (" + lang + "): English line under every word: " + JSON.stringify(miss.slice(0, 6)));
+    const ph = await p.evaluate(() => [...document.querySelectorAll("#shopName .en, #menuEmpty .en")].filter((e) => e.getClientRects().length).map((e) => e.textContent));
+    assert(ph.includes("Add your shop name") && ph.includes("Add your item") && ph.includes("Use tea stall menu"), "v19.6 fresh (" + lang + "): English lines present: " + JSON.stringify(ph));
+    const o = await noOverflow(p);
+    assert(o.sw <= 360 && o.bad.length === 0, "v19.6 fresh (" + lang + "): no overflow at 360px: " + JSON.stringify(o));
+    if (lang === "ta") {
+      // the share / summary text has no tea-stall name
+      const share = await p.evaluate(() => window.KadaiLogic.daySummaryTextLang([], "2026-12-15", "", "ta", {}));
+      assert(!/இட்லி தோசை/.test(share), "v19.6 fresh: summary text has no default shop name");
+      // header tap opens the shop profile
+      await C(p, "#headId"); await sleep(300);
+      assert(await vis(p, "#profileSheet"), "v19.6 fresh: tapping the placeholder opens the shop profile");
+      assert(await p.evaluate(() => document.getElementById("pfAvLetter").textContent === "🏪" && document.getElementById("pfShop").value === ""), "v19.6 fresh: profile has an empty name and 🏪");
+      await C(p, "#closeProfileSheet"); await sleep(250);
+      // typed / voice parsing works with an empty item list
+      await C(p, "#btnTypeToggle"); await sleep(200);
+      await p.evaluate(() => { const q = document.getElementById("quickEntry"); q.value = "சமோசா 2 20"; document.getElementById("quickBtn").click(); }); await sleep(700);
+      // a new item the app does not know yet: it asks "income or expense?" (same as before v19.6) — tap Income
+      await p.evaluate(() => { const b = document.querySelector('[data-kind="income"]'); if (b) b.click(); }); await sleep(600);
+      const e1 = await p.evaluate((E) => JSON.parse(localStorage.getItem(E) || "[]").filter((e) => !e.deleted), ENTRIES);
+      assert(e1.length === 1 && e1[0].amount > 0, "v19.6 fresh: a typed sale saves with an empty item list: " + JSON.stringify(e1.map((e) => [e.item, e.amount])));
+      const ti = (await p.$eval("#totIncome", (e) => e.textContent)).trim();
+      assert(/₹/.test(ti) && ti !== "₹0", "v19.6 fresh: totals update: " + ti + " " + JSON.stringify(e1));
+      // tea stall menu in one tap, with Undo
+      await p.evaluate(() => { const t = document.getElementById("toast"); if (t) t.classList.remove("show"); });
+      await C(p, "#menuEmptyTea"); await sleep(400);
+      let m = (await settings(p)).menu;
+      assert(m.length === 6 && m.map((x) => x.id).join(",") === "idli,dosa,vada,pongal,tea,coffee" && m[0].price === 10, "v19.6: Use tea stall menu loads the 6 items with prices");
+      assert(!(await vis(p, "#menuEmpty")), "v19.6: card goes away once there are items");
+      const h2 = await p.evaluate(() => ({ t: document.getElementById("micHint").innerText, q: document.getElementById("quickEntry").placeholder }));
+      assert(/சொல்லுங்க: இட்லி 2/.test(h2.t) && /Say: Idli 2/.test(h2.t) && /இட்லி 2/.test(h2.q) && /Idli 2/.test(h2.q), "v19.6: hints use the shop's first item: " + JSON.stringify(h2));
+      assert(await vis(p, "#toastUndo"), "v19.6: tea menu toast offers Undo");
+      await C(p, "#toastUndo"); await sleep(400);
+      assert((await settings(p)).menu.length === 0 && await vis(p, "#menuEmpty"), "v19.6: Undo takes the tea menu away again");
+      await p.reload({ waitUntil: "networkidle0" }); await sleep(400);
+      assert((await settings(p)).menu.length === 0 && await vis(p, "#menuEmpty"), "v19.6: an empty item list stays empty after reload (no idli / dosa sneaking back)");
+      await C(p, "#menuEmptyTea"); await sleep(300);
+      await p.reload({ waitUntil: "networkidle0" }); await sleep(400);
+      assert((await settings(p)).menu.length === 6, "v19.6: the tea menu is kept after reload");
+      // typed item from the menu still parses by name
+      await C(p, "#btnTypeToggle"); await sleep(200);
+      await p.evaluate(() => { const q = document.getElementById("quickEntry"); q.value = "இட்லி 3"; document.getElementById("quickBtn").click(); }); await sleep(700);
+      const e2 = await p.evaluate((E) => JSON.parse(localStorage.getItem(E) || "[]").filter((e) => !e.deleted), ENTRIES);
+      assert(e2.some((e) => e.amount === 30), "v19.6: once items exist, 'இட்லி 3' uses the ₹10 price: " + JSON.stringify(e2.map((e) => [e.item, e.amount])));
+    }
+    await p.close();
+  }
+  // Add your item → Settings item editor with a new empty row
+  {
+    const p = await freshPhone("ta");
+    await C(p, "#menuEmptyAdd"); await sleep(400);
+    assert(await vis(p, "#settings") && await p.evaluate(() => document.querySelectorAll('#menuEditor input[data-k="nameTa"]').length === 1 && document.activeElement && document.activeElement.getAttribute("data-k") === "nameTa"), "v19.6: Add your item opens the item editor with one new row, cursor in the name");
+    await p.close();
+  }
+  // full screen on a new phone: placeholder + card too, placeholder opens the profile
+  {
+    const p = await freshPhone("ta");
+    await C(p, "#chipFull"); await sleep(500);
+    assert(!(await simple(p)) && await vis(p, "#menuEmpty") && await p.evaluate(() => document.getElementById("shopName").classList.contains("shop-ph")), "v19.6 fresh full screen: placeholder name + empty item card");
+    const miss = await p.evaluate(FN + '("header, #menuEmpty")');
+    assert(miss.length === 0, "v19.6 fresh full screen: English lines: " + JSON.stringify(miss));
+    const o = await noOverflow(p);
+    assert(o.sw <= 360 && o.bad.length === 0, "v19.6 fresh full screen: no overflow at 360px: " + JSON.stringify(o));
+    await C(p, "#shopName"); await sleep(300);
+    assert(await vis(p, "#profileSheet"), "v19.6 fresh full screen: tapping the placeholder opens the shop profile");
+    await p.close();
+  }
+  // first-run: the wizard does not pre-pick the tea stall; the guide name step shows mixed examples
+  {
+    const p = await freshPhone("ta", { keepWizard: true });
+    const w = await p.evaluate(() => ({ on: [...document.querySelectorAll("#wizGrid [data-tpl].on")].map((b) => b.getAttribute("data-tpl")), ph: document.getElementById("wizName").placeholder }));
+    assert(w.on.length === 0 && /Vada pav/.test(w.ph) && /மெடிக்கல்/.test(w.ph), "v19.6 wizard: nothing pre-chosen, mixed name examples: " + JSON.stringify(w));
+    await p.evaluate(() => { document.getElementById("wizName").value = "ராஜா மெடிக்கல்"; document.getElementById("wizStart").click(); }); await sleep(500);
+    const st = await settings(p);
+    assert(st.shopName === "ராஜா மெடிக்கல்" && st.menu.length === 0, "v19.6 wizard Start with only a name: name saved, still no items: " + JSON.stringify({ n: st.shopName, m: st.menu.length }));
+    await p.close();
+    const q = await freshPhone("ta", { keepGuide: true });
+    await q.waitForSelector("#guide:not([hidden])");
+    for (let i = 0; i < 3; i++) { await C(q, "#guideNext"); await sleep(250); }
+    const g = await q.evaluate(() => ({ v: document.getElementById("gShop").value, ph: document.getElementById("gShop").placeholder, ex: (document.querySelector("#gForm .g-ex") || {}).innerText || "" }));
+    assert(/வடா பாவ்/.test(g.ex) && /e\.g\. Vada pav, Medical, Tea stall/.test(g.ex), "v19.6 guide name step: examples line with English: " + g.ex);
+    const gm = await q.evaluate(FN + '("#guide")');
+    assert(gm.length === 0, "v19.6 guide name step: English lines: " + JSON.stringify(gm));
+    assert(g.v === "" && /வடா பாவ், மெடிக்கல், டீ கடை/.test(g.ph) && /Vada pav, Medical, Tea stall/.test(g.ph), "v19.6 guide name step: empty with mixed examples: " + JSON.stringify(g));
+    await q.close();
+  }
+  // existing phones: nothing changes in the saved data
+  {
+    const p = await rawBrowser.newPage();
+    await p.evaluateOnNewDocument(() => { window.__KADAI_LEGACY_DEFAULTS__ = false; });
+    await p.setViewport({ width: 360, height: 800, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(url, { waitUntil: "networkidle0" });
+    // (a) an old phone with the built-in name + built-in items (menu saved as the old default)
+    const oldMenu = [{ id: "idli", nameTa: "இட்லி", nameEn: "Idli", price: 12, unit: "எண்ணிக்கை", costPrice: 3.5 }, { id: "tea", nameTa: "டீ", nameEn: "Tea", price: 10, unit: "கிளாஸ்", costPrice: 4 }];
+    await p.evaluate((S, E, menu) => { localStorage.clear(); localStorage.setItem(S, JSON.stringify({ lang: "ta", shopName: "இட்லி தோசை டீ கடை", menu, guideSeen: true, introV194: true, profileAsked: true, enSubV1941: true, wizardDone: true, lastBackup: new Date().toISOString() })); localStorage.setItem(E, JSON.stringify([{ id: "x1", type: "income", date: new Date(Date.now() - 3 * 3600000).toLocaleDateString("en-CA", { timeZone: "Asia/Calcutta" }), item: "இட்லி", qty: 2, unit: "", unitPrice: 12, amount: 24, payMode: "cash", customerName: "", vehicleNo: "", note: "", createdAt: new Date().toISOString() }])); }, SETTINGS, ENTRIES, oldMenu);
+    await p.reload({ waitUntil: "networkidle0" }); await sleep(400);
+    let st = await settings(p);
+    assert(st.shopName === "இட்லி தோசை டீ கடை" && JSON.stringify(st.menu.map((m) => [m.id, m.price])) === JSON.stringify([["idli", 12], ["tea", 10]]) && !st.newDefaultsV196, "v19.6 existing phone: saved name + items untouched: " + JSON.stringify({ n: st.shopName, m: st.menu.map((m) => m.id) }));
+    assert(!(await vis(p, "#menuEmpty")), "v19.6 existing phone: no empty-item card");
+    assert(await p.evaluate(() => document.body.classList.contains("simple") && !!document.querySelector("#entryList .row") && document.querySelector("#entryList .row").getClientRects().length > 0), "v19.6 existing phone with items (simple screen, tiles hidden): today's entries shown, no empty card");
+    assert(/சொல்லுங்க: இட்லி 2/.test(await p.$eval("#micHint", (e) => e.innerText)), "v19.6 existing phone: voice hint from its own first item");
+    assert(await p.evaluate(() => document.getElementById("shopName").classList.contains("shop-ph")), "v19.6 existing phone with the old built-in name: shown as 'Add your shop name' (stored value kept)");
+    // (b) an old phone that never saved a menu keeps the 6 built-in items
+    await p.evaluate((S) => { const s = JSON.parse(localStorage.getItem(S)); delete s.menu; s.shopName = "Raja Vadapav"; localStorage.setItem(S, JSON.stringify(s)); }, SETTINGS);
+    await p.reload({ waitUntil: "networkidle0" }); await sleep(400);
+    st = await settings(p);
+    assert(await p.evaluate(() => document.getElementById("shopName").textContent === "Raja Vadapav"), "v19.6 existing phone: own shop name shown as is");
+    const n = await p.evaluate(() => { try { return window.KadaiLogic.normalizeMenu(undefined).length; } catch (e) { return -1; } });
+    assert(n === 6, "v19.6 existing phone without a saved menu still gets the 6 old items (normalizeMenu unchanged)");
+    await p.close();
+  }
+  assert(errs.length === 0, "v19.6: no JS errors: " + errs.join(" | "));
+  console.log("v19.6 screen-chip checks passed");
 };
 
 ==================== FILE: tests/en-audit-fn.js ====================
