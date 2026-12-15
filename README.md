@@ -105,6 +105,13 @@ One sentence can record both a spend and a sale (for example "30 ruva kazhi 50 v
 - **Food pictures:** idli, dosa, vada, parotta, pongal, appam, poori, tea and coffee get a small inline-SVG picture in the entry list, the entry form and the menu / price list (matched by name in Tamil / English / Hindi / Marathi); other items show a neutral icon. Works offline.
 - The user manual (in the app and `help.html`) explains both, and follows the theme. Tests: `node tests/ui-smoke.js --only-v14`.
 
+## v19.4.1 — a small English line under every word
+
+Every Tamil / Hindi / Marathi label, button, title, toast, card, dialog and placeholder now shows a small English line (or "… / English" in a hint). Missing before: "4 பேர்" on the They-owe-me card (now "4 people" under it), the saved toast and its UPI → Cash / Undo buttons, the slim "Back up" link, the language button (now "அ" + "Lang"), the person page (credit / cash badges, "18:40 · கடன் விற்பனை", "தரணும் ₹200", "எண் இல்லை"), the Credit timeline rows, the voice review line, the summary's top-items list, stock units, the first-run guide pictures, the manual's Close / Share / Print buttons and the typing hints (quick box, Credit box, Sale / Expense form, staff name, stock).
+- **Old phones:** v19 – v19.3 switched the English lines OFF on the simple screen by default and saved that, so every phone that used them had them off. v19.4.1 turns them back ON once (`enSubV1941`); switching them off after the update is kept. English screen: no second line.
+- **Allowed without English:** numbers, ₹ amounts, dates and names the owner typed (people, own items, the shop name, the words the mic heard) — marked `data-user`.
+- **Tests:** `tests/en-audit-fn.js` (the rule), `tests/ui-v1941.js` (36 screens / states × ta, hi, mr + migration + self-check), `node tests/ui-smoke.js --only-v1941`.
+
 ## v19.4 — calm redesign (previews 1–7, released)
 
 Minimal, voice-first, big numbers, few words, Tamil first with a small grey English line (Settings → "English sub-labels"), 5 colours (Green default, Blue, Purple, Brown, Maroon) × day / night, tactile press, a ding + spoken confirmation after every save.

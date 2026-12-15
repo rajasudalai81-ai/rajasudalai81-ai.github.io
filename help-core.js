@@ -510,6 +510,8 @@
     if (lang !== "en") h += '<div class="kh-e">' + esc(o.en) + "</div>";
     return h;
   }
+  /** v19.4.1: button / badge words with a small English line under them (Tamil / Hindi / Marathi). */
+  function btx(o, lang) { return esc(plain(o, lang)) + (lang !== "en" && o && o.en && o.en !== plain(o, lang) ? '<span class="kh-be">' + esc(o.en) + "</span>" : ""); }
   function plain(o, lang) { return (o && (o[lang] || o.en)) || ""; }
   function byId(id) { for (var i = 0; i < SECTIONS.length; i++) if (SECTIONS[i].id === id) return SECTIONS[i]; return null; }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -545,6 +547,7 @@
     ".kh-wrap{padding:12px;max-width:760px;margin:0 auto}",
     ".kh-intro{background:var(--kh-warn);border:2px solid var(--kh-warnline);border-radius:16px;padding:12px;margin:12px 0}",
     ".kh-m{font-size:20px;line-height:1.5;font-weight:700}",
+    ".kh-be{display:block;font-size:11.5px;font-weight:600;line-height:1.2;margin-top:1px}",
     ".kh-e{font-size:13.5px;line-height:1.4;color:var(--kh-muted);font-weight:500;margin-top:1px}",
     ".kh-card{background:var(--kh-paper);border:2px solid var(--kh-line);border-radius:18px;padding:12px;margin:10px 0;display:flex;gap:12px;align-items:center}",
     ".kh-ic{font-size:34px;width:46px;text-align:center;flex:none}",
@@ -638,8 +641,8 @@
       h += "</ol>";
     }
     if (sec.qa) sec.qa.forEach(function (q) { h += '<div class="kh-qa"><div class="kh-q">' + tx(q.q, lang) + '</div><div class="kh-a">' + tx(q.a, lang) + "</div></div>"; });
-    (sec.tips || []).forEach(function (tp) { h += '<div class="kh-tip"><div class="kh-tag">' + esc(plain(UI.tip, lang)) + "</div>" + tx(tp, lang) + "</div>"; });
-    if (sec.demo && !o.noWatch) h += '<div class="kh-btns kh-noprint"><button type="button" class="kh-btn pri" data-watch="' + sec.id + '">' + esc(plain(UI.watch, lang)) + "</button></div>";
+    (sec.tips || []).forEach(function (tp) { h += '<div class="kh-tip"><div class="kh-tag">' + btx(UI.tip, lang) + "</div>" + tx(tp, lang) + "</div>"; });
+    if (sec.demo && !o.noWatch) h += '<div class="kh-btns kh-noprint"><button type="button" class="kh-btn pri" data-watch="' + sec.id + '">' + btx(UI.watch, lang) + "</button></div>";
     return h + "</article>";
   }
 
@@ -671,30 +674,30 @@
     var inApp = ctx.mode === "app";
     if (inApp) {
       var back = v.name === "read" ? UI.back : UI.close;
-      h += '<div class="kh-top"><button type="button" class="kh-btn" data-act="' + (v.name === "read" ? "home" : "close") + '">' + esc(plain(back, lang)) + "</button><h2>" + tx(v.name === "read" ? byId(v.id).title : UI.title, lang) + "</h2></div>";
+      h += '<div class="kh-top"><button type="button" class="kh-btn" data-act="' + (v.name === "read" ? "home" : "close") + '">' + btx(back, lang) + "</button><h2>" + tx(v.name === "read" ? byId(v.id).title : UI.title, lang) + "</h2></div>";
       h += langsHtml(lang);
       h += '<div class="kh-wrap">';
       if (v.name === "home") {
         h += '<div class="kh-intro">' + tx(UI.intro, lang) + "</div>";
         SECTIONS.forEach(function (sec, i) {
           h += '<div class="kh-card"><div class="kh-ic">' + sec.icon + '</div><div class="kh-body"><div class="kh-m">' + (i + 1) + ". " + esc(plain(sec.title, lang)) + "</div>" + (lang !== "en" ? '<div class="kh-e">' + esc(sec.title.en) + "</div>" : "") +
-            '<div class="kh-btns"><button type="button" class="kh-btn sm" data-read="' + sec.id + '">' + esc(plain(UI.read, lang)) + "</button>" +
-            (sec.demo ? '<button type="button" class="kh-btn sm pri" data-watch="' + sec.id + '">' + esc(plain(UI.watch, lang)) + "</button>" : "") + "</div></div></div>";
+            '<div class="kh-btns"><button type="button" class="kh-btn sm" data-read="' + sec.id + '">' + btx(UI.read, lang) + "</button>" +
+            (sec.demo ? '<button type="button" class="kh-btn sm pri" data-watch="' + sec.id + '">' + btx(UI.watch, lang) + "</button>" : "") + "</div></div></div>";
         });
-        h += '<div class="kh-btns"><a class="kh-btn" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="' + esc(helpUrl() + "?lang=" + lang) + '">' + esc(plain(UI.printable, lang)) + '</a><button type="button" class="kh-btn" data-act="share">' + esc(plain(UI.share, lang)) + '</button></div><div class="kh-note" id="kh-msg" role="status"></div>';
+        h += '<div class="kh-btns"><a class="kh-btn" style="text-decoration:none;display:inline-flex;align-items:center" target="_blank" rel="noopener" href="' + esc(helpUrl() + "?lang=" + lang) + '">' + btx(UI.printable, lang) + '</a><button type="button" class="kh-btn" data-act="share">' + btx(UI.share, lang) + '</button></div><div class="kh-note" id="kh-msg" role="status"></div>';
       } else {
         var sec = byId(v.id);
         h += sectionHtml(sec, lang, {});
-        h += '<div class="kh-btns"><button type="button" class="kh-btn" data-act="home">' + esc(plain(UI.back, lang)) + "</button></div>";
+        h += '<div class="kh-btns"><button type="button" class="kh-btn" data-act="home">' + btx(UI.back, lang) + "</button></div>";
       }
       h += "</div>";
     } else {
-      h += '<div class="kh-top"><h2>' + tx(UI.pageTitle, lang) + '</h2><button type="button" class="kh-btn" data-act="print">' + esc(plain(UI.print, lang)) + '</button><button type="button" class="kh-btn" data-act="share">' + esc(plain(UI.share, lang)) + "</button></div>";
+      h += '<div class="kh-top"><h2>' + tx(UI.pageTitle, lang) + '</h2><button type="button" class="kh-btn" data-act="print">' + btx(UI.print, lang) + '</button><button type="button" class="kh-btn" data-act="share">' + btx(UI.share, lang) + "</button></div>";
       h += langsHtml(lang);
-      h += '<div class="kh-wrap"><div class="kh-note" id="kh-msg" role="status">' + esc(plain(UI.pageSub, lang)) + "</div>";
+      h += '<div class="kh-wrap"><div class="kh-note" id="kh-msg" role="status">' + btx(UI.pageSub, lang) + "</div>";
       h += '<div class="kh-intro">' + tx(UI.intro, lang) + "</div>";
-      h += '<div class="kh-toc kh-noprint"><div class="kh-tag">' + esc(plain(UI.contents, lang)) + "</div>" + SECTIONS.map(function (s, i) { return '<a href="#kh-s-' + s.id + '">' + s.icon + " " + (i + 1) + ". " + esc(plain(s.title, lang)) + "</a>"; }).join("") + "</div>";
-      h += '<a class="kh-btn kh-noprint" style="text-decoration:none;display:inline-flex;align-items:center" href="index.html">' + esc(plain(UI.openApp, lang)) + "</a>";
+      h += '<div class="kh-toc kh-noprint"><div class="kh-tag">' + btx(UI.contents, lang) + "</div>" + SECTIONS.map(function (s, i) { return '<a href="#kh-s-' + s.id + '">' + s.icon + " " + (i + 1) + ". " + btx(s.title, lang) + "</a>"; }).join("") + "</div>";
+      h += '<a class="kh-btn kh-noprint" style="text-decoration:none;display:inline-flex;align-items:center" href="index.html">' + btx(UI.openApp, lang) + "</a>";
       SECTIONS.forEach(function (sec) { h += sectionHtml(sec, lang, {}); });
       h += "</div>";
     }
@@ -865,7 +868,7 @@
     ov.className = "kh-pl kh";
     ov.setAttribute("role", "dialog");
     ov.setAttribute("aria-modal", "true");
-    ov.innerHTML = '<div class="kh-pl-h"><button type="button" class="kh-btn" data-pl="close" aria-label="' + esc(plain(UI.close, L)) + '">✕</button><div class="kh-pt">' + esc(plain(sec.title, L)) + '<br><span class="kh-badge">' + esc(plain(UI.practice, L)) + "</span></div></div>" +
+    ov.innerHTML = '<div class="kh-pl-h"><button type="button" class="kh-btn" data-pl="close" aria-label="' + esc(plain(UI.close, L)) + '">✕</button><div class="kh-pt">' + btx(sec.title, L) + '<br><span class="kh-badge">' + btx(UI.practice, L) + "</span></div></div>" +
       '<div class="kh-pl-f"><iframe title="demo" allow=""></iframe></div><div class="kh-pl-c" id="kh-cap" aria-live="polite"></div>' +
       '<div class="kh-pl-b"><div class="kh-prog"><i></i></div><div class="kh-ctl"><button type="button" class="kh-btn" data-pl="prev" aria-label="' + esc(plain(UI.prev, L)) + '">⏮</button>' +
       '<button type="button" class="kh-btn pri" data-pl="play" aria-label="' + esc(plain(UI.pause, L)) + '">⏸</button><button type="button" class="kh-btn" data-pl="next" aria-label="' + esc(plain(UI.next, L)) + '">⏭</button>' +
@@ -953,7 +956,7 @@
     function finish() {
       P.playing = false; setPlayBtn();
       var w = win(); if (w) try { clearHl(w.document); } catch (e) { /* ignore */ }
-      cap.innerHTML = '<div class="kh-m">' + esc(plain(UI.finished, L)) + '</div><div style="margin-top:8px"><button type="button" class="kh-btn pri" data-pl="replay">' + esc(plain(UI.replay, L)) + "</button></div>";
+      cap.innerHTML = '<div class="kh-m">' + btx(UI.finished, L) + '</div><div style="margin-top:8px"><button type="button" class="kh-btn pri" data-pl="replay">' + btx(UI.replay, L) + "</button></div>";
       note.textContent = "";
     }
     async function run(from) {
@@ -977,7 +980,7 @@
       P.applied = 0;
       var ok = await load();
       if (P.dead) return;
-      if (!ok) { cap.innerHTML = '<div class="kh-m">' + esc(plain(UI.demoFail, L)) + "</div>"; P.playing = false; setPlayBtn(); return; }
+      if (!ok) { cap.innerHTML = '<div class="kh-m">' + btx(UI.demoFail, L) + "</div>"; P.playing = false; setPlayBtn(); return; }
       var w = win();
       for (var k = 0; k < i; k++) { runDo(w, sec.steps[k]["do"], L); P.applied = k + 1; await sleep(60); }
       await sleep(250);
@@ -1010,11 +1013,11 @@
       else if (k === "snd") {
         P.speak = canSpeak() ? !P.speak : false; setSndBtn();
         if (!P.speak) stopSpeech();
-        else { var v = voiceFor(L); note.textContent = v.ok ? "" : plain(UI.noVoice, L); }
+        else { var v = voiceFor(L); note.innerHTML = v.ok ? "" : btx(UI.noVoice, L); }
       }
     });
     if (!canSpeak()) btnSnd.style.display = "none";
-    else { var v0 = voiceFor(L); if (!v0.ok) { P.speak = false; note.textContent = plain(UI.noVoice, L); } }
+    else { var v0 = voiceFor(L); if (!v0.ok) { P.speak = false; note.innerHTML = btx(UI.noVoice, L); } }
     setPlayBtn(); setSndBtn();
     showCaption(0);
     restartAt(0, true);
