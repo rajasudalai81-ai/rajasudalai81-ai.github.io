@@ -3101,7 +3101,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   for (const k of ["summary", "shop", "people", "due", "date", "backup", "settings", "help", "theme", "install", "classic"]) assert(html.indexOf('data-more="' + k + '"') >= 0, "v19 More item " + k);
   // nothing removed: the old Today controls are still in the page (full screen + More reach them)
   for (const id of ["btnHelp", "btnTheme", "btnSettings", "navShop", "navSummary", "btnPeople", "btnAdd", "btnIncome", "btnExpense", "dateInput", "dueStrip", "payLine", "menuPaySeg", "personCard", "langTog"]) assert(html.indexOf('id="' + id + '"') >= 0, "v19 still present: " + id);
-  assert(/simpleUI: true/.test(app) && /shakeVoice: false/.test(app) && /simpleEnSub: false/.test(app), "v19 settings defaults (simple ON, shake OFF, English lines OFF on the simple screen)");
+  assert(/simpleUI: true/.test(app) && /shakeVoice: false/.test(app) && /simpleEnSub: true/.test(app), "v19 settings defaults (simple ON, shake OFF; v19.4.1: English lines ON on the simple screen)");
   assert(/shakeVoice: !!\(parsed && parsed\.shakeVoice === true\)/.test(app) && /simpleUI: !\(parsed && parsed\.simpleUI === false\)/.test(app), "v19 settings load");
   assert(/works only while|Works only while/.test(html) && /மட்டுமே வேலை செய்யும்/.test(html), "v19: honest 'only while the app is open' text");
   for (const k of ["More", "Reports — week, month, cash box", "Another day", "Backup & restore", "Full screen — all buttons", "Simple screen — only the must-haves", "Shake the phone for voice entry", "Gave · Kadan", "Got money", "Install as an app"])
@@ -3111,6 +3111,41 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   const fq = HC.SECTIONS.find((x) => x.id === "faq").qa.find((q) => /shake/i.test(q.q.en));
   assert(fq && /only while the app is open/.test(fq.a.en), "v19 FAQ: shake works only while the app is open");
   for (const lang of ["en", "hi", "mr"]) assert(!/[\u0B80-\u0BFF]/.test(fq.q[lang] + fq.a[lang]), "v19 FAQ (" + lang + "): no Tamil");
+}
+
+// ===== v19.4.1: a small English line under every Tamil / Hindi / Marathi word =====
+{
+  const fs1941 = require("fs"), path1941 = require("path");
+  const app = fs1941.readFileSync(path1941.join(__dirname, "..", "app.js"), "utf8");
+  const html = fs1941.readFileSync(path1941.join(__dirname, "..", "index.src.html"), "utf8");
+  const hc = fs1941.readFileSync(path1941.join(__dirname, "..", "help-core.js"), "utf8");
+  const { DICT } = require("../i18n.js");
+  // default ON for new phones, and a one-time switch back ON for phones that got simpleEnSub:false from the v19 – v19.3 default
+  assert(/simpleEnSub: true/.test(app) && !/simpleEnSub: false/.test(app), "v19.4.1: English lines default ON on the simple screen");
+  assert(/enSubV1941: true/.test(app) && /simpleEnSub: parsed && !parsed\.enSubV1941 \? true :/.test(app) && /showEnSub: parsed && !parsed\.enSubV1941 \? true :/.test(app), "v19.4.1: one-time ON for older phones, a later OFF choice is kept");
+  assert(/function enSubOn\(\) \{ return simpleOn\(\) \? state\.settings\.simpleEnSub !== false : state\.settings\.showEnSub !== false; \}/.test(app), "v19.4.1: enSubOn treats a missing setting as ON");
+  // CSS no longer hides the English line on the toast, the backup link or the row labels
+  for (const re of [/body\.simple #toastMsg \.en[,\s{]/, /#toastPay \.pc-sw \.en \{ display: none/, /#toastUndo \.en \{ display: none/, /#backupNow \.en[^{]*\{ display: none/, /\.row \.pay \.en, \.row \.tl \.en \{ display: none/, /\.row-sub \.tl \.en \{ display: none/])
+    assert(!re.test(html), "v19.4.1: English line not hidden by " + re);
+  // fixed spots
+  assert(/<span class="tw-sub">' \+ HN\("பேர்", "people", t\.receivableCount/.test(app), "v19.4.1: '4 பேர்' on the They-owe-me card has '4 people' under it");
+  assert(/function txKindHtml\(t\)/.test(app) && /function balWordHtml\(p\)/.test(app) && /function itemHtml\(item\)/.test(app) && /function unitHtml\(u\)/.test(app), "v19.4.1: person / timeline / summary / stock words carry English");
+  assert(/TL\("கடன்", "Credit"\) : mode === "owe" \? TL\("கொடுக்கணும்", "To pay"\)/.test(app), "v19.4.1: credit / cash badges carry English");
+  assert(/H\("எண் இல்லை", "No number saved"\)/.test(app), "v19.4.1: 'No number saved' line");
+  assert(/class="en-sub lq-en">Lang</.test(html), "v19.4.1: 'Lang' under the language glyph");
+  assert(/function btx\(o, lang\)/.test(hc) && /btx\(back, lang\)/.test(hc) && /btx\(UI\.share, lang\)/.test(hc), "v19.4.1: help buttons carry English");
+  // placeholders: every Tamil / Hindi / Marathi hint has English words
+  const ph = app.slice(app.indexOf("const PLACEHOLDERS = {"), app.indexOf("};", app.indexOf("const PLACEHOLDERS = {")));
+  const rows = [...ph.matchAll(/(ta|hi|mr): "([^"]*)"/g)];
+  assert(rows.length >= 39, "v19.4.1: placeholder rows found: " + rows.length);
+  for (const m of rows) assert(/[A-Za-z]{2,}/.test(m[2]), "v19.4.1: placeholder has English: " + m[2]);
+  for (const m of html.matchAll(/placeholder="([^"]*[\u0B80-\u0BFF][^"]*)"/g)) assert(/[A-Za-z]{2,}/.test(m[1]), "v19.4.1: static placeholder has English: " + m[1]);
+  // every English string used by HN / txKindHtml / balWordHtml has hi + mr
+  for (const k of ["people", "entries", "owes me", "I owe", "settled", "No number saved", "Credit sale", "Gave", "Got", "Payment received", "Bought on credit", "Credit", "To pay", "Cash", "Saved", "Undo", "Close day", "Idli 5"])
+    assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.4.1 hi/mr for: " + k);
+  // the browser audit is wired in
+  assert(fs1941.existsSync(path1941.join(__dirname, "en-audit-fn.js")) && fs1941.existsSync(path1941.join(__dirname, "ui-v1941.js")), "v19.4.1: English-line audit files present");
+  assert(/require\("\.\/ui-v1941"\)/.test(fs1941.readFileSync(path1941.join(__dirname, "ui-smoke.js"), "utf8")), "v19.4.1: ui-smoke runs the English-line audit");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

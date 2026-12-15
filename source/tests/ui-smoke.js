@@ -68,8 +68,20 @@ const server = http.createServer((req, res) => {
   const rawBrowser = await puppeteer.launch({
     executablePath: "/usr/bin/google-chrome",
     headless: "new",
-    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"]
+    args: ["--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage"],
+    dumpio: !!process.env.UI_DUMPIO
   });
+  // v19.4.1: this Chrome (157) stops opening new tabs ("Target.createTarget: Session with given id not found") after ~10 tabs were
+  // closed while the app's service worker controlled them; leaving the page first (about:blank) before closing avoids it.
+  {
+    const np = rawBrowser.newPage.bind(rawBrowser);
+    rawBrowser.newPage = async (...a) => {
+      const pg = await np(...a);
+      const close = pg.close.bind(pg);
+      pg.close = async (o) => { try { await pg.goto("about:blank", { timeout: 5000 }); } catch (e) { /* closing anyway */ } return close(o); };
+      return pg;
+    };
+  }
   // v19: the app opens on the new simple screen. The older modules (v8 … v18.2) test the full screen, which is still one
   // Settings switch away, so every page they open gets window.__KADAI_CLASSIC__ = true. ui-v19 uses rawBrowser (simple screen).
   const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; }); return pg; };
@@ -95,6 +107,10 @@ const server = http.createServer((req, res) => {
     if (k === "defaultBrowserContext") return () => wrapNoIntro(t.defaultBrowserContext());
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
+  if (process.argv.includes("--only-v1941")) {
+    await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+    await rawBrowser.close(); server.close(); console.log("v19.4.1 only: passed"); return;
+  }
   if (process.argv.includes("--only-v194")) {
     await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.4 only: passed"); return;
@@ -1035,6 +1051,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v192").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v193").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
