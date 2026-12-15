@@ -107,6 +107,19 @@ const server = http.createServer((req, res) => {
     if (k === "defaultBrowserContext") return () => wrapNoIntro(t.defaultBrowserContext());
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
+  { // v19.5: --from=ui-v14 runs that module and every later one (quick re-run after a failure); --only-v195 runs only the v19.5 checks
+    const MODS = ["ui-v10", "ui-v11", "ui-v12", "ui-v13", "ui-v14", "ui-v15", "ui-v16", "ui-v17", "ui-v18", "ui-v181", "ui-v182", "ui-v19", "ui-v191", "ui-v192", "ui-v193", "ui-v194", "ui-v1941", "ui-v195"];
+    const fromArg = process.argv.find((x) => x.startsWith("--from="));
+    const pick = process.argv.includes("--only-v195") ? ["ui-v195"] : fromArg ? MODS.slice(Math.max(0, MODS.indexOf(fromArg.slice(7)))) : null;
+    if (pick) {
+      for (const m of pick) {
+        const simple = /^ui-v19/.test(m);
+        await require("./" + m).run(simple ? { browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump } : { browser, url, assert, SHOTS, root, LIVE_URL, bump });
+        console.log(m + " passed");
+      }
+      await rawBrowser.close(); server.close(); console.log("selected UI suites passed: " + pick.join(", ")); return;
+    }
+  }
   if (process.argv.includes("--only-v1941")) {
     await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
     await rawBrowser.close(); server.close(); console.log("v19.4.1 only: passed"); return;
@@ -1052,6 +1065,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v193").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v195").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();

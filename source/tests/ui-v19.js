@@ -71,7 +71,8 @@ module.exports.run = async function run(ctx) {
   const click = (page, sel) => page.evaluate((s) => { const b = document.querySelector(s); b.scrollIntoView({ block: "center" }); b.click(); }, sel);
   // clutter = visible, on-screen interactive / text blocks on the Today screen (tabbar included), not counting menu tiles or entry rows
   const clutter = (page) => page.evaluate(() => {
-    const sel = "header button, header .kicker, header .sub, .sys-banner:not([hidden]), #dueStrip, #workerRibbon, .date-bar, #bizHint, .totals .tot, #payLine, #stockAlert, #panelToday button:not(#menuGrid button):not(#entryList button):not(#addMenu button), #addMenu button, #panelToday input, #panelToday h2, #voicePanel .lang-tog button, #liveBox, #personCard, .tabbar button";
+    // v19.5: the 3 colour dots + "+" count as one picker (#colorDots); the round shop photo is part of the shop name, not a control
+    const sel = "header button:not(.cdot):not(#shopAv), #colorDots, header .kicker, header .sub, .sys-banner:not([hidden]), #dueStrip, #workerRibbon, .date-bar, #bizHint, .totals .tot, #payLine, #stockAlert, #panelToday button:not(#menuGrid button):not(#entryList button):not(#addMenu button), #addMenu button, #panelToday input, #panelToday h2, #voicePanel .lang-tog button, #liveBox, #personCard, .tabbar button";
     let n = 0;
     for (const e of document.querySelectorAll(sel)) {
       const r = e.getBoundingClientRect(); const cs = getComputedStyle(e);

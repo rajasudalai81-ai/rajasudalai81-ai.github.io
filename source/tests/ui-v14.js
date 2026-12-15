@@ -55,8 +55,8 @@ module.exports.run = async function run(ctx) {
     await fresh(p, "ta");
     assert((await attrs(p)) === "light/light/green", "v14: a new / existing user starts in Light + Brown (v19.4: the new green look): " + (await attrs(p)));
     assert((await saved(p)) === null, "v14: nothing is saved until you choose");
-    assert((await css(p, "header.top", "backgroundImage"))=== "none" && (await css(p, "body", "backgroundColor")) === "rgb(234, 244, 238)", "v14: default colours are the new ones (flat header, soft green page)");
-    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#126B4A", "v14: browser bar colour = the green header colour");
+    assert((await css(p, "header.top", "backgroundImage"))=== "none" && (await css(p, "body", "backgroundColor")) === "rgb(234, 245, 239)", "v14: default colours are the new ones (flat header, soft green page)");
+    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#1A7F4B", "v14: browser bar colour = the green header colour");
     assert(await visible(p, "#btnTheme") && (await p.$eval("#btnTheme", (b) => b.textContent)) === "🌙", "v14: a 🌙 button is on the Today header");
     assert(await p.evaluate(() => { const a = [...document.querySelectorAll(".head-btns button")].map((b) => b.id); return a.indexOf("btnTheme") === a.indexOf("btnHelp") + 1; }), "v14: 🌙 sits right next to the ? help button");
     assert(await p.evaluate(() => { const r = document.querySelector("header.top h1").getBoundingClientRect(); return r.width > 90; }), "v14: the shop name still has room next to the header buttons");
@@ -67,8 +67,8 @@ module.exports.run = async function run(ctx) {
     await click(p, "#btnTheme");
     assert((await attrs(p)) === "dark/dark/green", "v14: one tap = dark: " + (await attrs(p)));
     assert((await p.$eval("#btnTheme", (b) => b.textContent)) === "☀️", "v14: the button turns into ☀️");
-    assert((await css(p, "body", "backgroundColor")) === "rgb(7, 19, 14)", "v14: dark page colour applied");
-    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#14704F", "v14: browser bar colour follows dark");
+    assert((await css(p, "body", "backgroundColor")) === "rgb(5, 10, 7)", "v14: dark page colour applied");
+    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#13653E", "v14: browser bar colour follows dark");
     const s1 = await saved(p);
     assert(s1 && s1.mode === "dark" && s1.accent === "green", "v14: the choice is saved");
     assert(await p.evaluate(() => !localStorage.getItem("kadai-tracker-settings-v3") || !/dark/.test(localStorage.getItem("kadai-tracker-settings-v3"))), "v14: theme is not inside settings / backups");
@@ -108,8 +108,8 @@ module.exports.run = async function run(ctx) {
     assert((await attrs(p)) === "dark/dark/green" && (await saved(p)).accent === "green", "v14: colour is independent of light/dark (dark + green)");
     await click(p, '[data-theme-mode="light"]');
     assert((await attrs(p)) === "light/light/green", "v14: back to light keeps green");
-    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#126B4A", "v14: green browser-bar colour in light");
-    assert(/rgb\(234, 244, 238\)/.test(await css(p, "body", "backgroundColor")), "v14: the page takes a soft green tint in light");
+    assert((await p.$eval('meta[name="theme-color"]', (m) => m.content)) === "#1A7F4B", "v14: green browser-bar colour in light");
+    assert(/rgb\(234, 245, 239\)/.test(await css(p, "body", "backgroundColor")), "v14: the page takes a soft green tint in light");
     await p.emulateMediaFeatures([{ name: "prefers-color-scheme", value: "dark" }]);
     await click(p, '[data-theme-mode="auto"]');
     await sleep(100);
@@ -243,7 +243,7 @@ module.exports.run = async function run(ctx) {
     await click(p, "#btnHelp");
     await p.waitForSelector("#help:not([hidden]) .kh-card");
     assert((await css(p, "#help .kh", "backgroundColor")) === "rgb(23, 17, 13)", "v14 help: the manual is dark in dark mode");
-    assert((await css(p, "#help .kh-top", "backgroundColor")) === "rgb(20, 112, 79)", "v14 help: manual header takes the theme colour (dark green)");
+    assert((await css(p, "#help .kh-top", "backgroundColor")) === "rgb(19, 101, 62)", "v14 help: manual header takes the theme colour (dark green)");
     assert((await scan(p, "#help", 4.5)).length === 0, "v14 help: menu text contrast (dark): " + JSON.stringify((await scan(p, "#help", 4.5)).slice(0, 3)));
     await p.screenshot({ path: path.join(root, "shot-v14-dark-help.png") });
     await click(p, '[data-read="setup"]');

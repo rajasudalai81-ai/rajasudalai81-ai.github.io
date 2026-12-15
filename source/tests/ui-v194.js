@@ -69,11 +69,11 @@ module.exports.run = async function run(ctx) {
     const full = await p.evaluate(() => { const r = document.getElementById("guide").getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), innerWidth, innerHeight]; });
     assert(full[0] >= full[2] - 1 && full[1] >= full[3] - 1, "v19.4 guide: it covers the whole screen " + JSON.stringify(full));
     const steps = [];
-    for (let i = 1; i <= 3; i++) {
+    for (let i = 1; i <= 4; i++) { // v19.5: a 4th step asks the shop name + owner name
       const s = await p.evaluate(() => ({ step: document.getElementById("guide").getAttribute("data-step"), ta: document.getElementById("guideTa").textContent, en: document.getElementById("guideEn").textContent, art: document.getElementById("guideArt").innerText.length + document.querySelectorAll("#guideArt svg, #guideArt div").length, dots: document.querySelectorAll("#guideDots i").length, on: document.querySelectorAll("#guideDots i.on").length, skip: !document.getElementById("guideSkip").hidden, next: document.getElementById("guideNextTa").textContent }));
       steps.push(s);
-      assert(s.step === String(i) && s.dots === 3 && s.on === 1 && s.art > 0, "v19.4 guide: step " + i + " of 3 with a picture and 3 dots: " + JSON.stringify(s));
-      if (i < 3) { assert(s.skip, "v19.4 guide: Skip is there on step " + i); await jsClick(p, "#guideNext"); await sleep(80); }
+      assert(s.step === String(i) && s.dots === 4 && s.on === 1 && s.art > 0, "v19.4 guide: step " + i + " of 4 with a picture and 4 dots: " + JSON.stringify(s));
+      if (i < 4) { assert(s.skip, "v19.4 guide: Skip is there on step " + i); await jsClick(p, "#guideNext"); await sleep(80); }
     }
     assert(/இட்லி 5/.test(steps[0].ta) && /Idli 5/.test(steps[0].en), "v19.4 guide 1: tap the mic, say Idli 5: " + steps[0].ta);
     assert(/திரும்பப் பெறு/.test(steps[1].ta) && /Undo/.test(steps[1].en), "v19.4 guide 2: Mistake? tap Undo: " + steps[1].ta);
@@ -81,7 +81,8 @@ module.exports.run = async function run(ctx) {
     assert(steps.every((s) => s.ta.length <= 40), "v19.4 guide: one short line each");
     const said = await p.evaluate(() => window.__said);
     assert(said.length >= 3 && said.some((t) => /இட்லி 5/.test(t)) && said.some((t) => /கணக்கு முடி/.test(t)) && said.every((t) => !/ \/ /.test(t)), "v19.4 guide: each step is spoken aloud, in Tamil only: " + JSON.stringify(said));
-    assert(!(await vis(p, "#guideSkip")), "v19.4 guide: no Skip on the last step (the big button says Let's start)");
+    assert(await vis(p, "#guideSkip") && /ஆரம்பி|start/i.test(await p.$eval("#guideNext", (b) => b.textContent)), "v19.5 guide: the last (shop name) step can be skipped; the big button says Let's start");
+    assert(/கடை பேர்/.test(steps[3].ta) && /shop name/i.test(steps[3].en), "v19.5 guide 4: say your shop name: " + steps[3].ta);
     await jsClick(p, "#guideNext");
     await p.waitForFunction(() => document.getElementById("guide").hidden);
     assert(!(await p.evaluate(() => document.body.classList.contains("guide-open"))), "v19.4 guide: closes after the last step");
