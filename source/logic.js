@@ -1313,7 +1313,7 @@
     if (e.direction || e.negative || e.category) return false;
     if (e.payMode === "credit") return false;
     if (!String(e.item || "").trim()) return false;
-    if (foodKey(e.item, e.itemEn) && !new RegExp(VADAPAV_RE.source, "i").test(String(e.item || "") + " " + String(e.itemEn || ""))) return false; // a dish the stall sells (idli, parotta, appam, poori …) is a known sale word
+    if (foodKey(e.item, e.itemEn)) return false; // a dish the stall sells (idli, parotta, appam, poori …) is a known sale word
     return true;
   }
   /** Split parsed entries: ready to save (known, explicit, or remembered) and pending (ask the owner). */
@@ -1531,7 +1531,7 @@
     { names: ["கடலை மாவு", "kadalai maavu", "besan", "बेसन"], nameTa: "கடலை மாவு", nameEn: "Besan", strict: true },
     { names: ["கரண்ட் பில்", "current bill", "light bill", "lightbill", "bijli bill", "bijli", "electricity", "mseb", "बिजली बिल", "बिजली", "लाइट बिल", "लाईट बिल", "वीज बिल", "वीजबिल", "वीज"], nameTa: "கரண்ட் பில்", nameEn: "Electricity bill", strict: true },
     { names: ["பேப்பர் கப்", "பேப்பர் பிளேட்", "paper cup", "paper cups", "paper plate", "paperkap", "पेपरकैप", "पत्रावळी", "पन्नी", "panni", "thaili", "थैली", "पिशवी", "pishvi", "carry bag", "கவர்", "plastic cover"], nameTa: "கவர் / கப்", nameEn: "Cups / covers", strict: true },
-    { names: ["பிரெட்", "பாவ்", "pav", "paav", "bread", "ब्रेड", "पाव", "पाँव"], nameTa: "பாவ் / பிரெட்", nameEn: "Pav / Bread", strict: true, not: /bhaji|भाजी|vada|வடா|வட\s*பாவ்|वडा|misal|मिसळ|usal|उसळ|sandwich|burger|\bbhurji\b/i },
+    { names: ["பிரெட்", "பாவ்", "pav", "paav", "bread", "ब्रेड", "पाव", "पाँव"], nameTa: "பாவ் / பிரெட்", nameEn: "Pav / Bread", strict: true, not: /bhaji|भाजी|vada|வடா|वडा|misal|मिसळ|usal|उसळ|sandwich|burger|\bbhurji\b/i },
     { names: ["ஆட்டோ", "டெம்போ", "auto", "tempo", "ऑटो", "रिक्षा", "टेम्पो"], nameTa: "ஆட்டோ", nameEn: "Auto / transport", strict: true },
     { names: ["இஞ்சி", "inji", "ginger", "adrak", "अदरक", "आलं"], nameTa: "இஞ்சி", nameEn: "Ginger", strict: true }
   ];
@@ -1560,8 +1560,7 @@
       for (const n of row.names) {
         const re = new RegExp(n.charCodeAt(0) < 128 ? "\\b" + escapeReg(n) + "\\b" : escapeReg(n), "i");
         // v18.1: rows marked strict (short Mumbai words like "pav", "dal", "auto") must match as whole words, never inside another word
-        if (row.strict && row.not && row.not.test(text)) continue; // e.g. "pav bhaji" / "vada pav" are dishes, not bread
-        if (row.id === "vada" && !isVadapavRow(row) && vadapavSpans(text).length && !/(?:^|\s)(?:vada|வடை)(?:\s|$)/i.test(text.replace(new RegExp(VADAPAV_RE.source, "gi"), " "))) continue; // v19.7
+        if (row.not && row.not.test(text)) continue; // e.g. "pav bhaji" / "vada pav" are dishes, not bread or vadai
         if (row.strict && n.charCodeAt(0) < 128) { if (re.test(lower) && (!best || n.length > best.len)) best = { row, len: n.length, raw: n }; continue; }
         if (row.strict && /[\u0900-\u097F]/.test(n)) {
           // Devanagari: whole word, or word + a case suffix (पावचे, पाव ला) — never inside another word (पावभाजी)
@@ -1599,7 +1598,9 @@
     for (const m of src) {
       const names = [m.nameTa, m.nameEn, m.id].filter(Boolean);
       if (extras[m.id]) names.push.apply(names, extras[m.id]);
-      list.push({ names, nameTa: m.nameTa, nameEn: m.nameEn, price: m.price, unit: m.unit, id: m.id, menu: true });
+      const rowObj = { names, nameTa: m.nameTa, nameEn: m.nameEn, price: m.price, unit: m.unit, id: m.id, menu: true };
+      if (m.id === "vada") rowObj.not = /vada\s*pa*v|வடா\s*பாவ்|वडा\s*पाव/i;
+      list.push(rowObj);
     }
     return list;
   }
@@ -1922,33 +1923,11 @@
     return list;
   }
 
-  /* v19.7: "vada pav" (வடா பாவ் / वडा पाव / vadapav) is one dish. It must never be read as வடை (vada) or as a pav / bread expense.
-     If the shop's own menu has a vada pav item, that item is matched (as one phrase). Otherwise the phrase is one unknown item. */
-  const VADAPAV_RE = /வடா\s*பாவ்|வடபாவ்|வடாபாவ்|\b(?:vada|wada|vadda)\s*pa+v\b|\b(?:vada|wada)pav\b|वडा\s*पाव|वड़ा\s*पाव|वडापाव/gi;
-  function vadapavSpans(text) {
-    const out = [];
-    const re = new RegExp(VADAPAV_RE.source, "gi");
-    let m;
-    while ((m = re.exec(text))) { out.push({ start: m.index, end: m.index + m[0].length }); if (m.index === re.lastIndex) re.lastIndex += 1; }
-    return out;
-  }
-  function isVadapavRow(row) {
-    return !!(row && row.kind === "sale" && /வடா\s*பாவ்|வடபாவ்|vada\s*pav|vadapav|वडा\s*पाव/i.test([row.nameTa, row.nameEn, row.id].filter(Boolean).join(" ")));
-  }
-  function vadapavRow(menu) {
-    return allItemCatalog(menu).find((r) => r.menu && isVadapavRow(r)) || null;
-  }
-
   function findAllItemHits(text, menu) {
     const raw = String(text || "");
     const lower = raw.toLowerCase();
     const catalog = allItemCatalog(menu);
     const cands = [];
-    const vpSpans = vadapavSpans(raw);
-    if (vpSpans.length) {
-      const vpRow = vadapavRow(menu);
-      if (vpRow) vpSpans.forEach((sp) => cands.push({ start: sp.start, end: sp.end, len: sp.end - sp.start, raw: raw.slice(sp.start, sp.end), row: vpRow }));
-    }
     for (const row of catalog) {
       for (const n of row.names) {
         if (!n) continue;
@@ -1962,8 +1941,6 @@
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(hay))) {
-          // v19.7: a vada / pav match inside "vada pav" belongs to the dish, not to வடை or bread
-          if (vpSpans.some((sp) => m.index < sp.end && m.index + m[0].length > sp.start)) { if (m.index === re.lastIndex) re.lastIndex += 1; continue; }
           cands.push({ start: m.index, end: m.index + m[0].length, len: m[0].length, raw: raw.slice(m.index, m.index + m[0].length), row: row });
           if (m.index === re.lastIndex) re.lastIndex += 1;
         }
@@ -6736,3 +6713,4 @@
   }
   root.KadaiLogic = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
+
