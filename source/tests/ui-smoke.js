@@ -77,6 +77,9 @@ const server = http.createServer((req, res) => {
     const np = rawBrowser.newPage.bind(rawBrowser);
     rawBrowser.newPage = async (...a) => {
       const pg = await np(...a);
+      // v19.6: a new phone starts with no shop name and no items; the older suites were written for the old fixture
+      // (default name + 6 tea-stall items), so every harness page gets it unless a test sets the flag back to false (ui-v196).
+      await pg.evaluateOnNewDocument(() => { window.__KADAI_LEGACY_DEFAULTS__ = true; });
       const close = pg.close.bind(pg);
       pg.close = async (o) => { try { await pg.goto("about:blank", { timeout: 5000 }); } catch (e) { /* closing anyway */ } return close(o); };
       return pg;
@@ -84,7 +87,7 @@ const server = http.createServer((req, res) => {
   }
   // v19: the app opens on the new simple screen. The older modules (v8 … v18.2) test the full screen, which is still one
   // Settings switch away, so every page they open gets window.__KADAI_CLASSIC__ = true. ui-v19 uses rawBrowser (simple screen).
-  const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; }); return pg; };
+  const markClassic = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_CLASSIC__ = true; window.__KADAI_LEGACY_DEFAULTS__ = true; }); return pg; };
   const wrapCtx = (c) => new Proxy(c, { get(t, k) {
     if (k === "newPage") return async (...a) => markClassic(await t.newPage(...a));
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
@@ -96,7 +99,7 @@ const server = http.createServer((req, res) => {
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
   // v19.4: the simple screen (no classic switch) with the one-time guide / what's-new suppressed; ui-v194 uses rawBrowser to see them
-  const markNoIntro = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_NO_INTRO__ = true; }); return pg; };
+  const markNoIntro = async (pg) => { await pg.evaluateOnNewDocument(() => { window.__KADAI_NO_INTRO__ = true; window.__KADAI_LEGACY_DEFAULTS__ = true; }); return pg; };
   const wrapNoIntro = (c) => new Proxy(c, { get(t, k) {
     if (k === "newPage") return async (...a) => markNoIntro(await t.newPage(...a));
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
@@ -108,9 +111,9 @@ const server = http.createServer((req, res) => {
     const v = t[k]; return typeof v === "function" ? v.bind(t) : v;
   } });
   { // v19.5: --from=ui-v14 runs that module and every later one (quick re-run after a failure); --only-v195 runs only the v19.5 checks
-    const MODS = ["ui-v10", "ui-v11", "ui-v12", "ui-v13", "ui-v14", "ui-v15", "ui-v16", "ui-v17", "ui-v18", "ui-v181", "ui-v182", "ui-v19", "ui-v191", "ui-v192", "ui-v193", "ui-v194", "ui-v1941", "ui-v195"];
+    const MODS = ["ui-v10", "ui-v11", "ui-v12", "ui-v13", "ui-v14", "ui-v15", "ui-v16", "ui-v17", "ui-v18", "ui-v181", "ui-v182", "ui-v19", "ui-v191", "ui-v192", "ui-v193", "ui-v194", "ui-v1941", "ui-v195", "ui-v196"];
     const fromArg = process.argv.find((x) => x.startsWith("--from="));
-    const pick = process.argv.includes("--only-v195") ? ["ui-v195"] : fromArg ? MODS.slice(Math.max(0, MODS.indexOf(fromArg.slice(7)))) : null;
+    const pick = process.argv.includes("--only-v196") ? ["ui-v196"] : process.argv.includes("--only-v195") ? ["ui-v195"] : fromArg ? MODS.slice(Math.max(0, MODS.indexOf(fromArg.slice(7)))) : null;
     if (pick) {
       for (const m of pick) {
         const simple = /^ui-v19/.test(m);
@@ -1066,6 +1069,7 @@ const server = http.createServer((req, res) => {
   await require("./ui-v194").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v1941").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
   await require("./ui-v195").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
+  await require("./ui-v196").run({ browser: simpleBrowser, rawBrowser, url, assert, SHOTS, root, LIVE_URL, bump });
 
   await browser.close();
   server.close();
