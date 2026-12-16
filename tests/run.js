@@ -3256,6 +3256,36 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/__KADAI_LEGACY_DEFAULTS__ = true/.test(fs7.readFileSync(path7.join(__dirname, "ui-smoke.js"), "utf8")), "v19.6: older UI suites keep the old fixture via the harness flag");
 }
 
+// ================= v19.7: "vada pav" is one dish, never வடை or pav / bread =================
+{
+  const L7b = require("../logic.js");
+  const tea = L7b.defaultMenu();
+  const vpm = [{ id: "vadapav", nameTa: "வடா பாவ்", nameEn: "Vada Pav", price: 20, unit: "எண்ணிக்கை" }];
+  const one = (t, menu) => { const r = L7b.parseCommand(t, { menu }); return (r.entries || [])[0] || {}; };
+  const asks = (t, menu) => L7b.splitUnknownItems(L7b.parseCommand(t, { menu }).entries || [], {}).pending.length > 0;
+  for (const [mn, menu] of [["empty menu", []], ["tea menu", tea]]) {
+    for (const t of ["வடா பாவ் 2 20", "vada pav 20", "vada pav 2 20", "वडा पाव 2 20", "வடா பாவ் 2"]) {
+      const e = one(t, menu);
+      assert(e.type === "income" && !/வடை|பிரெட்/.test(e.item) && /pav|பாவ்|पाव/i.test(e.item), "v19.7 " + mn + ": " + t + " is the dish vada pav, not vadai / bread (got " + e.type + " " + e.item + ")");
+      assert(asks(t, menu), "v19.7 " + mn + ": " + t + " asks income or expense (unknown item)");
+    }
+    assertEqual(one("வடா பாவ் 2 20", menu).amount, 20, "v19.7 " + mn + ": unknown 'வடா பாவ் 2 20' keeps ₹20 as the amount");
+    assertEqual(one("vada pav 20", menu).amount, 20, "v19.7 " + mn + ": 'vada pav 20' is ₹20, not 20 × ₹15");
+  }
+  for (const [mn, menu] of [["empty menu", []], ["tea menu", tea]]) {
+    assert(one("வடை 2", menu).item === "வடை" && one("வடை 2", menu).amount === 30, "v19.7 " + mn + ": vadai still வடை ₹30");
+    assert(one("vadai 2", menu).item === "வடை", "v19.7 " + mn + ": vadai (Latin) still வடை");
+    for (const t of ["pav 20", "பாவ் 10", "bread 30", "pav 2"]) assert(one(t, menu).type === "expense" && /பிரெட்/.test(one(t, menu).item), "v19.7 " + mn + ": " + t + " is still a pav / bread expense");
+    assertEqual(one("இட்லி 3", menu).amount, 30, "v19.7 " + mn + ": idli 3 still ₹30");
+  }
+  for (const t of ["வடா பாவ் 2 20", "vada pav 2 20", "வடா பாவ் 2", "vada pav 2", "vadapav 2"]) {
+    const e = one(t, vpm);
+    assert(e.type === "income" && e.item === "வடா பாவ்" && e.qty === 2 && e.amount === 40, "v19.7 own vada pav item: " + t + " = 2 × ₹20 = ₹40 (got " + e.item + " " + e.qty + " " + e.amount + ")");
+    assert(!asks(t, vpm), "v19.7 own vada pav item: " + t + " does not ask");
+  }
+  assertEqual(one("vada pav 20", vpm).amount, 400, "v19.7 own vada pav item: 'vada pav 20' = 20 × ₹20");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
