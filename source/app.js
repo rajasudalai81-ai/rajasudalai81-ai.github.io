@@ -106,6 +106,9 @@
     return P(row.ta, row.en);
   }
   const DEFAULT_SHOP_TA = "இட்லி தோசை டீ கடை";
+  /* v19.6: a fresh install no longer assumes an idli / dosa / tea stall (no default shop name, empty item list).
+     Older test suites set window.__KADAI_LEGACY_DEFAULTS__ = true to keep the old fixture (default name + 6 items). */
+  const LEGACY_DEFAULTS = typeof window !== "undefined" && window.__KADAI_LEGACY_DEFAULTS__ === true;
 
   const ICONS = {
     idli: '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="50" rx="26" ry="9" fill="#5B8C3A"/><ellipse cx="32" cy="47" rx="24" ry="8" fill="#7CB35A"/><ellipse cx="20" cy="40" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="20" cy="38" rx="11" ry="7" fill="#FFFDF8"/><ellipse cx="44" cy="40" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="44" cy="38" rx="11" ry="7" fill="#FFFDF8"/><ellipse cx="32" cy="34" rx="11" ry="7" fill="#E8DCC8"/><ellipse cx="32" cy="32" rx="11" ry="7" fill="#FFFDF8"/><path d="M26 24c0-4 3-7 6-8" stroke="#C5B8A4" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M32 22c0-4 2-6 5-7" stroke="#C5B8A4" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>',
@@ -213,8 +216,9 @@
   function applySettingsObject(parsed) {
     const shop = L.loadShopExtras(parsed || {}, loadLegacyShop());
     state.settings = {
-      shopName: (parsed && parsed.shopName) || state.settings.shopName || "இட்லி தோசை டீ கடை",
-      menu: L.normalizeMenu(parsed && parsed.menu),
+      shopName: parsed && parsed.newDefaultsV196 ? String(parsed.shopName || "") : ((parsed && parsed.shopName) || state.settings.shopName || "இட்லி தோசை டீ கடை"),
+      menu: parsed && parsed.newDefaultsV196 && Array.isArray(parsed.menu) && !parsed.menu.length ? [] : L.normalizeMenu(parsed && parsed.menu),
+      newDefaultsV196: !!(parsed && parsed.newDefaultsV196), // v19.6: started on the "no assumed shop" defaults (empty item list stays empty)
       voiceLang: normalizeVoiceLang(parsed && parsed.voiceLang, parsed && parsed.lang),
       lang: parsed && LANGS.indexOf(parsed.lang) !== -1 ? parsed.lang : null,
       stock: shop.stock,
@@ -286,6 +290,8 @@
   }
 
   function loadStore() {
+    let fresh = false;
+    try { fresh = !LEGACY_DEFAULTS && !localStorage.getItem(STORE_KEY) && !localStorage.getItem(SETTINGS_KEY); } catch (e) { fresh = false; }
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -302,6 +308,12 @@
       const s = localStorage.getItem(SETTINGS_KEY);
       applySettingsObject(s ? JSON.parse(s) : null);
     } catch (e) { /* keep defaults */ }
+    if (fresh) { // v19.6: genuinely new phone — no shop name, no items until the owner adds them
+      state.settings.shopName = "";
+      state.settings.menu = [];
+      state.settings.newDefaultsV196 = true;
+      state.settingsMigrated = true;
+    }
   }
 
   /** Reconcile the automatic stock moves with the current entries (idempotent). */
@@ -436,7 +448,8 @@
     if (i === 3) {
       const shop = isDefaultShopName(state.settings.shopName) ? "" : state.settings.shopName;
       return '<div class="g-form" id="gForm">' +
-        '<label class="lab" for="gShop">' + H("கடை பேர்", "Shop name") + '</label><div class="pf-field"><input class="full" id="gShop" maxlength="60" autocomplete="off" value="' + escapeHtml(shop) + '"><button type="button" class="pf-mic" data-dictate="gShop" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<label class="lab" for="gShop">' + H("கடை பேர்", "Shop name") + '</label><div class="pf-field"><input class="full" id="gShop" maxlength="60" autocomplete="off" placeholder="' + escapeHtml(S("வடா பாவ், மெடிக்கல், டீ கடை…", "Vada pav, Medical, Tea stall…")) + '" value="' + escapeHtml(shop) + '"><button type="button" class="pf-mic" data-dictate="gShop" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
+        '<div class="g-ex">' + H("எ.கா: வடா பாவ், மெடிக்கல், டீ கடை, சைனீஸ்", "e.g. Vada pav, Medical, Tea stall, Chinese") + '</div>' +
         '<label class="lab" for="gOwner">' + H("உங்க பேர்", "Owner name") + '</label><div class="pf-field"><input class="full" id="gOwner" maxlength="40" autocomplete="off" value="' + escapeHtml(state.settings.ownerName || "") + '"><button type="button" class="pf-mic" data-dictate="gOwner" aria-label="' + escapeHtml(S("பேசி போடு", "Say it")) + '">🎤</button></div>' +
         '<div class="g-form-note">' + H("பிறகும் மாற்றலாம் — மேலே கடை பேரைத் தொடுங்க", "You can change it later — tap the shop name at the top") + "</div></div>";
     }
@@ -806,7 +819,8 @@
   }
   function shopTitle() {
     const n = state.settings.shopName;
-    return isDefaultShopName(n) ? DEFAULT_SHOP[curLang()] : n;
+    // v19.6: the old built-in "Idli Dosa Tea Stall" name (never typed by the owner) now counts as "no name yet"
+    return isDefaultShopName(n) ? (LEGACY_DEFAULTS ? DEFAULT_SHOP[curLang()] : "") : n;
   }
 
   function render() {
@@ -814,8 +828,12 @@
     if ((state.tab === "Summary" || state.tab === "Shop") && L.isWorkerMode(state.settings, pinSessionOk())) state.tab = "Today";
     L.setPersonMerges(state.settings.peopleMerges);
     applyStaticLang();
-    document.getElementById("shopName").textContent = shopTitle();
-    document.getElementById("shopName").title = shopTitle();
+    {
+      const sn = document.getElementById("shopName"), t = shopTitle();
+      sn.classList.toggle("shop-ph", !t);
+      if (t) { sn.textContent = t; sn.title = t; }
+      else { sn.innerHTML = '<span class="bi">' + '<span class="ta">' + escapeHtml(P("உங்க கடை பெயர் போடுங்க", "Add your shop name")) + "</span>" + (curLang() === "en" ? "" : '<span class="en">Add your shop name</span>') + "</span>"; sn.title = S("உங்க கடை பெயர் போடுங்க", "Add your shop name"); }
+    }
     renderShopHead();
     document.getElementById("dateLabel").textContent = formatDateTa(state.date);
     document.getElementById("dateInput").value = state.date;
@@ -5250,7 +5268,7 @@
 
   /* ---------- v18: shop wizard (first launch only), note counter, close day ---------- */
   function showWizard() {
-    state.wizTpl = "tea";
+    state.wizTpl = LEGACY_DEFAULTS || !state.settings.newDefaultsV196 ? "tea" : null; // v19.6: nothing pre-chosen on a new phone
     const box = document.getElementById("shopFirst");
     box.hidden = false;
     document.getElementById("wizName").value = "";
@@ -5267,10 +5285,20 @@
     const lang = curLang();
     const nm = document.getElementById("wizName");
     const sb = document.getElementById("wizSub");
-    nm.placeholder = tpl && tpl.defaultName ? (tpl.defaultName[lang] || tpl.defaultName.en) : shopTitle();
+    nm.placeholder = tpl && tpl.defaultName ? (tpl.defaultName[lang] || tpl.defaultName.en) : (shopTitle() || S("வடா பாவ், மெடிக்கல், டீ கடை…", "Vada pav, Medical, Tea stall…"));
     sb.placeholder = state.wizTpl === "tea" ? "இட்லி • தோசை • டீ — Mumbai" : (L.templateSub(tpl, lang) || "");
   }
   function finishWizard(apply) {
+    if (apply && !state.wizTpl) { // v19.6: no shop type chosen — keep the empty item list, just take the typed name
+      const nm = L.cleanProfileText(document.getElementById("wizName").value, 60);
+      if (nm) state.settings.shopName = nm;
+      state.settings.shopSub = String(document.getElementById("wizSub").value || "").trim().slice(0, 60);
+      state.settings.wizardDone = true;
+      document.getElementById("shopFirst").hidden = true;
+      saveStore(); render(); applyStaticLang();
+      return;
+    }
+    if (apply && state.wizTpl === "tea" && !(state.settings.menu || []).length) state.settings.menu = L.defaultMenu(); // tea template on a new phone = the tea stall menu
     if (apply) {
       const res = L.applyShopTemplate(state.settings, state.wizTpl || "tea", {
         name: document.getElementById("wizName").value,
@@ -5655,9 +5683,9 @@
     document.getElementById("closeSettings").addEventListener("click", closeSettings);
     document.getElementById("saveSettings").addEventListener("click", () => {
       const typedShop = document.getElementById("setShopName").value.trim();
-      state.settings.shopName = isDefaultShopName(typedShop) ? DEFAULT_SHOP_TA : typedShop;
+      state.settings.shopName = isDefaultShopName(typedShop) ? (LEGACY_DEFAULTS ? DEFAULT_SHOP_TA : "") : typedShop;
       state.settings.shopSub = document.getElementById("setShopSub").value.trim().slice(0, 60);
-      state.settings.menu = L.normalizeMenu(readMenuEditor());
+      { const ed = readMenuEditor(); state.settings.menu = state.settings.newDefaultsV196 && !ed.some((m) => String(m.nameTa || m.nameEn || "").trim()) ? [] : L.normalizeMenu(ed); }
       state.settings.deviceName = document.getElementById("setDevice").value.trim().slice(0, 40);
       const oldToday = L.todayISO();
       const cut = Number(document.getElementById("setCutoff").value);
@@ -5921,6 +5949,8 @@
     const ins = document.querySelector('#moreList [data-more="install"]');
     if (ins) ins.hidden = !installable();
     renderProfileNudge();
+    renderMenuEmpty();
+    renderItemHints();
     const th = document.querySelector('#moreList [data-more="theme"]');
     const bt = document.getElementById("btnTheme");
     if (th && bt) th.hidden = !!bt.hidden;
@@ -6007,13 +6037,13 @@
   /** Today header: round photo (or the shop's first letter on the theme colour), the place under the name, "வணக்கம் <owner> 🙏". */
   function renderShopHead() {
     const photo = L.cleanShopPhoto(state.settings.shopPhoto);
-    const letter = L.shopInitial(shopTitle());
+    const letter = shopTitle() ? L.shopInitial(shopTitle()) : "🏪";
     for (const [imgId, letId] of [["shopAvImg", "shopAvLetter"], ["pfAvImg", "pfAvLetter"]]) {
       const img = document.getElementById(imgId), let1 = document.getElementById(letId);
       if (!img || !let1) continue;
       const src = imgId === "pfAvImg" && state.pfDraft ? state.pfDraft.photo : photo;
       if (src) { if (img.getAttribute("src") !== src) img.src = src; img.hidden = false; let1.hidden = true; }
-      else { img.removeAttribute("src"); img.hidden = true; let1.hidden = false; let1.textContent = imgId === "pfAvImg" && state.pfDraft ? L.shopInitial(state.pfDraft.shop || shopTitle()) : letter; }
+      else { img.removeAttribute("src"); img.hidden = true; let1.hidden = false; let1.textContent = imgId === "pfAvImg" && state.pfDraft ? ((state.pfDraft.shop || shopTitle()) ? L.shopInitial(state.pfDraft.shop || shopTitle()) : "🏪") : letter; }
     }
     const av = document.getElementById("shopAv");
     if (av) av.classList.toggle("has-photo", !!photo);
@@ -6025,9 +6055,65 @@
       const who = owner ? ' <span data-user>' + escapeHtml(owner) + "</span>" : "";
       const word = P("வணக்கம்", "Hello");
       g.innerHTML = curLang() === "en"
-        ? '<span class="bi"><span class="ta">Hello' + who + " 🙏</span></span>"
-        : '<span class="bi"><span class="ta">' + escapeHtml(word) + who + ' 🙏</span><span class="en">Hello</span></span>'; // owner name is not repeated in the English line
+        ? '<span class="g-ta">Hello' + who + " 🙏</span>"
+        : '<span class="g-ta">' + escapeHtml(word) + who + ' 🙏</span><span class="g-en">· Hello</span>'; // v19.6: one line under the shop name; English inline, owner name not repeated
     }
+  }
+  /* v19.6: a new phone has no items — friendly card instead of an empty grid */
+  /* v19.6: the voice hint and the type-box hint use the shop's own first item (or a neutral hint when there are none) */
+  function itemHintName(m, l) {
+    if (l === "en") return m.nameEn || m.nameTa;
+    if (l === "ta") return m.nameTa || m.nameEn;
+    const tr = L.itemLabel(m.nameTa, l);
+    return tr && tr !== m.nameTa ? tr : (m.nameEn || m.nameTa);
+  }
+  function renderItemHints() {
+    if (LEGACY_DEFAULTS) return; // older test fixture keeps the old "இட்லி 5" hints
+    const l = curLang();
+    const first = (state.settings.menu || []).find((m) => String(m.nameTa || m.nameEn || "").trim());
+    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला" };
+    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या" };
+    const loc = first ? itemHintName(first, l) + " 2" : NEUTRAL[l] || NEUTRAL.en;
+    const enTxt = first ? (first.nameEn || first.nameTa) + " 2" : NEUTRAL.en;
+    const hint = document.getElementById("micHint");
+    if (hint) {
+      hint.setAttribute("data-dyn", "1");
+      hint.classList.toggle("mh-neutral", !first);
+      const line = (SAY[l] || SAY.en) + ": " + loc;
+      hint.innerHTML = '<span class="ta">' + escapeHtml(line) + "</span>" + (l === "en" ? "" : '<span class="en">' + escapeHtml("Say: " + enTxt) + "</span>");
+    }
+    const q = document.getElementById("quickEntry");
+    if (q) {
+      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल" };
+      const ex = first ? loc + " · 50" : (ITEM[l] || "item") + " 2 · 50";
+      const exEn = first ? enTxt + " · 50" : "item 2 · 50";
+      q.setAttribute("placeholder", l === "en" ? (first ? ex : "item name + quantity · 50") : ex + " / " + exEn);
+    }
+  }
+  function renderMenuEmpty() {
+    const el = document.getElementById("menuEmpty");
+    if (!el) return;
+    el.hidden = !(state.tab === "Today" && !(state.settings.menu || []).length);
+  }
+  function addFirstItem() {
+    if (gated("settings", {}, addFirstItem, "settings")) return;
+    openSettings();
+    openSetGroupFor("menuEditor");
+    document.getElementById("addMenuItem").click();
+    setTimeout(() => {
+      const ins = document.querySelectorAll('#menuEditor input[data-k="nameTa"]');
+      const last = ins[ins.length - 1];
+      if (last) { try { last.scrollIntoView({ block: "center" }); } catch (e) { /* ignore */ } last.focus(); }
+    }, 80);
+  }
+  function useTeaMenu() {
+    const prev = (state.settings.menu || []).map((m) => ({ ...m }));
+    state.settings.menu = L.defaultMenu();
+    saveStore();
+    render();
+    state.undoEntry = null;
+    state.undoAction = { kind: "settings", prev: { menu: prev } };
+    toast(S("டீ கடை மெனு போட்டாச்சு ✓ (6 பொருள்)", "Tea stall menu added ✓ (6 items)"), { undo: true });
   }
   function renderProfileNudge() {
     const el = document.getElementById("profileNudge");
@@ -6075,7 +6161,7 @@
   }
   function saveProfile() {
     const shop = L.cleanProfileText(document.getElementById("pfShop").value, 60);
-    state.settings.shopName = shop || DEFAULT_SHOP_TA;
+    state.settings.shopName = shop || (LEGACY_DEFAULTS ? DEFAULT_SHOP_TA : "");
     state.settings.ownerName = L.cleanProfileText(document.getElementById("pfOwner").value, 40);
     state.settings.shopPlace = L.cleanProfileText(document.getElementById("pfPlace").value, 60);
     state.settings.shopPhoto = L.cleanShopPhoto(state.pfDraft && state.pfDraft.photo);
@@ -6133,6 +6219,18 @@
     try { rec.start(); } catch (e) { if (btn) btn.classList.remove("rec-on"); }
   }
   function bindV195() {
+    // v19.6: empty item list → "Add your item" / "Use tea stall menu"
+    const mea = document.getElementById("menuEmptyAdd");
+    if (mea) mea.addEventListener("click", addFirstItem);
+    const met = document.getElementById("menuEmptyTea");
+    if (met) met.addEventListener("click", useTeaMenu);
+    const snm = document.getElementById("shopName");
+    if (snm) snm.addEventListener("click", () => { if (!simpleOn() && snm.classList.contains("shop-ph")) openProfile(); });
+    // v19.6: one-tap Simple ⇄ Full screen chip (going to Full uses the same PIN gate as ☰ More → Full screen)
+    const cf = document.getElementById("chipFull");
+    if (cf) cf.addEventListener("click", () => moreAction("classic"));
+    const cs = document.getElementById("chipSimple");
+    if (cs) cs.addEventListener("click", () => { state.settings.simpleUI = true; saveStore(); render(); toast(S("எளிய திரை ✓", "Simple screen ✓")); });
     const spb = document.getElementById("shopProfileBtn");
     if (spb) spb.addEventListener("click", () => openProfile());
     const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
@@ -6382,7 +6480,9 @@
     });
     const sub = document.querySelector("header.top .sub");
     if (sub && String(state.settings.shopSub || "").trim()) sub.textContent = String(state.settings.shopSub).trim();
+    else if (sub && state.settings.newDefaultsV196) sub.textContent = ""; // v19.6: no tea-stall sub title on a new phone
     else if (sub) sub.textContent = l === "ta" ? "இட்லி • தோசை • டீ — Mumbai" : [itemName("இட்லி"), itemName("தோசை"), itemName("டீ")].join(" • ") + " — Mumbai";
+    renderItemHints();
     const mic = document.getElementById("micLabel");
     if (mic && !state.listening) syncMicLabel();
     syncTheme();
