@@ -8,13 +8,13 @@ SECTIONS
   2. Links
   3. How it is built and hosted
   4. Data and storage (localStorage keys)
-  5. LIVE app (v19.6, build d6e5d326): every screen and feature
-  6. New in v19.6 (LIVE since 15 Dec 2026, build d6e5d326)
+  5. LIVE app (v19.7, build 80344c69): every screen and feature
+  6. New in v19.6 (live since 15 Dec 2026, build d6e5d326) and v19.7 (LIVE since 16 Dec 2026, build 80344c69)
   7. Known open issue
   8. Design rules (must keep)
   9. How to suggest changes (for other AIs)
   10. Version history (short)
-  APPENDIX: full source code of the live v19.6 version (build d6e5d326)
+  APPENDIX: full source code of the live v19.7 version (build 80344c69)
 
 ======================================================================
 1. WHAT THE APP IS AND WHO USES IT
@@ -60,8 +60,8 @@ All data stays in the phone's browser (localStorage, about 5 MB). Nothing is sen
 - Backup: JSON file shared via WhatsApp / Drive or downloaded; restore = Merge (default, by id, newer updatedAt wins) or Replace (PIN + confirm), with "Undo last restore".
 
 ======================================================================
-5. LIVE APP (v19.6, BUILD d6e5d326): EVERY SCREEN AND FEATURE
-(Base features up to v19.5; the v19.6 additions are in section 6 and are noted inline.)
+5. LIVE APP (v19.7, BUILD 80344c69): EVERY SCREEN AND FEATURE
+(Base features up to v19.5; the v19.6 and v19.7 additions are in section 6 and are noted inline.)
 ======================================================================
 The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer layout; ☰ More → Full screen, PIN-gated). Bottom tabs on the simple screen: இன்று Today · கடன் Credit · ☰ இன்னும் More. Full screen tabs: Today · Credit · Shop (கடை) · Summary (சுருக்கம்).
 
@@ -121,9 +121,10 @@ The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer
 - Undo after every save (multi-entry undo, stock rolls back), soft delete with undo, Android Back closes one layer at a time ("press Back again to exit"), business-day cutoff after midnight, user manual in the app (Read + Watch practice shop with captions / narration) and help.html.
 
 ======================================================================
-6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326)
+6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326) AND v19.7 (LIVE SINCE 16 DEC 2026, BUILD 80344c69)
 ======================================================================
-These changes are live at https://galla.rajalabs.in/ and included in the appendix code. Note: the More screen footer still reads "v19.6 preview" (version label only).
+These changes are live at https://galla.rajalabs.in/ and included in the appendix code. Since v19.7 the More screen footer reads "v19.7" and KADAI_VERSION is "19.7".
+v19.6 changes:
 (a) One-tap screen-switch chip
 - On the simple Today header, next to the colour dots: "🧰 முழு திரை / Full screen". Going to Full asks for the owner PIN (same gate as More → Full screen).
 - On the full screen (Today tab): "✨ எளிய திரை / Simple screen" returns at once, saves, toast "எளிய திரை ✓ / Simple screen ✓".
@@ -134,12 +135,19 @@ These changes are live at https://galla.rajalabs.in/ and included in the appendi
 - The wizard pre-selects nothing; finishing without a template saves just the name.
 - Voice hint uses the shop's own first item ("சொல்லுங்க: <item> 2 / Say: <item> 2"); with no items a neutral hint "சொல்லுங்க: பொருள் + எண்ணிக்கை / Say: item name + quantity" (Hindi "बोलिए: सामान का नाम + गिनती", Marathi "बोला: मालाचे नाव + संख्या"). The full-screen type box placeholder follows the same rule ("பொருள் 2 · 50 / item 2 · 50").
 - Existing users are untouched: their items, entries and names stay; only the old built-in default shop name is shown as the placeholder instead.
+(c) v19.7: "vada pav" is one dish (logic.js)
+- Before: "vada pav 20" was read as வடை (vadai), qty 20, ₹300; "வடா பாவ் 2 20" was saved as a pav / bread expense ₹20.
+- Now "vada pav" in Tamil, English, Hindi or joined ("vadapav", "வடாபாவ்") is treated as one dish and is never read as வடை or as bread.
+- If the shop's own menu has a vada pav item, that item and its price are used (e.g. "வடா பாவ் 2 20" = 2 × ₹20 = ₹40), including the Hindi spelling.
+- Otherwise it is an unknown item: the app asks "இது வரவா, செலவா? / Is this income or expense?" and keeps the typed total (₹20). A lone number with no price, like "vada pav 2", is saved as ₹2 after the answer, like any unknown item.
+- Unchanged: vadai ("வடை 2" = ₹30), pav / bread expenses ("pav 20", "bread 30"), and the built-in tea-stall fallback on an empty menu ("இட்லி 3" = ₹30).
+- Where the code lives: logic.js is in the repo's source/ folder (inlined into index.html by build.js). source/ was refreshed to v19.7 on 16 Dec 2026.
 - The typed / spoken parser still works with an empty menu.
 
 ======================================================================
 7. KNOWN OPEN ISSUE
 ======================================================================
-- The parser (logic.js) still has built-in tea-stall words and prices. Even with an empty menu it knows idli / dosa / tea etc. and their default prices, and it can mis-read other shops' items: "vada pav 20" is read as வடை (vadai) ₹300; typed "வடா பாவ் 2 20" was read as an expense (bread). Fix idea: rely on the shop's own menu and remembered items first, and treat built-in food words only as a fallback for shops that use the tea-stall menu.
+- v19.7 fixed "vada pav": it is now one dish (see section 6). Still open: the parser (logic.js) has built-in tea-stall words and prices. Even with an empty menu it knows idli / dosa / tea etc. and their default prices, which can surprise other kinds of shops. Possible direction: rely on the shop's own menu and remembered items first, and treat built-in food words only as a fallback for shops that use the tea-stall menu.
 - Smaller notes: the "Use tea stall menu" button sits just below the fold on an 800 px-tall screen; unknown items ask Income or Expense (by design); cloud sync is not set up.
 
 ======================================================================
@@ -160,16 +168,16 @@ These changes are live at https://galla.rajalabs.in/ and included in the appendi
 - Read sections 5–8, then check the code in the appendix before claiming a bug (earlier outside reviews overstated some claims).
 - For each suggestion give: the problem as a shop worker would see it, the exact file and function (logic.js / app.js / index.src.html / i18n.js), the proposed change (small diff or clear steps), the Tamil text plus English line (and Hindi / Marathi if new text), and how to test it on a 360 px Android Chrome screen.
 - Keep the design rules in section 8. Prefer small, safe, reversible changes; do not add frameworks, servers, logins or paid services.
-- Say which part of the live v19.6 app your idea changes.
+- Say which part of the live v19.7 app your idea changes.
 - Raja reviews and approves every change before it goes live.
 
 ======================================================================
 10. VERSION HISTORY (SHORT)
 ======================================================================
-v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (LIVE, build d6e5d326).
+v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (build d6e5d326) · v19.7 "vada pav" parser fix, version label v19.7 (LIVE, build 80344c69).
 
 ######################################################################
-APPENDIX — FULL SOURCE CODE OF LIVE v19.6 (BUILD d6e5d326)
+APPENDIX — FULL SOURCE CODE OF LIVE v19.7 (BUILD 80344c69)
 Files: README.md, LICENSE, logic.js, app.js, i18n.js, index.src.html, sync.js, firestore.rules, sw.src.js, build.js, manifest.src.json, help-core.js, help.html, tests. The built index.html / sw.js are generated from these by `node build.js`. Generated screenshot data (help-img-*.js) is omitted.
 ######################################################################
 
@@ -1705,7 +1713,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if (e.direction || e.negative || e.category) return false;
     if (e.payMode === "credit") return false;
     if (!String(e.item || "").trim()) return false;
-    if (foodKey(e.item, e.itemEn)) return false; // a dish the stall sells (idli, parotta, appam, poori …) is a known sale word
+    if (foodKey(e.item, e.itemEn) && !new RegExp(VADAPAV_RE.source, "i").test(String(e.item || "") + " " + String(e.itemEn || ""))) return false; // a dish the stall sells (idli, parotta, appam, poori …) is a known sale word
     return true;
   }
   /** Split parsed entries: ready to save (known, explicit, or remembered) and pending (ask the owner). */
@@ -1923,7 +1931,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     { names: ["கடலை மாவு", "kadalai maavu", "besan", "बेसन"], nameTa: "கடலை மாவு", nameEn: "Besan", strict: true },
     { names: ["கரண்ட் பில்", "current bill", "light bill", "lightbill", "bijli bill", "bijli", "electricity", "mseb", "बिजली बिल", "बिजली", "लाइट बिल", "लाईट बिल", "वीज बिल", "वीजबिल", "वीज"], nameTa: "கரண்ட் பில்", nameEn: "Electricity bill", strict: true },
     { names: ["பேப்பர் கப்", "பேப்பர் பிளேட்", "paper cup", "paper cups", "paper plate", "paperkap", "पेपरकैप", "पत्रावळी", "पन्नी", "panni", "thaili", "थैली", "पिशवी", "pishvi", "carry bag", "கவர்", "plastic cover"], nameTa: "கவர் / கப்", nameEn: "Cups / covers", strict: true },
-    { names: ["பிரெட்", "பாவ்", "pav", "paav", "bread", "ब्रेड", "पाव", "पाँव"], nameTa: "பாவ் / பிரெட்", nameEn: "Pav / Bread", strict: true, not: /bhaji|भाजी|vada|वडा|misal|मिसळ|usal|उसळ|sandwich|burger|\bbhurji\b/i },
+    { names: ["பிரெட்", "பாவ்", "pav", "paav", "bread", "ब्रेड", "पाव", "पाँव"], nameTa: "பாவ் / பிரெட்", nameEn: "Pav / Bread", strict: true, not: /bhaji|भाजी|vada|வடா|வட\s*பாவ்|वडा|misal|मिसळ|usal|उसळ|sandwich|burger|\bbhurji\b/i },
     { names: ["ஆட்டோ", "டெம்போ", "auto", "tempo", "ऑटो", "रिक्षा", "टेम्पो"], nameTa: "ஆட்டோ", nameEn: "Auto / transport", strict: true },
     { names: ["இஞ்சி", "inji", "ginger", "adrak", "अदरक", "आलं"], nameTa: "இஞ்சி", nameEn: "Ginger", strict: true }
   ];
@@ -1953,6 +1961,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         const re = new RegExp(n.charCodeAt(0) < 128 ? "\\b" + escapeReg(n) + "\\b" : escapeReg(n), "i");
         // v18.1: rows marked strict (short Mumbai words like "pav", "dal", "auto") must match as whole words, never inside another word
         if (row.strict && row.not && row.not.test(text)) continue; // e.g. "pav bhaji" / "vada pav" are dishes, not bread
+        if (row.id === "vada" && !isVadapavRow(row) && vadapavSpans(text).length && !/(?:^|\s)(?:vada|வடை)(?:\s|$)/i.test(text.replace(new RegExp(VADAPAV_RE.source, "gi"), " "))) continue; // v19.7
         if (row.strict && n.charCodeAt(0) < 128) { if (re.test(lower) && (!best || n.length > best.len)) best = { row, len: n.length, raw: n }; continue; }
         if (row.strict && /[\u0900-\u097F]/.test(n)) {
           // Devanagari: whole word, or word + a case suffix (पावचे, पाव ला) — never inside another word (पावभाजी)
@@ -2313,11 +2322,33 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     return list;
   }
 
+  /* v19.7: "vada pav" (வடா பாவ் / वडा पाव / vadapav) is one dish. It must never be read as வடை (vada) or as a pav / bread expense.
+     If the shop's own menu has a vada pav item, that item is matched (as one phrase). Otherwise the phrase is one unknown item. */
+  const VADAPAV_RE = /வடா\s*பாவ்|வடபாவ்|வடாபாவ்|\b(?:vada|wada|vadda)\s*pa+v\b|\b(?:vada|wada)pav\b|वडा\s*पाव|वड़ा\s*पाव|वडापाव/gi;
+  function vadapavSpans(text) {
+    const out = [];
+    const re = new RegExp(VADAPAV_RE.source, "gi");
+    let m;
+    while ((m = re.exec(text))) { out.push({ start: m.index, end: m.index + m[0].length }); if (m.index === re.lastIndex) re.lastIndex += 1; }
+    return out;
+  }
+  function isVadapavRow(row) {
+    return !!(row && row.kind === "sale" && /வடா\s*பாவ்|வடபாவ்|vada\s*pav|vadapav|वडा\s*पाव/i.test([row.nameTa, row.nameEn, row.id].filter(Boolean).join(" ")));
+  }
+  function vadapavRow(menu) {
+    return allItemCatalog(menu).find((r) => r.menu && isVadapavRow(r)) || null;
+  }
+
   function findAllItemHits(text, menu) {
     const raw = String(text || "");
     const lower = raw.toLowerCase();
     const catalog = allItemCatalog(menu);
     const cands = [];
+    const vpSpans = vadapavSpans(raw);
+    if (vpSpans.length) {
+      const vpRow = vadapavRow(menu);
+      if (vpRow) vpSpans.forEach((sp) => cands.push({ start: sp.start, end: sp.end, len: sp.end - sp.start, raw: raw.slice(sp.start, sp.end), row: vpRow }));
+    }
     for (const row of catalog) {
       for (const n of row.names) {
         if (!n) continue;
@@ -2331,6 +2362,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(hay))) {
+          // v19.7: a vada / pav match inside "vada pav" belongs to the dish, not to வடை or bread
+          if (vpSpans.some((sp) => m.index < sp.end && m.index + m[0].length > sp.start)) { if (m.index === re.lastIndex) re.lastIndex += 1; continue; }
           cands.push({ start: m.index, end: m.index + m[0].length, len: m[0].length, raw: raw.slice(m.index, m.index + m[0].length), row: row });
           if (m.index === re.lastIndex) re.lastIndex += 1;
         }
@@ -14364,7 +14397,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
-  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.6-preview";</script>
+  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.7";</script>
   <script>
   /* v13: practice shop for the guided demo (index.html?demo=1&lang=ta). Uses an in-memory store, so real data is never read or written. */
   (function () {
@@ -16990,7 +17023,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">App-ஆ போடு</span><span class="en">Install app</span></span></button>
       <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
     </div>
-    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.6 preview</span></div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.7</span></div>
   </div>
 
   <!-- v19.5: colour sheet (the "+" dot on Today) — same setting as Settings → Theme -->
@@ -22236,6 +22269,36 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/id="menuEmptyAdd"/.test(src7) && /id="menuEmptyTea"/.test(src7), "v19.6: empty item card markup");
   for (const k of ["Add your shop name", "What do you sell?", "Add your item", "Use tea stall menu", "Tea stall menu added ✓ (6 items)", "Vada pav, Medical, Tea stall…"]) assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.6 hi/mr for: " + k);
   assert(/__KADAI_LEGACY_DEFAULTS__ = true/.test(fs7.readFileSync(path7.join(__dirname, "ui-smoke.js"), "utf8")), "v19.6: older UI suites keep the old fixture via the harness flag");
+}
+
+// ================= v19.7: "vada pav" is one dish, never வடை or pav / bread =================
+{
+  const L7b = require("../logic.js");
+  const tea = L7b.defaultMenu();
+  const vpm = [{ id: "vadapav", nameTa: "வடா பாவ்", nameEn: "Vada Pav", price: 20, unit: "எண்ணிக்கை" }];
+  const one = (t, menu) => { const r = L7b.parseCommand(t, { menu }); return (r.entries || [])[0] || {}; };
+  const asks = (t, menu) => L7b.splitUnknownItems(L7b.parseCommand(t, { menu }).entries || [], {}).pending.length > 0;
+  for (const [mn, menu] of [["empty menu", []], ["tea menu", tea]]) {
+    for (const t of ["வடா பாவ் 2 20", "vada pav 20", "vada pav 2 20", "वडा पाव 2 20", "வடா பாவ் 2"]) {
+      const e = one(t, menu);
+      assert(e.type === "income" && !/வடை|பிரெட்/.test(e.item) && /pav|பாவ்|पाव/i.test(e.item), "v19.7 " + mn + ": " + t + " is the dish vada pav, not vadai / bread (got " + e.type + " " + e.item + ")");
+      assert(asks(t, menu), "v19.7 " + mn + ": " + t + " asks income or expense (unknown item)");
+    }
+    assertEqual(one("வடா பாவ் 2 20", menu).amount, 20, "v19.7 " + mn + ": unknown 'வடா பாவ் 2 20' keeps ₹20 as the amount");
+    assertEqual(one("vada pav 20", menu).amount, 20, "v19.7 " + mn + ": 'vada pav 20' is ₹20, not 20 × ₹15");
+  }
+  for (const [mn, menu] of [["empty menu", []], ["tea menu", tea]]) {
+    assert(one("வடை 2", menu).item === "வடை" && one("வடை 2", menu).amount === 30, "v19.7 " + mn + ": vadai still வடை ₹30");
+    assert(one("vadai 2", menu).item === "வடை", "v19.7 " + mn + ": vadai (Latin) still வடை");
+    for (const t of ["pav 20", "பாவ் 10", "bread 30", "pav 2"]) assert(one(t, menu).type === "expense" && /பிரெட்/.test(one(t, menu).item), "v19.7 " + mn + ": " + t + " is still a pav / bread expense");
+    assertEqual(one("இட்லி 3", menu).amount, 30, "v19.7 " + mn + ": idli 3 still ₹30");
+  }
+  for (const t of ["வடா பாவ் 2 20", "vada pav 2 20", "வடா பாவ் 2", "vada pav 2", "vadapav 2"]) {
+    const e = one(t, vpm);
+    assert(e.type === "income" && e.item === "வடா பாவ்" && e.qty === 2 && e.amount === 40, "v19.7 own vada pav item: " + t + " = 2 × ₹20 = ₹40 (got " + e.item + " " + e.qty + " " + e.amount + ")");
+    assert(!asks(t, vpm), "v19.7 own vada pav item: " + t + " does not ask");
+  }
+  assertEqual(one("vada pav 20", vpm).amount, 400, "v19.7 own vada pav item: 'vada pav 20' = 20 × ₹20");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
