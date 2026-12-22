@@ -6607,6 +6607,93 @@
     return ({ voice: "voice", speak: "voice", mic: "voice", sale: "sale", income: "sale", varavu: "sale", expense: "expense", selavu: "expense" })[g] || "";
   }
 
+  /* ---------- v19.9 retail upgrade: global search, UPI reconciliation, split payment, WA self-backup ---------- */
+  function searchEntries(entries, query) {
+    const q = String(query || "").trim().toLowerCase();
+    const live = (entries || []).filter((e) => e && !e.deleted);
+    const matched = !q ? live.slice() : live.filter((e) => {
+      const hay = [
+        e.item, e.itemEn, e.customerName, e.note, e.vehicleNo, e.date,
+        String(e.amount != null ? e.amount : ""), payModeOf(e), e.type
+      ].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    matched.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    let income = 0, expense = 0;
+    for (const e of matched) {
+      const amt = Number(e.amount) || 0;
+      if (e.type === "income") income += amt;
+      else if (e.type === "expense") expense += amt;
+    }
+    return { rows: matched, income: roundMoney(income), expense: roundMoney(expense), net: roundMoney(income - expense) };
+  }
+
+  function upiDifference(expectedUpi, actualUpi) {
+    if (actualUpi == null || actualUpi === "" || isNaN(Number(actualUpi))) return { status: "none", diff: 0 };
+    const diff = roundMoney(Number(actualUpi) - (Number(expectedUpi) || 0));
+    if (Math.abs(diff) < 0.01) return { status: "even", diff: 0 };
+    return { status: diff < 0 ? "short" : "extra", diff };
+  }
+
+  function buildSplitPlan(input) {
+    const inp = input || {};
+    const cash = roundMoney(Math.max(0, Number(inp.cash) || 0));
+    const upi = roundMoney(Math.max(0, Number(inp.upi) || 0));
+    const credit = roundMoney(Math.max(0, Number(inp.credit) || 0));
+    const customer = String(inp.customer || "").trim();
+    const note = String(inp.note || "").trim();
+    const date = inp.date || todayISO();
+    const total = roundMoney(cash + upi + credit);
+    if (total <= 0) return { ok: false, error: "amount" };
+    if (credit > 0 && !customer) return { ok: false, error: "customer" };
+    const item = note || "விற்பனை";
+    const splitNote = note ? note + " (Split)" : "Split bill";
+    const entries = [];
+    if (cash > 0) entries.push({ type: "income", date, item, amount: cash, payMode: "cash", customerName: customer, note: splitNote });
+    if (upi > 0) entries.push({ type: "income", date, item, amount: upi, payMode: "upi", customerName: customer, note: splitNote });
+    if (credit > 0) entries.push({ type: "income", date, item, amount: credit, payMode: "credit", customerName: customer, note: splitNote });
+    return { ok: true, total, entries };
+  }
+
+  function parseUpiAmount(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (s === "") return { ok: true, empty: true, value: null };
+    const norm = s
+      .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6))
+      .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966));
+    if (!/^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?$/.test(norm)) {
+      return { ok: false, empty: false, value: null };
+    }
+    const v = Number(norm.replace(/,/g, ""));
+    if (!Number.isFinite(v) || v < 0) return { ok: false, empty: false, value: null };
+    return { ok: true, empty: false, value: roundMoney(v) };
+  }
+
+  function waBackupSummary(entries, settings, date) {
+    const d = date || todayISO();
+    const live = (entries || []).filter((e) => e && !e.deleted);
+    const t = computeTotals(live, d);
+    const pay = paymentBreakdown(live, d);
+    const shop = (settings && settings.shopName ? String(settings.shopName).trim() : "") || "Galla";
+    const lines = [
+      "📒 " + shop + " — Summary (" + d + ")",
+      "Total entries saved: " + live.length,
+      "Today Sales: ₹" + roundMoney(t.income) + " (Cash ₹" + roundMoney(pay.cash) + " · UPI ₹" + roundMoney(pay.upi) + " · Credit ₹" + roundMoney(pay.credit) + ")",
+      "Today Expense: ₹" + roundMoney(t.expense),
+      "Today's Profit: ₹" + roundMoney(t.profit)
+    ];
+    try {
+      const book = kadanBook(live, settings && settings.kadanPay) || [];
+      const owed = book.filter((g) => (Number(g.owed) || 0) > 0).slice(0, 20);
+      if (owed.length) {
+        const sum = roundMoney(owed.reduce((a, g) => a + (Number(g.owed) || 0), 0));
+        lines.push("", "Credit due (₹" + sum + "):");
+        owed.forEach((g) => lines.push("- " + g.name + ": ₹" + roundMoney(g.owed)));
+      }
+    } catch (err) { /* ignore */ }
+    return lines.join("\n");
+  }
+
   const api = {
     payKindOf, applyPayKind, voiceNeedsConfirm, createShakeDetector, shortcutRoute, normalizePayWords, GENERIC_PAY_ITEMS,
     foodKey,
@@ -6726,6 +6813,11 @@
     topSelling,
     toCSV,
     daySummaryText,
+    searchEntries,
+    parseUpiAmount,
+    upiDifference,
+    buildSplitPlan,
+    waBackupSummary,
     tokenize: function (s) {
       return tokenize(stripNoise(s));
     }

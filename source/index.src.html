@@ -2053,6 +2053,46 @@
     /* v201 review fix: the new Day/Night button narrows the header text, so the greeting wraps instead of being cut ("வணக்க… 🙏") */
     body.simple .head-id .greet { white-space: normal; overflow: visible; text-overflow: clip; }
 
+    /* ===== v19.9 retail upgrade: honest Net Cash, Fast Numpad, Split Bill, Search, UPI Check ===== */
+    body.simple #todayTop .quick-toggle-row { grid-column: 1 / -1; grid-row: 3; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: nowrap; margin-top: 2px; }
+    body.simple #todayTop .quick-toggle-row .type-toggle { grid-column: auto; grid-row: auto; margin-top: 0; padding: 0 16px; }
+    body:not(.simple) .quick-toggle-row { display: none; }
+    .entries-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 8px 2px; }
+    .entries-head h2.sec { margin: 0 !important; }
+    .search-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 36px !important; padding: 2px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .search-pill .en { font-size: 10px !important; color: var(--muted) !important; opacity: 1 !important; }
+    .fast-disp { font-size: 40px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); margin-bottom: 10px; min-height: 68px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fast-note { width: 100%; min-height: 46px; font-size: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 8px 12px; margin-bottom: 10px; }
+    .fast-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .fast-grid button { min-height: 54px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .fast-grid button.alt { font-size: 18px; background: var(--soft, var(--b-F0E7DB)); }
+    .fast-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fast-acts button { min-height: 52px; border-radius: 14px; border: 0; font-weight: 800; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .fast-acts .fa-cash { background: #166534; color: #FFFFFF; }
+    .fast-acts .fa-upi { background: #1D4ED8; color: #FFFFFF; }
+    .fast-acts .fa-exp { background: #991B1B; color: #FFFFFF; }
+    .fast-acts .fa-split { background: var(--soft, var(--b-F0E7DB)); color: var(--ink); border: 1px solid var(--line); }
+    .fast-acts button .en { font-size: 10.5px !important; color: inherit !important; opacity: 0.95 !important; }
+    .split-box { display: grid; gap: 8px; margin-top: 4px; }
+    .split-box[hidden], .fast-main[hidden] { display: none !important; }
+    .split-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: end; }
+    .split-row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 700; color: var(--ink); }
+    .split-row input { width: 100%; min-height: 46px; font-size: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .set-h h3.bi-ico { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+    .split-total { font-size: 18px; font-weight: 800; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .split-err { color: #B91C1C; font-size: 13px; font-weight: 700; min-height: 18px; }
+    html[data-theme="dark"] .split-err { color: #FCA5A5; }
+    .search-inp { width: 100%; min-height: 48px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 14px; background: var(--surface); color: var(--ink); margin-bottom: 10px; }
+    .search-sum { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .search-list { display: grid; gap: 0; max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); padding: 0 12px; }
+    .search-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
+    .search-row:last-child { border-bottom: 0; }
+    .search-row .sr-main { min-width: 0; flex: 1; }
+    .search-row .sr-t { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-row .sr-m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .search-row .sr-a { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+    .search-row .sr-a.in { color: var(--m-green); }
+    .search-row .sr-a.ex { color: var(--m-red); }
 </style>
 </head>
 <body>
@@ -2161,11 +2201,17 @@
       </div>
 
       <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: இட்லி 5</span><span class="en">Say: Idli 5</span></div>
-      <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
-        <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
-        <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
-        <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
-      </button>
+      <div class="quick-toggle-row">
+        <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
+          <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
+          <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
+          <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
+        </button>
+        <button type="button" class="type-toggle" id="btnFastPad" aria-haspopup="dialog">
+          <span class="tt-ico" aria-hidden="true">🔢</span>
+          <span class="bi"><span class="ta">எண்</span><span class="en">Fast</span></span>
+        </button>
+      </div>
       <div class="quick" id="quickRow">
         <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 / idli 5 · tea 3">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
@@ -2258,7 +2304,10 @@
         <button type="button" class="ok mem-add" id="menuEmptyAdd"><span class="bi" style="align-items:center"><span class="ta">+ உங்க பொருள் சேருங்க</span><span class="en">Add your item</span></span></button>
         <button type="button" class="ghost mem-tea" id="menuEmptyTea"><span class="bi" style="align-items:center"><span class="ta">☕ டீ கடை மெனு போடு</span><span class="en">Use tea stall menu</span></span></button>
       </div>
-      <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
+      <div class="entries-head">
+        <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
+        <button type="button" class="search-pill" id="btnSearchOpen" aria-haspopup="dialog"><span aria-hidden="true">🔍</span><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></button>
+      </div>
       <div class="filter-bar" id="filterBar" hidden></div>
       <div id="entryList"></div>
       <div class="card person-card" id="personCard" hidden></div>
@@ -2322,6 +2371,14 @@
         </div>
         <div id="gallaResult"></div>
         <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
+      </div>
+      <div class="card" id="upiCheckCard" style="margin-top:12px">
+        <h2 class="sec bi" style="margin-top:0"><span class="ta">📱 UPI சரிபார்ப்பு</span><span class="en">UPI check</span></h2>
+        <div class="help" id="upiCheckDate"></div>
+        <div class="galla-line"><span class="bi"><span class="ta">ஆப் UPI மொத்தம்</span><span class="en">App UPI total</span></span><strong id="upiCheckExpected">₹0</strong></div>
+        <label class="lab bi" for="upiCheckActual"><span class="ta">PhonePe / GPay / வங்கி மொத்தம் (₹)</span><span class="en">PhonePe / GPay / Bank total (₹)</span></label>
+        <div class="inline-row"><input id="upiCheckActual" inputmode="decimal" placeholder="0"><button type="button" id="upiCheckSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
+        <div id="upiCheckResult"></div>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
 
@@ -3008,6 +3065,7 @@
     <p class="help"><span class="bi"><span class="ta">பதிவுகள் இந்தத் தொலைபேசியின் நினைவிலேயே இருக்கும். வேறு போனுக்கு மாற்றினாலோ, தரவை அழித்தாலோ காப்புக் கோப்பு தேவை.</span><span class="en">Entries stay on this phone. Export a backup before changing phones.</span></span></p>
     <p class="help" id="lastBackupLine"></p>
     <button type="button" class="save" id="btnShareBackup" style="margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">📤 காப்பைப் பகிர் / சேமி (WhatsApp, Drive)</span><span class="en">Share or save backup (WhatsApp, Drive)</span></span></button>
+    <button type="button" class="ghost" id="btnWaSelfBackup" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">💬 என் WhatsApp-க்கு சுருக்கம் அனுப்பு</span><span class="en">Send summary to my WhatsApp</span></span></button>
     <button type="button" class="ghost" id="btnExport" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">காப்புப் பதிவிறக்கம் (JSON)</span><span class="en">Download backup (JSON)</span></span></button>
     <label class="ghost" id="lblImport" style="display:block;text-align:center;padding:12px;margin:6px 0;border-radius:14px;font-weight:700">
       <span class="bi" style="align-items:center"><span class="ta">காப்பை மீட்டெடு / இணை</span><span class="en">Restore or merge a backup</span></span>
@@ -3084,6 +3142,54 @@
   <button type="button" class="nu-mic" id="nuRetry" aria-label="மீண்டும் / Again" data-i18n-aria="மீண்டும்|Again"><span class="nu-mic-ico" aria-hidden="true">🎤</span><span class="bi" style="align-items:center"><span class="ta">மீண்டும்</span><span class="en">Again</span></span></button>
   <button type="button" class="nu-type" id="nuType"><span aria-hidden="true">⌨</span> <span class="bi" style="align-items:center"><span class="ta">எழுது</span><span class="en">Type it</span></span></button>
 </div>
+<div class="settings lang-sheet" id="fastPad" hidden role="dialog" aria-modal="true" aria-label="விரைவு எண் / Fast entry" data-i18n-aria="விரைவு எண்|Fast entry">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">🔢</span><span class="bi"><span class="ta">விரைவு எண்</span><span class="en">Fast entry</span></span></h3>
+    <button type="button" class="x" id="closeFastPad" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <div class="fast-main" id="fastMain">
+    <div class="fast-disp" id="fastDisp" data-user>₹0</div>
+    <input class="fast-note" id="fastNote" autocomplete="off" maxlength="60" placeholder="குறிப்பு / Note / item (optional)">
+    <div class="fast-grid" id="fastGrid">
+      <button type="button" data-fk="1">1</button><button type="button" data-fk="2">2</button><button type="button" data-fk="3">3</button>
+      <button type="button" data-fk="4">4</button><button type="button" data-fk="5">5</button><button type="button" data-fk="6">6</button>
+      <button type="button" data-fk="7">7</button><button type="button" data-fk="8">8</button><button type="button" data-fk="9">9</button>
+      <button type="button" class="alt" data-fk="00">00</button><button type="button" data-fk="0">0</button><button type="button" class="alt" data-fk="back" aria-label="பின்செல் / Backspace" data-i18n-aria="பின்செல்|Backspace">⌫</button>
+    </div>
+    <div class="fast-acts">
+      <button type="button" class="fa-cash" id="fastCash"><span class="bi" style="align-items:center"><span class="ta">+ ரொக்கம்</span><span class="en">Cash In</span></span></button>
+      <button type="button" class="fa-upi" id="fastUpi"><span class="bi" style="align-items:center"><span class="ta">+ UPI</span><span class="en">UPI In</span></span></button>
+      <button type="button" class="fa-exp" id="fastExp"><span class="bi" style="align-items:center"><span class="ta">− செலவு</span><span class="en">Expense</span></span></button>
+      <button type="button" class="fa-split" id="fastSplitOpen"><span class="bi" style="align-items:center"><span class="ta">⇄ பிரி</span><span class="en">Split</span></span></button>
+    </div>
+  </div>
+  <div class="split-box" id="splitBox" hidden>
+    <div class="split-row">
+      <label><span class="bi"><span class="ta">ரொக்கம் ₹</span><span class="en">Cash ₹</span></span><input id="spCash" inputmode="decimal" placeholder="0"></label>
+      <label><span class="bi"><span class="ta">UPI ₹</span><span class="en">UPI ₹</span></span><input id="spUpi" inputmode="decimal" placeholder="0"></label>
+      <label><span class="bi"><span class="ta">கடன் ₹</span><span class="en">Credit ₹</span></span><input id="spCredit" inputmode="decimal" placeholder="0"></label>
+    </div>
+    <input class="fast-note" id="spCustomer" autocomplete="off" maxlength="60" placeholder="கடன் வாடிக்கையாளர் பெயர் / Customer name (needed for credit)" style="margin-bottom:0">
+    <input class="fast-note" id="spNote" autocomplete="off" maxlength="60" placeholder="குறிப்பு / Note / item (optional)" style="margin-bottom:0">
+    <div class="split-total" id="spTotal">₹0</div>
+    <div class="split-err" id="spErr" role="alert"></div>
+    <div class="fast-acts">
+      <button type="button" class="fa-split" id="spBack"><span class="bi" style="align-items:center"><span class="ta">← பின்செல்</span><span class="en">Cancel</span></span></button>
+      <button type="button" class="fa-cash" id="spSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save split bill</span></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="settings lang-sheet" id="searchSheet" hidden role="dialog" aria-modal="true" aria-label="தேடு / Search" data-i18n-aria="தேடு|Search">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">🔍</span><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></h3>
+    <button type="button" class="x" id="closeSearchSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <input class="search-inp" id="searchInput" autocomplete="off" placeholder="பெயர், பொருள், ₹, தேதி / Search name, item, ₹, date">
+  <div class="search-sum" id="searchSum"></div>
+  <div class="search-list" id="searchList"></div>
+</div>
+
 <div id="toast" role="status">
     <span id="toastMsg"></span>
     <div class="toast-btns">
