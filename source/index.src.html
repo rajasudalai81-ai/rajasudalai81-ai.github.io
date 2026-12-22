@@ -2205,11 +2205,11 @@
       body.simple:not(.layout-dock) #backupBanner[data-remind="daily"] .bk-text .ta { font-size: 12.5px !important; }
       body.simple:not(.layout-dock) #backupBanner[data-remind="daily"] .bk-text .en { font-size: 10px !important; }
       body.simple:not(.layout-dock) #backupBanner[data-remind="daily"] #backupNow { min-height: 36px !important; padding: 0 10px !important; font-size: 12px !important; }
-      html[data-accent] body.simple:not(.layout-dock) #todayTop .mic-giant { width: 108px !important; height: 108px !important; }
-      html[data-accent] body.simple:not(.layout-dock) #todayTop .mic-giant .mic-ico,
-      html[data-accent] body.simple:not(.layout-dock) #todayTop .mic-giant .mic-ico svg { width: 38px !important; height: 38px !important; }
-      html[data-accent] body.simple:not(.layout-dock) #todayTop .mic-giant .ta { font-size: 16px !important; }
-      body.simple:not(.layout-dock) .mic-hint { margin: 2px 0 !important; font-size: 12px !important; }
+      html[data-accent] body.simple:not(.layout-dock):has(#backupBanner[data-remind="daily"]:not([hidden])) #todayTop .mic-giant { width: 108px !important; height: 108px !important; }
+      html[data-accent] body.simple:not(.layout-dock):has(#backupBanner[data-remind="daily"]:not([hidden])) #todayTop .mic-giant .mic-ico,
+      html[data-accent] body.simple:not(.layout-dock):has(#backupBanner[data-remind="daily"]:not([hidden])) #todayTop .mic-giant .mic-ico svg { width: 38px !important; height: 38px !important; }
+      html[data-accent] body.simple:not(.layout-dock):has(#backupBanner[data-remind="daily"]:not([hidden])) #todayTop .mic-giant .ta { font-size: 16px !important; }
+      body.simple:not(.layout-dock):has(#backupBanner[data-remind="daily"]:not([hidden])) .mic-hint { margin: 2px 0 !important; font-size: 12px !important; }
     }
 
     /* Big Text accessibility mode for elders / sunlight readability */
