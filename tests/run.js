@@ -3396,7 +3396,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(Lr.searchEntries(sample, "டீ").rows.length, 0, "retail search: skips deleted tombstones");
 
   // 3. UPI amount parser (strict, no parseTamilNumber) + reconciliation math
-  for (const bad of ["abc", "3a", "12x5", "-5", "12.345", "12..3", "1,2"]) assertEqual(Lr.parseUpiAmount(bad).ok, false, "retail upi parse rejects: " + bad);
+  for (const bad of ["abc", "3a", "12x5", "-5", "12.345", "12..3", "1,2", "12,50"]) assertEqual(Lr.parseUpiAmount(bad).ok, false, "retail upi parse rejects: " + bad);
   assertEqual(Lr.parseUpiAmount("310").value, 310, "retail upi parse accepts 310");
   assertEqual(Lr.parseUpiAmount("310.50").value, 310.5, "retail upi parse accepts 310.50");
   assertEqual(Lr.parseUpiAmount("1,250").value, 1250, "retail upi parse accepts 1,250");
@@ -3428,6 +3428,34 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   for (const k of ["Today's Profit", "Fast", "Fast entry", "Cash In", "UPI In", "Split", "Cash ₹", "UPI ₹", "Credit ₹", "Save split bill", "Search", "No matching entries", "UPI check", "App UPI total", "UPI matches", "Send summary to my WhatsApp", "entries"])
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nR), "retail i18n hi/mr for: " + k);
   assert(/HN\("பதிவுகள்", "entries"/.test(require("fs").readFileSync(pathR.join(rootR, "app.js"), "utf8")), "retail split toast shows local-language entries count");
+}
+
+// ================= agy/custom-mic-ux: Mic size, Bottom dock, Big text, Smooth animations =================
+{
+  const fsC = require("fs");
+  const pathC = require("path");
+  const rootC = pathC.join(__dirname, "..");
+  const srcC = fsC.readFileSync(pathC.join(rootC, "index.src.html"), "utf8");
+  const appC = fsC.readFileSync(pathC.join(rootC, "app.js"), "utf8");
+  const i18nC = fsC.readFileSync(pathC.join(rootC, "i18n.js"), "utf8");
+
+  for (const id of ["btnCustomize", "btnOpenCustomSet", "customSheet", "cuMicPreview", "cuMicSize", "cuLayout", "cuTextSize", "cuDefaultPay", "cuDone"])
+    assert(srcC.includes('id="' + id + '"'), "custom-mic-ux markup has #" + id);
+  for (const cls of ["mic-sm", "mic-md", "mic-lg", "layout-dock", "text-big"])
+    assert(srcC.includes("." + cls) && appC.includes(cls), "custom-mic-ux wires class ." + cls);
+  for (const kf of ["sheetUp", "toastSlideIn", "micWaveRing"])
+    assert(srcC.includes("@keyframes " + kf), "custom-mic-ux defines @keyframes " + kf);
+  assert(/prefers-reduced-motion: reduce/.test(srcC.slice(srcC.indexOf("v20.0 custom-mic-ux"))), "custom-mic-ux respects prefers-reduced-motion");
+  for (const k of ["Size", "Customize", "Customize mic size & layout", "Mic size", "Small", "Medium", "Big", "Screen style", "Speak first", "Bottom dock", "Text size", "Normal", "Big text", "Default payment", "Done"])
+    assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nC), "custom-mic-ux i18n hi/mr for: " + k);
+  // PR #4 review regressions: dock below sheets, #btnCustomize in dock row, .bi wrappers in #customSheet, dock mic keeps .en visible
+  const dockCssMatch = srcC.match(/body\.simple\.layout-dock #todayTop \{[^}]*z-index:\s*(\d+)/);
+  assert(dockCssMatch && Number(dockCssMatch[1]) < 20, "custom-mic-ux dock z-index sits below backdrop (20) and sheets (25)");
+  assert(!/layout-dock #todayTop #btnCustomize \{[^}]*position:\s*fixed/.test(srcC), "custom-mic-ux #btnCustomize is inside dock row, not fixed");
+  assert(!/layout-dock #todayTop \.mic-giant \.en \{[^}]*display:\s*none/.test(srcC), "custom-mic-ux dock mode keeps English sub-label under mic");
+  const cuSlice = srcC.slice(srcC.indexOf('id="customSheet"'), srcC.indexOf('id="toast"'));
+  assert(!/class="cu-label">(?!.*bi)/.test(cuSlice) && (cuSlice.match(/class="cu-label bi"/g) || []).length === 4, "custom-mic-ux all 4 #customSheet labels carry .bi wrapper");
+  assert((cuSlice.match(/data-(micsize|layout|txtsize|defpay)="[^"]+"><span class="bi"/g) || []).length === 9, "custom-mic-ux all 9 #customSheet option buttons carry .bi wrapper");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

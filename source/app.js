@@ -253,6 +253,9 @@
       deviceName: parsed && parsed.deviceName,
       galla: parsed && parsed.galla,
       upiChecks: parsed && parsed.upiChecks && typeof parsed.upiChecks === "object" ? parsed.upiChecks : {},
+      micSize: parsed && /^(sm|md|lg)$/.test(parsed.micSize) ? parsed.micSize : "md",
+      entryLayout: parsed && parsed.entryLayout === "dock" ? "dock" : "mic",
+      textSize: parsed && parsed.textSize === "big" ? "big" : "normal",
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
       combos: parsed && parsed.combos,
@@ -889,6 +892,7 @@
     renderComboRow();
     if (state.tab === "Summary") { renderGalla(); renderRoll(); }
     if (state.tab === "Shop") renderShop();
+    applyCustomPrefs();
     document.querySelectorAll(".tabbar button").forEach((b) => {
       b.classList.toggle("on", b.getAttribute("data-tab") === state.tab);
     });
@@ -6068,7 +6072,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -6635,6 +6639,48 @@
       try { window.open(url, "_blank", "noopener"); } catch (e) { /* ignore */ }
       toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
     });
+    bindCustomSheet();
+  }
+
+  /* ---------- v20.0 custom-mic-ux: Mic size (sm/md/lg), Screen style (mic/dock), Text size, Default pay ---------- */
+  function applyCustomPrefs() {
+    const b = document.body;
+    const ms = /^(sm|md|lg)$/.test(state.settings.micSize) ? state.settings.micSize : "md";
+    const lay = state.settings.entryLayout === "dock" ? "dock" : "mic";
+    const ts = state.settings.textSize === "big" ? "big" : "normal";
+    const dp = state.settings.defaultPay === "cash" ? "cash" : "upi";
+    b.classList.remove("mic-sm", "mic-md", "mic-lg");
+    b.classList.add("mic-" + ms);
+    b.classList.toggle("layout-dock", lay === "dock");
+    b.classList.toggle("text-big", ts === "big");
+    const pv = document.getElementById("cuMicPreview");
+    if (pv) pv.className = "cu-mic-dot " + ms;
+    document.querySelectorAll("[data-micsize]").forEach((x) => { const on = x.getAttribute("data-micsize") === ms; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    document.querySelectorAll("[data-layout]").forEach((x) => { const on = x.getAttribute("data-layout") === lay; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    document.querySelectorAll("[data-txtsize]").forEach((x) => { const on = x.getAttribute("data-txtsize") === ts; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    document.querySelectorAll("[data-defpay]").forEach((x) => { const on = x.getAttribute("data-defpay") === dp; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+  }
+  function openCustom() {
+    applyCustomPrefs();
+    document.getElementById("customSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeCustom() {
+    const el = document.getElementById("customSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function bindCustomSheet() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("btnCustomize", openCustom);
+    on("btnOpenCustomSet", () => { closeSettings(); openCustom(); });
+    on("closeCustomSheet", closeCustom);
+    on("cuDone", () => { closeCustom(); toast(S("சேமிச்சாச்சு ✓", "Saved ✓")); });
+    on("cuMicSize", (e) => { const b = e.target.closest("[data-micsize]"); if (!b) return; state.settings.micSize = b.getAttribute("data-micsize"); saveStore(); applyCustomPrefs(); });
+    on("cuLayout", (e) => { const b = e.target.closest("[data-layout]"); if (!b) return; state.settings.entryLayout = b.getAttribute("data-layout"); saveStore(); applyCustomPrefs(); });
+    on("cuTextSize", (e) => { const b = e.target.closest("[data-txtsize]"); if (!b) return; state.settings.textSize = b.getAttribute("data-txtsize"); saveStore(); applyCustomPrefs(); });
+    on("cuDefaultPay", (e) => { const b = e.target.closest("[data-defpay]"); if (!b) return; state.settings.defaultPay = b.getAttribute("data-defpay") === "cash" ? "cash" : "upi"; state.menuPay = null; saveStore(); applyCustomPrefs(); render(); });
+    applyCustomPrefs();
   }
 
   function setLanguage(lang) {

@@ -6661,7 +6661,7 @@
     const norm = s
       .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6))
       .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966));
-    if (!/^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?$/.test(norm)) {
+    if (!/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(norm)) {
       return { ok: false, empty: false, value: null };
     }
     const v = Number(norm.replace(/,/g, ""));
