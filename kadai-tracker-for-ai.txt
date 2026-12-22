@@ -8,13 +8,13 @@ SECTIONS
   2. Links
   3. How it is built and hosted
   4. Data and storage (localStorage keys)
-  5. LIVE app (v19.8, build c42310e3): every screen and feature
-  6. New in v19.6 (live since 15 Dec 2026, build d6e5d326), v19.7 (live since 16 Dec 2026, build 80344c69) and v19.8 (LIVE since 22 Dec 2026, build c42310e3)
+  5. LIVE app (v19.8, build 8b88ca3b): every screen and feature
+  6. New in v19.6 (live since 15 Dec 2026, build d6e5d326), v19.7 (live since 16 Dec 2026, build 80344c69) and v19.8 (LIVE since 22 Dec 2026, build 8b88ca3b)
   7. Known open issue
   8. Design rules (must keep)
   9. How to suggest changes (for other AIs)
   10. Version history (short)
-  APPENDIX: full source code of the live v19.8 version (build c42310e3)
+  APPENDIX: full source code of the live v19.8 version (build 8b88ca3b)
 
 ======================================================================
 1. WHAT THE APP IS AND WHO USES IT
@@ -60,7 +60,7 @@ All data stays in the phone's browser (localStorage, about 5 MB). Nothing is sen
 - Backup: JSON file shared via WhatsApp / Drive or downloaded; restore = Merge (default, by id, newer updatedAt wins) or Replace (PIN + confirm), with "Undo last restore".
 
 ======================================================================
-5. LIVE APP (v19.8, BUILD c42310e3): EVERY SCREEN AND FEATURE
+5. LIVE APP (v19.8, BUILD 8b88ca3b): EVERY SCREEN AND FEATURE
 (Base features up to v19.5; the v19.6, v19.7 and v19.8 additions are in section 6 and are noted inline.)
 ======================================================================
 The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer layout; ☰ More → Full screen, PIN-gated). Bottom tabs on the simple screen: இன்று Today · கடன் Credit · ☰ இன்னும் More. Full screen tabs: Today · Credit · Shop (கடை) · Summary (சுருக்கம்).
@@ -121,7 +121,7 @@ The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer
 - Undo after every save (multi-entry undo, stock rolls back), soft delete with undo, Android Back closes one layer at a time ("press Back again to exit"), business-day cutoff after midnight, user manual in the app (Read + Watch practice shop with captions / narration) and help.html.
 
 ======================================================================
-6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326), v19.7 (LIVE SINCE 16 DEC 2026, BUILD 80344c69) AND v19.8 (LIVE SINCE 22 DEC 2026, BUILD c42310e3)
+6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326), v19.7 (LIVE SINCE 16 DEC 2026, BUILD 80344c69) AND v19.8 (LIVE SINCE 22 DEC 2026, BUILD 8b88ca3b)
 ======================================================================
 These changes are live at https://galla.rajalabs.in/ and included in the appendix code. Since v19.8 the More screen footer reads "v19.8" and KADAI_VERSION is "19.8".
 v19.6 changes:
@@ -149,13 +149,22 @@ v19.6 changes:
 - Existing phones keep what they had: a saved colour (green, blue, purple, brown, maroon) is unchanged; a phone that already has app data (kadai-tracker-v3 or kadai-tracker-settings-v3) and never saved a colour, or saved only day/night, stays GREEN.
 - Restore / Replace of a backup and deleting data inside the app do not touch the colour (it is stored separately as kadai-theme-v1). Clearing all site data in the browser makes the next open a new install (mono).
 - The theme script runs in <head> before first paint, so there is no colour flash.
-(e) Button feedback and saved message (still version label 19.8, build c42310e3; merged from branch agy/button-feedback via PR #1 on 22 Dec 2026)
+(e) Button feedback and saved message (still version label 19.8, build 8b88ca3b; merged from branch agy/button-feedback via PR #1 on 22 Dec 2026)
 - After an entry is saved, the message reads "சேமிச்சாச்சு ✓" with the small English line "Saved ✓" below (Hindi "सेव हो गया ✓", Marathi "जतन झाले ✓"; in the English UI only "Saved ✓", no duplicate line).
 - The message keeps three controls for about 5 seconds: UPI/Cash (switch the payment mode), Edit and Undo. In Simple mode they are in two rows: UPI/Cash on top, Edit | Undo below (Raja approved this layout).
 - Buttons get slightly darker while pressed (brightness 0.86; the big mic 0.84). The existing press shrink stays.
 - Mic vibration: 15 ms when listening starts and 15 ms when it stops, never twice for one tap. Stopping without speech does not add the old 20 ms "not understood" buzz. A voice save right after the mic stops does not add the 20 ms save buzz, so a voice start → speak → save vibrates [15, 15]. Typed saves keep the 20 ms save buzz, and a voice entry saved later from the review step keeps 20 ms. The vibration setting (haptics off) is respected.
 - Unit tests: 7646 passed, 0 failed.
 - Workflow: changes are now made on a branch and opened as a pull request; main requires a pull request (protected). Raja reviews and approves before a PR is merged and goes live.
+(f) Retail upgrade (still version label 19.8, build 8b88ca3b; merged from branch agy/retail-upgrade via PR #3 on 22 Dec 2026)
+- Fast pad: a "🔢 எண் / Fast" button next to "Type it" on the Simple home screen opens a big number pad ("விரைவு எண் / Fast entry") with an optional note and four save buttons: "+ ரொக்கம் / Cash In", "+ UPI / UPI In", "− செலவு / Expense" (saved as cash) and "⇄ பிரி / Split". Whole rupees only. Without a note the item is "விற்பனை" (sale) or "செலவு" (expense). Saves show the usual saved message with Undo / Edit / UPI-Cash.
+- Split bill: one bill split across Cash ₹ + UPI ₹ + Credit ₹ (optional customer and note). Credit above 0 needs a customer name. It saves one income entry per part (payMode cash / upi / credit, note ending "(Split)"). The saved message shows "₹500 · 3 பதிவுகள் / 3 entries", and one Undo removes all parts. Edit lists the parts so the person can pick one.
+- Search: "🔍 தேடு / Search" next to "Today's entries" searches all live entries across all dates by item, customer, note, amount or date, shows a count and +₹ / −₹ summary, and tapping a result jumps to that day.
+- UPI check: in Summary, under the collapsed "more" section: "App UPI total" for the day vs the typed "PhonePe / GPay / Bank total (₹)", showing Matched / Short / Extra. Saved per day in settings.upiChecks (a new optional settings field). Empty clears that day. v19.8 drops upiChecks if the phone later goes back to v19.8 and saves settings; entries are not affected.
+- WhatsApp summary: Settings → Backup → "💬 என் WhatsApp-க்கு சுருக்கம் அனுப்பு / Send summary to my WhatsApp" opens WhatsApp with a text summary (shop, entry count, today's sales by Cash/UPI/Credit, expense, Today's Profit, top credit balances). It is a summary, not a restorable backup.
+- The home hero label stays "இன்றைய லாபம் / Today's Profit".
+- Unit tests: 7792 passed, 0 failed.
+- Known follow-up: parseUpiAmount (the UPI check input) reads "12,50" as 1250, because comma groups of 2 digits are accepted; a decimal comma meaning ₹12.50 would be misread.
 
 ======================================================================
 7. KNOWN OPEN ISSUE
@@ -187,10 +196,10 @@ v19.6 changes:
 ======================================================================
 10. VERSION HISTORY (SHORT)
 ======================================================================
-v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (build d6e5d326) · v19.7 "vada pav" parser fix, version label v19.7 (build 80344c69) · v19.8 black & white (mono) colour, mono for new installs, existing phones stay green (build 42f50120) · v19.8 button feedback: "சேமிச்சாச்சு ✓ / Saved ✓" message with UPI/Cash, Edit, Undo for ~5 s, darker press, 15 ms mic vibration (LIVE, build c42310e3, PR #1).
+v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (build d6e5d326) · v19.7 "vada pav" parser fix, version label v19.7 (build 80344c69) · v19.8 black & white (mono) colour, mono for new installs, existing phones stay green (build 42f50120) · v19.8 button feedback: "சேமிச்சாச்சு ✓ / Saved ✓" message with UPI/Cash, Edit, Undo for ~5 s, darker press, 15 ms mic vibration (build c42310e3, PR #1) · v19.8 retail upgrade: Fast pad, split bill, Search, UPI check, WhatsApp summary (LIVE, build 8b88ca3b, PR #3).
 
 ######################################################################
-APPENDIX — FULL SOURCE CODE OF LIVE v19.8 (BUILD c42310e3)
+APPENDIX — FULL SOURCE CODE OF LIVE v19.8 (BUILD 8b88ca3b)
 Files: README.md, LICENSE, logic.js, app.js, i18n.js, index.src.html, sync.js, firestore.rules, sw.src.js, build.js, manifest.src.json, help-core.js, help.html, tests. The built index.html / sw.js are generated from these by `node build.js`. Generated screenshot data (help-img-*.js) is omitted.
 ######################################################################
 
@@ -7020,6 +7029,93 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     return ({ voice: "voice", speak: "voice", mic: "voice", sale: "sale", income: "sale", varavu: "sale", expense: "expense", selavu: "expense" })[g] || "";
   }
 
+  /* ---------- v19.9 retail upgrade: global search, UPI reconciliation, split payment, WA self-backup ---------- */
+  function searchEntries(entries, query) {
+    const q = String(query || "").trim().toLowerCase();
+    const live = (entries || []).filter((e) => e && !e.deleted);
+    const matched = !q ? live.slice() : live.filter((e) => {
+      const hay = [
+        e.item, e.itemEn, e.customerName, e.note, e.vehicleNo, e.date,
+        String(e.amount != null ? e.amount : ""), payModeOf(e), e.type
+      ].filter(Boolean).join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+    matched.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    let income = 0, expense = 0;
+    for (const e of matched) {
+      const amt = Number(e.amount) || 0;
+      if (e.type === "income") income += amt;
+      else if (e.type === "expense") expense += amt;
+    }
+    return { rows: matched, income: roundMoney(income), expense: roundMoney(expense), net: roundMoney(income - expense) };
+  }
+
+  function upiDifference(expectedUpi, actualUpi) {
+    if (actualUpi == null || actualUpi === "" || isNaN(Number(actualUpi))) return { status: "none", diff: 0 };
+    const diff = roundMoney(Number(actualUpi) - (Number(expectedUpi) || 0));
+    if (Math.abs(diff) < 0.01) return { status: "even", diff: 0 };
+    return { status: diff < 0 ? "short" : "extra", diff };
+  }
+
+  function buildSplitPlan(input) {
+    const inp = input || {};
+    const cash = roundMoney(Math.max(0, Number(inp.cash) || 0));
+    const upi = roundMoney(Math.max(0, Number(inp.upi) || 0));
+    const credit = roundMoney(Math.max(0, Number(inp.credit) || 0));
+    const customer = String(inp.customer || "").trim();
+    const note = String(inp.note || "").trim();
+    const date = inp.date || todayISO();
+    const total = roundMoney(cash + upi + credit);
+    if (total <= 0) return { ok: false, error: "amount" };
+    if (credit > 0 && !customer) return { ok: false, error: "customer" };
+    const item = note || "விற்பனை";
+    const splitNote = note ? note + " (Split)" : "Split bill";
+    const entries = [];
+    if (cash > 0) entries.push({ type: "income", date, item, amount: cash, payMode: "cash", customerName: customer, note: splitNote });
+    if (upi > 0) entries.push({ type: "income", date, item, amount: upi, payMode: "upi", customerName: customer, note: splitNote });
+    if (credit > 0) entries.push({ type: "income", date, item, amount: credit, payMode: "credit", customerName: customer, note: splitNote });
+    return { ok: true, total, entries };
+  }
+
+  function parseUpiAmount(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (s === "") return { ok: true, empty: true, value: null };
+    const norm = s
+      .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6))
+      .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966));
+    if (!/^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?$/.test(norm)) {
+      return { ok: false, empty: false, value: null };
+    }
+    const v = Number(norm.replace(/,/g, ""));
+    if (!Number.isFinite(v) || v < 0) return { ok: false, empty: false, value: null };
+    return { ok: true, empty: false, value: roundMoney(v) };
+  }
+
+  function waBackupSummary(entries, settings, date) {
+    const d = date || todayISO();
+    const live = (entries || []).filter((e) => e && !e.deleted);
+    const t = computeTotals(live, d);
+    const pay = paymentBreakdown(live, d);
+    const shop = (settings && settings.shopName ? String(settings.shopName).trim() : "") || "Galla";
+    const lines = [
+      "📒 " + shop + " — Summary (" + d + ")",
+      "Total entries saved: " + live.length,
+      "Today Sales: ₹" + roundMoney(t.income) + " (Cash ₹" + roundMoney(pay.cash) + " · UPI ₹" + roundMoney(pay.upi) + " · Credit ₹" + roundMoney(pay.credit) + ")",
+      "Today Expense: ₹" + roundMoney(t.expense),
+      "Today's Profit: ₹" + roundMoney(t.profit)
+    ];
+    try {
+      const book = kadanBook(live, settings && settings.kadanPay) || [];
+      const owed = book.filter((g) => (Number(g.owed) || 0) > 0).slice(0, 20);
+      if (owed.length) {
+        const sum = roundMoney(owed.reduce((a, g) => a + (Number(g.owed) || 0), 0));
+        lines.push("", "Credit due (₹" + sum + "):");
+        owed.forEach((g) => lines.push("- " + g.name + ": ₹" + roundMoney(g.owed)));
+      }
+    } catch (err) { /* ignore */ }
+    return lines.join("\n");
+  }
+
   const api = {
     payKindOf, applyPayKind, voiceNeedsConfirm, createShakeDetector, shortcutRoute, normalizePayWords, GENERIC_PAY_ITEMS,
     foodKey,
@@ -7139,6 +7235,11 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     topSelling,
     toCSV,
     daySummaryText,
+    searchEntries,
+    parseUpiAmount,
+    upiDifference,
+    buildSplitPlan,
+    waBackupSummary,
     tokenize: function (s) {
       return tokenize(stripNoise(s));
     }
@@ -7405,6 +7506,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       auditLog: parsed && parsed.auditLog,
       deviceName: parsed && parsed.deviceName,
       galla: parsed && parsed.galla,
+      upiChecks: parsed && parsed.upiChecks && typeof parsed.upiChecks === "object" ? parsed.upiChecks : {},
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
       combos: parsed && parsed.combos,
@@ -10612,6 +10714,42 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if (df.status === "none") res.innerHTML = "";
     else if (df.status === "even") res.innerHTML = `<div class="galla-res even">✅ ${H("கல்லா சரியாக உள்ளது", "Cash box matches")}</div>`;
     else res.innerHTML = `<div class="galla-res ${df.status}">${df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")}<span class="big">${escapeHtml(formatMoney(Math.abs(df.diff)))}</span></div>`;
+    renderUpiCheck();
+  }
+  function renderUpiCheck() {
+    const expEl = document.getElementById("upiCheckExpected");
+    if (!expEl) return;
+    const d = state.date;
+    const dtEl = document.getElementById("upiCheckDate");
+    if (dtEl) dtEl.textContent = formatDateTa(d);
+    const pay = L.paymentBreakdown(state.entries, d);
+    const exp = L.roundMoney ? L.roundMoney(pay.upi) : pay.upi;
+    expEl.textContent = formatMoney(exp);
+    const saved = (state.settings.upiChecks && state.settings.upiChecks[d] != null) ? state.settings.upiChecks[d] : "";
+    setIfIdle("upiCheckActual", saved === "" ? "" : saved);
+    const df = L.upiDifference(exp, saved);
+    const res = document.getElementById("upiCheckResult");
+    if (!res) return;
+    if (df.status === "none") res.innerHTML = "";
+    else if (df.status === "even") res.innerHTML = `<div class="galla-res even">✅ ${H("UPI சரியா இருக்கு", "UPI matches")}</div>`;
+    else res.innerHTML = `<div class="galla-res ${df.status}">${df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")}<span class="big">${escapeHtml(formatMoney(Math.abs(df.diff)))}</span></div>`;
+  }
+  function saveUpiCheck() {
+    const raw = (document.getElementById("upiCheckActual").value || "").trim();
+    const parsed = L.parseUpiAmount(raw);
+    if (!parsed.ok) {
+      toast(S("தொகை சரியாக இல்லை", "That amount is not valid"));
+      return;
+    }
+    if (!state.settings.upiChecks || typeof state.settings.upiChecks !== "object") state.settings.upiChecks = {};
+    if (parsed.empty) {
+      delete state.settings.upiChecks[state.date];
+    } else {
+      state.settings.upiChecks[state.date] = parsed.value;
+    }
+    saveStore();
+    renderUpiCheck();
+    toast(S("சேமிச்சாச்சு ✓", "Saved ✓"));
   }
   function saveGalla(field) {
     const id = field === "opening" ? "gallaOpening" : "gallaActual";
@@ -13184,7 +13322,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -13574,6 +13712,183 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       } else apply(true);
     });
     document.getElementById("dateInput").addEventListener("change", () => { setTimeout(() => { if (state.date === L.todayISO()) document.body.classList.remove("show-date"); renderSimple(); }, 0); });
+    bindV199Retail();
+  }
+
+  /* ---------- v19.9 retail upgrade: Fast Numpad, Split Bill, Global Search, UPI Check, WA Self-Backup ---------- */
+  let fastVal = "";
+  function paintFastDisp() {
+    const d = document.getElementById("fastDisp");
+    if (d) d.textContent = formatMoney(Number(fastVal) || 0);
+  }
+  function openFastPad() {
+    fastVal = "";
+    const n = document.getElementById("fastNote"); if (n) n.value = "";
+    paintFastDisp();
+    showSplitPanel(false);
+    document.getElementById("fastPad").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeFastPad() {
+    const el = document.getElementById("fastPad");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function showSplitPanel(on) {
+    const fm = document.getElementById("fastMain");
+    const sb = document.getElementById("splitBox");
+    if (fm) fm.hidden = !!on;
+    if (sb) sb.hidden = !on;
+    const err = document.getElementById("spErr"); if (err) err.textContent = "";
+    if (on) {
+      const a = Number(fastVal) || 0;
+      const sc = document.getElementById("spCash");
+      const su = document.getElementById("spUpi");
+      const sr = document.getElementById("spCredit");
+      const sn = document.getElementById("spNote");
+      const fn = document.getElementById("fastNote");
+      if (sc) sc.value = a > 0 ? String(a) : "";
+      if (su) su.value = "";
+      if (sr) sr.value = "";
+      if (sn && fn) sn.value = fn.value;
+      updateSplitTotal();
+    }
+  }
+  function updateSplitTotal() {
+    const c = Number((document.getElementById("spCash") || {}).value) || 0;
+    const u = Number((document.getElementById("spUpi") || {}).value) || 0;
+    const k = Number((document.getElementById("spCredit") || {}).value) || 0;
+    const t = document.getElementById("spTotal");
+    if (t) t.textContent = formatMoney(L.roundMoney(Math.max(0, c) + Math.max(0, u) + Math.max(0, k)));
+  }
+  function saveFastEntry(type, payMode) {
+    const amt = L.roundMoney(Number(fastVal) || 0);
+    if (!(amt > 0)) { toast(S("தொகையைப் போடுங்க", "Enter an amount")); return; }
+    if (gated("add-entry", { date: state.date }, () => saveFastEntry(type, payMode), "addPast")) return;
+    const note = ((document.getElementById("fastNote") || {}).value || "").trim();
+    const item = note || (type === "income" ? "விற்பனை" : "செலவு");
+    const res = ledger().add({ type, date: state.date, item, amount: amt, payMode, note });
+    if (!res.ok || !res.entry) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    state.entries = res.entries;
+    state.undoEntry = null;
+    state.undoAction = { kind: "remove", id: res.entry.id };
+    state.lastSavedIds = [res.entry.id];
+    saveStore();
+    markSaved([res.entry.id]);
+    closeFastPad();
+    render();
+    toast(savedToast(formatMoney(amt) + (payMode === "upi" ? " · UPI" : "")), { undo: true, edit: true, ms: UNDO_MS });
+    showPayChip([res.entry]);
+  }
+  function saveSplitBill() {
+    const errEl = document.getElementById("spErr");
+    const plan = L.buildSplitPlan({
+      cash: (document.getElementById("spCash") || {}).value,
+      upi: (document.getElementById("spUpi") || {}).value,
+      credit: (document.getElementById("spCredit") || {}).value,
+      customer: (document.getElementById("spCustomer") || {}).value,
+      note: (document.getElementById("spNote") || {}).value,
+      date: state.date
+    });
+    if (!plan.ok) {
+      if (errEl) errEl.textContent = plan.error === "customer"
+        ? S("கடனுக்கு வாடிக்கையாளர் பெயர் போடுங்க", "Enter customer name for credit")
+        : S("தொகையைப் போடுங்க", "Enter an amount");
+      return;
+    }
+    if (gated("add-entry", { date: state.date }, () => saveSplitBill(), "addPast")) return;
+    const led = ledger();
+    const ids = [];
+    let last = null;
+    for (const payload of plan.entries) {
+      const r = led.add(payload);
+      if (r.ok && r.entry) { ids.push(r.entry.id); last = r; }
+    }
+    if (!ids.length || !last) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    state.entries = last.entries;
+    state.undoEntry = null;
+    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds: [] };
+    state.lastSavedIds = ids.slice();
+    saveStore();
+    markSaved(ids);
+    closeFastPad();
+    render();
+    buzz();
+    toast(
+      H("சேமிச்சாச்சு ✓", "Saved ✓") +
+      '<div class="t-split" style="font-size:14px;font-weight:700;margin-top:2px">' + escapeHtml(formatMoney(plan.total)) + " · " + HN("பதிவுகள்", "entries", ids.length + " ", "") + "</div>",
+      { html: true, undo: true, edit: true, ms: UNDO_MS }
+    );
+  }
+  function openSearch() {
+    const inp = document.getElementById("searchInput");
+    if (inp) inp.value = "";
+    renderSearch();
+    document.getElementById("searchSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+    setTimeout(() => { if (inp && inp.focus) inp.focus(); }, 60);
+  }
+  function closeSearch() {
+    const el = document.getElementById("searchSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function renderSearch() {
+    const q = (document.getElementById("searchInput") || {}).value || "";
+    const out = L.searchEntries(state.entries, q);
+    const sum = document.getElementById("searchSum");
+    if (sum) sum.textContent = `${out.rows.length} · +${formatMoney(out.income)} · −${formatMoney(out.expense)}`;
+    const box = document.getElementById("searchList");
+    if (!box) return;
+    if (!out.rows.length) { box.innerHTML = `<div class="empty">${H("பொருந்திய பதிவு இல்லை", "No matching entries")}</div>`; return; }
+    box.innerHTML = out.rows.slice(0, 80).map((e) => {
+      const sign = e.type === "expense" ? "−" : "+";
+      const cls = e.type === "expense" ? "ex" : "in";
+      const title = escapeHtml(itemName(e.item) || e.note || (e.type === "expense" ? S("செலவு", "Expense") : S("வரவு", "Income")));
+      const meta = [e.date, L.payModeOf(e).toUpperCase(), e.customerName].filter(Boolean).map(escapeHtml).join(" · ");
+      return `<button type="button" class="search-row" data-sdate="${escapeHtml(e.date)}"><div class="sr-main"><div class="sr-t" data-user>${title}</div><div class="sr-m">${meta}</div></div><div class="sr-a ${cls}">${sign}${escapeHtml(formatMoney(e.amount))}</div></button>`;
+    }).join("");
+  }
+  function bindV199Retail() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("btnFastPad", openFastPad);
+    on("closeFastPad", closeFastPad);
+    const fg = document.getElementById("fastGrid");
+    if (fg) fg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fk]"); if (!b) return;
+      const k = b.getAttribute("data-fk");
+      if (k === "back") fastVal = fastVal.slice(0, -1);
+      else if (fastVal.length < 7) fastVal = (fastVal === "0" ? "" : fastVal) + k;
+      fastVal = fastVal.replace(/^0+/, "");
+      paintFastDisp();
+    });
+    on("fastCash", () => saveFastEntry("income", "cash"));
+    on("fastUpi", () => saveFastEntry("income", "upi"));
+    on("fastExp", () => saveFastEntry("expense", "cash"));
+    on("fastSplitOpen", () => showSplitPanel(true));
+    on("spBack", () => showSplitPanel(false));
+    on("spSave", saveSplitBill);
+    for (const id of ["spCash", "spUpi", "spCredit"]) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", updateSplitTotal);
+    }
+    on("btnSearchOpen", openSearch);
+    on("closeSearchSheet", closeSearch);
+    const si = document.getElementById("searchInput");
+    if (si) si.addEventListener("input", renderSearch);
+    const sl = document.getElementById("searchList");
+    if (sl) sl.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-sdate]"); if (!row) return;
+      const d = row.getAttribute("data-sdate");
+      if (d) { state.date = d; state.tab = "Today"; closeSearch(); render(); }
+    });
+    on("upiCheckSave", saveUpiCheck);
+    on("btnWaSelfBackup", () => {
+      const txt = L.waBackupSummary(state.entries, state.settings, state.date);
+      const url = "https://wa.me/?text=" + encodeURIComponent(txt);
+      try { window.open(url, "_blank", "noopener"); } catch (e) { /* ignore */ }
+      toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
+    });
   }
 
   function setLanguage(lang) {
@@ -14201,6 +14516,30 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     "Colour": T("रंग", "रंग"),
     "B&W": T("काला-सफ़ेद", "काळा-पांढरा"),
     "Black & White": T("काला-सफ़ेद", "काळा-पांढरा"),
+    "Fast": T("तेज़", "जलद"),
+    "Fast entry": T("तेज़ एंट्री", "जलद नोंद"),
+    "Cash In": T("नकद आय", "रोख जमा"),
+    "UPI In": T("UPI आय", "UPI जमा"),
+    "Split": T("बाँटें", "विभागणी"),
+    "Split bill": T("बिल बाँटें", "बिल विभागणी"),
+    "Cash ₹": T("नकद ₹", "रोख ₹"),
+    "UPI ₹": T("UPI ₹", "UPI ₹"),
+    "Credit ₹": T("उधार ₹", "उधारी ₹"),
+    "Customer name (needed for credit)": T("ग्राहक नाम (उधार के लिए ज़रूरी)", "ग्राहक नाव (उधारीसाठी आवश्यक)"),
+    "Note / item (optional)": T("नोट / सामान (चाहें तो)", "नोंद / वस्तू (ऐच्छिक)"),
+    "Save split bill": T("बँटा बिल सेव करें", "विभागलेले बिल जतन करा"),
+    "Enter an amount": T("रकम डालें", "रक्कम टाका"),
+    "Enter customer name for credit": T("उधार के लिए ग्राहक नाम डालें", "उधारीसाठी ग्राहक नाव टाका"),
+    "Search": T("खोजें", "शोधा"),
+    "Search name, item, ₹, date": T("नाम, सामान, ₹, तारीख़ खोजें", "नाव, वस्तू, ₹, तारीख शोधा"),
+    "No matching entries": T("कोई एंट्री नहीं मिली", "कोणतीही नोंद सापडली नाही"),
+    "UPI check": T("UPI जाँच", "UPI तपासणी"),
+    "App UPI total": T("ऐप में कुल UPI", "अॅपमधील एकूण UPI"),
+    "PhonePe / GPay / Bank total (₹)": T("PhonePe / GPay / बैंक कुल (₹)", "PhonePe / GPay / बँक एकूण (₹)"),
+    "UPI matches": T("UPI सही है", "UPI बरोबर आहे"),
+    "Send summary to my WhatsApp": T("मेरे WhatsApp पर सारांश भेजें", "माझ्या WhatsApp वर सारांश पाठवा"),
+    "Opening WhatsApp…": T("WhatsApp खुल रहा है…", "WhatsApp उघडत आहे…"),
+    "entries": T("एंट्री", "नोंदी"),
     "Brown": T("भूरा", "तपकिरी"),
     "Green": T("हरा", "हिरवा"),
     "Blue": T("नीला", "निळा"),
@@ -16474,6 +16813,46 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     /* v201 review fix: the new Day/Night button narrows the header text, so the greeting wraps instead of being cut ("வணக்க… 🙏") */
     body.simple .head-id .greet { white-space: normal; overflow: visible; text-overflow: clip; }
 
+    /* ===== v19.9 retail upgrade: honest Net Cash, Fast Numpad, Split Bill, Search, UPI Check ===== */
+    body.simple #todayTop .quick-toggle-row { grid-column: 1 / -1; grid-row: 3; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: nowrap; margin-top: 2px; }
+    body.simple #todayTop .quick-toggle-row .type-toggle { grid-column: auto; grid-row: auto; margin-top: 0; padding: 0 16px; }
+    body:not(.simple) .quick-toggle-row { display: none; }
+    .entries-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 0 8px 2px; }
+    .entries-head h2.sec { margin: 0 !important; }
+    .search-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 36px !important; padding: 2px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+    .search-pill .en { font-size: 10px !important; color: var(--muted) !important; opacity: 1 !important; }
+    .fast-disp { font-size: 40px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; padding: 12px 16px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); margin-bottom: 10px; min-height: 68px; line-height: 1.1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .fast-note { width: 100%; min-height: 46px; font-size: 15px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); padding: 8px 12px; margin-bottom: 10px; }
+    .fast-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .fast-grid button { min-height: 54px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .fast-grid button.alt { font-size: 18px; background: var(--soft, var(--b-F0E7DB)); }
+    .fast-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .fast-acts button { min-height: 52px; border-radius: 14px; border: 0; font-weight: 800; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .fast-acts .fa-cash { background: #166534; color: #FFFFFF; }
+    .fast-acts .fa-upi { background: #1D4ED8; color: #FFFFFF; }
+    .fast-acts .fa-exp { background: #991B1B; color: #FFFFFF; }
+    .fast-acts .fa-split { background: var(--soft, var(--b-F0E7DB)); color: var(--ink); border: 1px solid var(--line); }
+    .fast-acts button .en { font-size: 10.5px !important; color: inherit !important; opacity: 0.95 !important; }
+    .split-box { display: grid; gap: 8px; margin-top: 4px; }
+    .split-box[hidden], .fast-main[hidden] { display: none !important; }
+    .split-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; align-items: end; }
+    .split-row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 700; color: var(--ink); }
+    .split-row input { width: 100%; min-height: 46px; font-size: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; background: var(--surface); color: var(--ink); font-variant-numeric: tabular-nums; }
+    .set-h h3.bi-ico { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+    .split-total { font-size: 18px; font-weight: 800; text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .split-err { color: #B91C1C; font-size: 13px; font-weight: 700; min-height: 18px; }
+    html[data-theme="dark"] .split-err { color: #FCA5A5; }
+    .search-inp { width: 100%; min-height: 48px; font-size: 16px; border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 14px; background: var(--surface); color: var(--ink); margin-bottom: 10px; }
+    .search-sum { font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 8px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .search-list { display: grid; gap: 0; max-height: 55vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); padding: 0 12px; }
+    .search-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); background: none; border-left: 0; border-right: 0; border-top: 0; width: 100%; text-align: left; color: var(--ink); cursor: pointer; }
+    .search-row:last-child { border-bottom: 0; }
+    .search-row .sr-main { min-width: 0; flex: 1; }
+    .search-row .sr-t { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .search-row .sr-m { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .search-row .sr-a { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+    .search-row .sr-a.in { color: var(--m-green); }
+    .search-row .sr-a.ex { color: var(--m-red); }
 </style>
 </head>
 <body>
@@ -16582,11 +16961,17 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
       </div>
 
       <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: இட்லி 5</span><span class="en">Say: Idli 5</span></div>
-      <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
-        <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
-        <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
-        <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
-      </button>
+      <div class="quick-toggle-row">
+        <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
+          <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
+          <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
+          <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
+        </button>
+        <button type="button" class="type-toggle" id="btnFastPad" aria-haspopup="dialog">
+          <span class="tt-ico" aria-hidden="true">🔢</span>
+          <span class="bi"><span class="ta">எண்</span><span class="en">Fast</span></span>
+        </button>
+      </div>
       <div class="quick" id="quickRow">
         <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 / idli 5 · tea 3">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
@@ -16679,7 +17064,10 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         <button type="button" class="ok mem-add" id="menuEmptyAdd"><span class="bi" style="align-items:center"><span class="ta">+ உங்க பொருள் சேருங்க</span><span class="en">Add your item</span></span></button>
         <button type="button" class="ghost mem-tea" id="menuEmptyTea"><span class="bi" style="align-items:center"><span class="ta">☕ டீ கடை மெனு போடு</span><span class="en">Use tea stall menu</span></span></button>
       </div>
-      <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
+      <div class="entries-head">
+        <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
+        <button type="button" class="search-pill" id="btnSearchOpen" aria-haspopup="dialog"><span aria-hidden="true">🔍</span><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></button>
+      </div>
       <div class="filter-bar" id="filterBar" hidden></div>
       <div id="entryList"></div>
       <div class="card person-card" id="personCard" hidden></div>
@@ -16743,6 +17131,14 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         </div>
         <div id="gallaResult"></div>
         <p class="help"><span class="bi"><span class="ta">ரொக்கம் மட்டும்: UPI, கடன் விற்பனை சேராது. கடன் ரொக்கமாகத் திரும்பினால் சேரும். பணியாளர் / சப்ளையருக்கு ரொக்கமாகக் கொடுத்தது கழியும்.</span><span class="en">Cash only: UPI and credit sales are left out. Credit repaid in cash counts in; wages, purchases and supplier payments paid in cash go out.</span></span></p>
+      </div>
+      <div class="card" id="upiCheckCard" style="margin-top:12px">
+        <h2 class="sec bi" style="margin-top:0"><span class="ta">📱 UPI சரிபார்ப்பு</span><span class="en">UPI check</span></h2>
+        <div class="help" id="upiCheckDate"></div>
+        <div class="galla-line"><span class="bi"><span class="ta">ஆப் UPI மொத்தம்</span><span class="en">App UPI total</span></span><strong id="upiCheckExpected">₹0</strong></div>
+        <label class="lab bi" for="upiCheckActual"><span class="ta">PhonePe / GPay / வங்கி மொத்தம் (₹)</span><span class="en">PhonePe / GPay / Bank total (₹)</span></label>
+        <div class="inline-row"><input id="upiCheckActual" inputmode="decimal" placeholder="0"><button type="button" id="upiCheckSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
+        <div id="upiCheckResult"></div>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
 
@@ -17429,6 +17825,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     <p class="help"><span class="bi"><span class="ta">பதிவுகள் இந்தத் தொலைபேசியின் நினைவிலேயே இருக்கும். வேறு போனுக்கு மாற்றினாலோ, தரவை அழித்தாலோ காப்புக் கோப்பு தேவை.</span><span class="en">Entries stay on this phone. Export a backup before changing phones.</span></span></p>
     <p class="help" id="lastBackupLine"></p>
     <button type="button" class="save" id="btnShareBackup" style="margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">📤 காப்பைப் பகிர் / சேமி (WhatsApp, Drive)</span><span class="en">Share or save backup (WhatsApp, Drive)</span></span></button>
+    <button type="button" class="ghost" id="btnWaSelfBackup" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">💬 என் WhatsApp-க்கு சுருக்கம் அனுப்பு</span><span class="en">Send summary to my WhatsApp</span></span></button>
     <button type="button" class="ghost" id="btnExport" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">காப்புப் பதிவிறக்கம் (JSON)</span><span class="en">Download backup (JSON)</span></span></button>
     <label class="ghost" id="lblImport" style="display:block;text-align:center;padding:12px;margin:6px 0;border-radius:14px;font-weight:700">
       <span class="bi" style="align-items:center"><span class="ta">காப்பை மீட்டெடு / இணை</span><span class="en">Restore or merge a backup</span></span>
@@ -17505,6 +17902,54 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   <button type="button" class="nu-mic" id="nuRetry" aria-label="மீண்டும் / Again" data-i18n-aria="மீண்டும்|Again"><span class="nu-mic-ico" aria-hidden="true">🎤</span><span class="bi" style="align-items:center"><span class="ta">மீண்டும்</span><span class="en">Again</span></span></button>
   <button type="button" class="nu-type" id="nuType"><span aria-hidden="true">⌨</span> <span class="bi" style="align-items:center"><span class="ta">எழுது</span><span class="en">Type it</span></span></button>
 </div>
+<div class="settings lang-sheet" id="fastPad" hidden role="dialog" aria-modal="true" aria-label="விரைவு எண் / Fast entry" data-i18n-aria="விரைவு எண்|Fast entry">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">🔢</span><span class="bi"><span class="ta">விரைவு எண்</span><span class="en">Fast entry</span></span></h3>
+    <button type="button" class="x" id="closeFastPad" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <div class="fast-main" id="fastMain">
+    <div class="fast-disp" id="fastDisp" data-user>₹0</div>
+    <input class="fast-note" id="fastNote" autocomplete="off" maxlength="60" placeholder="குறிப்பு / Note / item (optional)">
+    <div class="fast-grid" id="fastGrid">
+      <button type="button" data-fk="1">1</button><button type="button" data-fk="2">2</button><button type="button" data-fk="3">3</button>
+      <button type="button" data-fk="4">4</button><button type="button" data-fk="5">5</button><button type="button" data-fk="6">6</button>
+      <button type="button" data-fk="7">7</button><button type="button" data-fk="8">8</button><button type="button" data-fk="9">9</button>
+      <button type="button" class="alt" data-fk="00">00</button><button type="button" data-fk="0">0</button><button type="button" class="alt" data-fk="back" aria-label="பின்செல் / Backspace" data-i18n-aria="பின்செல்|Backspace">⌫</button>
+    </div>
+    <div class="fast-acts">
+      <button type="button" class="fa-cash" id="fastCash"><span class="bi" style="align-items:center"><span class="ta">+ ரொக்கம்</span><span class="en">Cash In</span></span></button>
+      <button type="button" class="fa-upi" id="fastUpi"><span class="bi" style="align-items:center"><span class="ta">+ UPI</span><span class="en">UPI In</span></span></button>
+      <button type="button" class="fa-exp" id="fastExp"><span class="bi" style="align-items:center"><span class="ta">− செலவு</span><span class="en">Expense</span></span></button>
+      <button type="button" class="fa-split" id="fastSplitOpen"><span class="bi" style="align-items:center"><span class="ta">⇄ பிரி</span><span class="en">Split</span></span></button>
+    </div>
+  </div>
+  <div class="split-box" id="splitBox" hidden>
+    <div class="split-row">
+      <label><span class="bi"><span class="ta">ரொக்கம் ₹</span><span class="en">Cash ₹</span></span><input id="spCash" inputmode="decimal" placeholder="0"></label>
+      <label><span class="bi"><span class="ta">UPI ₹</span><span class="en">UPI ₹</span></span><input id="spUpi" inputmode="decimal" placeholder="0"></label>
+      <label><span class="bi"><span class="ta">கடன் ₹</span><span class="en">Credit ₹</span></span><input id="spCredit" inputmode="decimal" placeholder="0"></label>
+    </div>
+    <input class="fast-note" id="spCustomer" autocomplete="off" maxlength="60" placeholder="கடன் வாடிக்கையாளர் பெயர் / Customer name (needed for credit)" style="margin-bottom:0">
+    <input class="fast-note" id="spNote" autocomplete="off" maxlength="60" placeholder="குறிப்பு / Note / item (optional)" style="margin-bottom:0">
+    <div class="split-total" id="spTotal">₹0</div>
+    <div class="split-err" id="spErr" role="alert"></div>
+    <div class="fast-acts">
+      <button type="button" class="fa-split" id="spBack"><span class="bi" style="align-items:center"><span class="ta">← பின்செல்</span><span class="en">Cancel</span></span></button>
+      <button type="button" class="fa-cash" id="spSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save split bill</span></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="settings lang-sheet" id="searchSheet" hidden role="dialog" aria-modal="true" aria-label="தேடு / Search" data-i18n-aria="தேடு|Search">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">🔍</span><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></h3>
+    <button type="button" class="x" id="closeSearchSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <input class="search-inp" id="searchInput" autocomplete="off" placeholder="பெயர், பொருள், ₹, தேதி / Search name, item, ₹, date">
+  <div class="search-sum" id="searchSum"></div>
+  <div class="search-list" id="searchList"></div>
+</div>
+
 <div id="toast" role="status">
     <span id="toastMsg"></span>
     <div class="toast-btns">
@@ -22603,22 +23048,76 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
       Date: { now: () => now }
     };
     vmBF.runInNewContext(snippet, sb);
-    // 1. Voice flow: start -> speak -> stop -> immediate voice save => [15, 15]
     sb.micBuzz(); now += 1200; sb.micBuzz(); now += 5; sb.saveBuzz(true);
     assertEqual(JSON.stringify(vibs), "[15,15]", "button-feedback runtime: voice start + stop + save vibrates [15,15]");
-    // 2. Typed save right after micBuzz still vibrates 20
     vibs.length = 0; now += 50; sb.saveBuzz(false);
     assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: typed save keeps 20ms buzz");
-    // 3. Delayed voice save (e.g. tapping Save later in review) still vibrates 20
     vibs.length = 0; now += 500; sb.saveBuzz(true);
     assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: delayed voice review save keeps 20ms buzz");
-    // 4. Rapid duplicate micBuzz within 250ms only vibrates once
     vibs.length = 0; now += 1000; sb.micBuzz(); now += 50; sb.micBuzz();
     assertEqual(JSON.stringify(vibs), "[15]", "button-feedback runtime: rapid micBuzz dedupes to single 15ms");
-    // 5. haptics = false silences micBuzz
     vibs.length = 0; sb.state.settings.haptics = false; now += 1000; sb.micBuzz();
     assertEqual(JSON.stringify(vibs), "[]", "button-feedback runtime: haptics=false silences micBuzz");
   }
+}
+
+// ================= agy/retail-upgrade: Net Cash, Fast Numpad, Split Bill, Search, UPI Check, WA Backup =================
+{
+  const fsR = require("fs");
+  const pathR = require("path");
+  const rootR = pathR.join(__dirname, "..");
+  const Lr = require(pathR.join(rootR, "logic.js"));
+  const srcR = fsR.readFileSync(pathR.join(rootR, "index.src.html"), "utf8");
+  const i18nR = fsR.readFileSync(pathR.join(rootR, "i18n.js"), "utf8");
+
+  // 1. Honest hero label (restored Today's Profit — includes UPI and credit sales)
+  assert(srcR.includes("இன்றைய லாபம்") && srcR.includes("Today's Profit"), "retail: hero shows Today's Profit label");
+
+  // 2. Global search across dates, names, items, amounts (skips deleted)
+  const sample = [
+    { id: "1", type: "income", date: "2026-12-20", item: "பால்", amount: 120, payMode: "upi", customerName: "Ramesh" },
+    { id: "2", type: "expense", date: "2026-12-21", item: "Sugar", amount: 500, payMode: "cash", note: "wholesale" },
+    { id: "3", type: "income", date: "2026-12-22", item: "டீ", amount: 50, payMode: "cash", deleted: true }
+  ];
+  assertEqual(Lr.searchEntries(sample, "").rows.length, 2, "retail search: empty query returns all live entries");
+  assertEqual(Lr.searchEntries(sample, "ramesh").rows[0].id, "1", "retail search: finds customer name case-insensitively");
+  assertEqual(Lr.searchEntries(sample, "500").expense, 500, "retail search: finds amount & sums expense");
+  assertEqual(Lr.searchEntries(sample, "2026-12-20").income, 120, "retail search: finds date & sums income");
+  assertEqual(Lr.searchEntries(sample, "டீ").rows.length, 0, "retail search: skips deleted tombstones");
+
+  // 3. UPI amount parser (strict, no parseTamilNumber) + reconciliation math
+  for (const bad of ["abc", "3a", "12x5", "-5", "12.345", "12..3", "1,2"]) assertEqual(Lr.parseUpiAmount(bad).ok, false, "retail upi parse rejects: " + bad);
+  assertEqual(Lr.parseUpiAmount("310").value, 310, "retail upi parse accepts 310");
+  assertEqual(Lr.parseUpiAmount("310.50").value, 310.5, "retail upi parse accepts 310.50");
+  assertEqual(Lr.parseUpiAmount("1,250").value, 1250, "retail upi parse accepts 1,250");
+  assertEqual(Lr.parseUpiAmount("1,25,000").value, 125000, "retail upi parse accepts 1,25,000");
+  assertEqual(Lr.parseUpiAmount("३१०.५०").value, 310.5, "retail upi parse converts Devanagari digits");
+  assertEqual(Lr.parseUpiAmount("௩௧௦").value, 310, "retail upi parse converts Tamil digits");
+  assertEqual(Lr.parseUpiAmount("").empty, true, "retail upi parse allows empty to clear");
+  assertEqual(Lr.upiDifference(500, "").status, "none", "retail upi: blank actual -> none");
+  assertEqual(Lr.upiDifference(500, 500).status, "even", "retail upi: 500 vs 500 -> even");
+  assertEqual(Lr.upiDifference(500, 460).status, "short", "retail upi: 500 vs 460 -> short");
+  assertEqual(Lr.upiDifference(500, 460).diff, -40, "retail upi: short diff is -40");
+  assertEqual(Lr.upiDifference(500, 550).status, "extra", "retail upi: 500 vs 550 -> extra");
+  assertEqual(Lr.upiDifference(500, 550).diff, 50, "retail upi: extra diff is 50");
+
+  // 4. Split bill plan
+  assertEqual(Lr.buildSplitPlan({ cash: 0, upi: 0, credit: 0 }).ok, false, "retail split: rejects zero total");
+  assertEqual(Lr.buildSplitPlan({ cash: 200, credit: 100, customer: "" }).error, "customer", "retail split: credit requires customer name");
+  const sp = Lr.buildSplitPlan({ cash: 300, upi: 150, credit: 50, customer: "Murugan", note: "Grocery", date: "2026-12-22" });
+  assert(sp.ok && sp.total === 500 && sp.entries.length === 3, "retail split: 3 atomic entries totaling 500");
+  assertEqual(sp.entries.map((e) => e.payMode).join(","), "cash,upi,credit", "retail split: cash, upi, credit payModes");
+
+  // 5. WhatsApp summary text (says Summary and Today's Profit, not Backup / Net Cash)
+  const wa = Lr.waBackupSummary(sample, { shopName: "Raja Store" }, "2026-12-20");
+  assert(wa.includes("Raja Store") && wa.includes("— Summary (") && !wa.includes("Backup") && wa.includes("Today's Profit:") && !wa.includes("Net Cash:") && wa.includes("Total entries saved: 2") && wa.includes("UPI ₹120"), "retail wa summary: Summary + Today's Profit + count + UPI");
+
+  // 6. Required UI IDs & i18n coverage
+  for (const id of ["btnFastPad", "fastPad", "fastCash", "fastUpi", "fastExp", "fastSplitOpen", "splitBox", "spSave", "btnSearchOpen", "searchSheet", "searchInput", "upiCheckCard", "upiCheckActual", "upiCheckSave", "btnWaSelfBackup"])
+    assert(srcR.includes('id="' + id + '"'), "retail markup has #" + id);
+  for (const k of ["Today's Profit", "Fast", "Fast entry", "Cash In", "UPI In", "Split", "Cash ₹", "UPI ₹", "Credit ₹", "Save split bill", "Search", "No matching entries", "UPI check", "App UPI total", "UPI matches", "Send summary to my WhatsApp", "entries"])
+    assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nR), "retail i18n hi/mr for: " + k);
+  assert(/HN\("பதிவுகள்", "entries"/.test(require("fs").readFileSync(pathR.join(rootR, "app.js"), "utf8")), "retail split toast shows local-language entries count");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
