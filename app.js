@@ -4404,7 +4404,7 @@
     el.innerHTML = foodIcon(inp.value, "", type === "expense" ? "expense" : "income");
   }
   const ACCENT_NAMES = {
-    brown: ["பழுப்பு", "Brown"], green: ["பச்சை", "Green"], blue: ["நீலம்", "Blue"], purple: ["ஊதா", "Purple"], maroon: ["மெரூன்", "Maroon"]
+    mono: ["கருப்பு-வெள்ளை", "Black & White"], brown: ["பழுப்பு", "Brown"], green: ["பச்சை", "Green"], blue: ["நீலம்", "Blue"], purple: ["ஊதா", "Purple"], maroon: ["மெரூன்", "Maroon"]
   };
   function syncTheme() {
     const T = window.KadaiTheme;
