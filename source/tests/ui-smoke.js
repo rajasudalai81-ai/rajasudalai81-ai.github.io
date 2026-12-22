@@ -227,7 +227,7 @@ const server = http.createServer((req, res) => {
   // v7: typed line saves directly — no confirm card — with Undo + Edit on the toast
   let t = await quick(page, "tea 20 glass 10 rupees");
   assert(await page.$eval("#confirmCard", (el) => el.hidden), "no confirm card for a clear sentence");
-  assert(/சேமிக்கப்பட்டது/.test(t) && /Saved/.test(t), "bilingual saved toast: " + t);
+  assert(/சேமிச்சாச்சு/.test(t) && /Saved/.test(t), "bilingual saved toast: " + t);
   assert(t.includes("200"), "toast shows ₹200: " + t);
   assert(await page.$eval("#toastUndo", (el) => !el.hidden), "Undo on toast");
   assert(await page.$eval("#toastEdit", (el) => !el.hidden), "Edit on toast");

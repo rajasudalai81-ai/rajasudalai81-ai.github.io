@@ -1465,7 +1465,7 @@
     #toastPay .pc-now { font-size: 15px; font-weight: 800; }
     #toastPay .pc-sw { display: inline-flex; flex-direction: column; align-items: flex-end; text-decoration: underline; text-underline-offset: 3px; }
     #toastPay .pc-sw .en { font-size: 10px !important; text-decoration: none; opacity: 0.8; }
-    body.simple #toastEdit { display: none !important; }
+    body.simple #toastEdit:not([hidden]) { display: inline-flex !important; align-items: center; justify-content: center; }
     html[data-theme="dark"] .totals.p5 .stat { border: 0 !important; border-left: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 0 !important; }
     html[data-theme="dark"] .totals.p5 .stat:first-child { border-left: 0 !important; }
     .toast-btns { flex: 1 0 100%; }
@@ -1476,8 +1476,8 @@
     /* ===== tactile: press-down + highlight + ripple + smooth transitions ===== */
     button, [role="button"], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row, .tot.hero { transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     input, textarea, select { -webkit-user-select: text; user-select: text; }
-    button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .tot.hero:active { transform: scale(0.96); filter: brightness(0.92); }
-    .mic-giant:active { transform: scale(0.94); filter: brightness(0.9); }
+    button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .tot.hero:active { transform: scale(0.96); filter: brightness(0.86); }
+    .mic-giant:active { transform: scale(0.94); filter: brightness(0.84); }
     .tabbar button:active { transform: scale(0.94); }
     .rip-host { position: relative; overflow: hidden; }
     .ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: 0.22; transform: scale(0); animation: kRipple 450ms ease-out forwards; }
@@ -1582,9 +1582,9 @@
     body.simple #toast { padding: 10px 14px 12px !important; gap: 8px; }
     body.simple #toastMsg .t-line { display: none !important; } /* v19.4.1: the English line stays (only the detail line is dropped) */
     body.simple #toastMsg .ta, body.simple #toastMsg { font-size: 17px; font-weight: 800; }
-    body.simple .toast-btns { flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; }
-    body.simple #toastPay { flex: 1.5 1 0 !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
-    body.simple #toastUndo { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
+    body.simple .toast-btns { flex-direction: row !important; flex-wrap: wrap !important; gap: 8px !important; }
+    body.simple #toastPay { flex: 1 0 100% !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
+    body.simple #toastUndo, body.simple #toastEdit { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
     body.simple #toastPay .pc-sw { font-size: 16px; font-weight: 800; white-space: nowrap; }
     body.simple #toastPay .pc-now { white-space: nowrap; }
     body.simple #toast.undo-timer::after { bottom: 4px; }
