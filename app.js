@@ -434,6 +434,11 @@
   function buzz() {
     try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
   }
+  /** Skip the save buzz when the entry came from voice and micBuzz() just fired. */
+  function saveBuzz(fromVoice) {
+    if (fromVoice && micBuzz._last && Date.now() - micBuzz._last < 300) return;
+    buzz();
+  }
   /** Short 15 ms vibration when the mic starts or stops; deduped so one tap never vibrates twice. */
   function micBuzz() {
     if (state.settings && state.settings.haptics === false) return;
@@ -1755,7 +1760,7 @@
     if (opts.source !== "voice") setTyping(false);
     hideCalc();
     const nSaved = saved.length + oweCount + payIds.length;
-    if (nSaved) buzz();
+    if (nSaved) saveBuzz(opts.source === "voice");
     if (saved.length) feedback(saved);
     else if (payIds.length) {
       const pr = L.normalizeKadanPay(state.settings.kadanPay).filter((x) => payIds.indexOf(x.id) >= 0);
