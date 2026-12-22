@@ -247,6 +247,9 @@
       recipes: parsed && parsed.recipes,
       autoStockSince: parsed && parsed.autoStockSince,
       lastBackup: parsed && parsed.lastBackup,
+      lastBackupDate: parsed && typeof parsed.lastBackupDate === "string" ? parsed.lastBackupDate : null,
+      backupRemindTime: parsed && /^\d{2}:\d{2}$/.test(String(parsed.backupRemindTime || "")) ? String(parsed.backupRemindTime) : "",
+      backupRemindDismissedDate: parsed && typeof parsed.backupRemindDismissedDate === "string" ? parsed.backupRemindDismissedDate : null,
       backupSnoozeUntil: parsed && parsed.backupSnoozeUntil,
       pin: parsed && parsed.pin,
       auditLog: parsed && parsed.auditLog,
@@ -3170,7 +3173,9 @@
   }
   function markBackup() {
     state.settings.lastBackup = new Date().toISOString();
+    state.settings.lastBackupDate = L.todayISO();
     state.settings.backupSnoozeUntil = null;
+    state.settings.backupRemindDismissedDate = null;
     saveStore();
     render();
     renderBackupSettings();
@@ -3235,17 +3240,44 @@
     const a = Date.parse(ds[0] + "T00:00:00Z"), b = Date.parse(L.todayISO() + "T00:00:00Z");
     return Math.round((b - a) / 86400000) >= 3;
   }
+  /** v20.1: true when the user enabled a daily closing-time backup reminder, local clock >= set time, and today has no backup/dismiss yet. */
+  function dailyBackupRemindDue() {
+    const t = String(state.settings.backupRemindTime || "").trim();
+    if (!/^\d{2}:\d{2}$/.test(t)) return false;
+    if (!state.entries || !state.entries.length) return false;
+    const today = L.todayISO();
+    if (state.settings.lastBackupDate === today) return false;
+    if (state.settings.backupRemindDismissedDate === today) return false;
+    const now = new Date();
+    const cur = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    return cur >= t;
+  }
   function renderBanners() {
     const b = document.getElementById("backupBanner");
     if (!b) return;
     const storageShown = renderStorageBanner();
+    const dailyDue = !storageShown && dailyBackupRemindDue();
     // v19.4 preview: only every few days (3+ days since the last backup; never backed up = after 3 days with entries), one slim line
     const bkDays = L.daysSinceBackup(state.settings);
-    const due = !storageShown && L.backupReminderDue(state.settings, state.entries.length) && (bkDays == null ? neverBackedUpOld() : bkDays >= 3);
-    // one nudge at a time (storage warning > backup reminder > install offer): the backup reminder wins over the install offer (keeps the screen free for the shop)
-    document.getElementById("installBanner").hidden = !installable() || !state.installOffer || due || storageShown;
-    if (!due) { b.hidden = true; b.innerHTML = ""; return; }
+    const due = !storageShown && !dailyDue && L.backupReminderDue(state.settings, state.entries.length) && (bkDays == null ? neverBackedUpOld() : bkDays >= 3);
+    // one nudge at a time (storage warning > daily closing-time / overdue backup reminder > install offer)
+    document.getElementById("installBanner").hidden = !installable() || !state.installOffer || dailyDue || due || storageShown;
+    if (!dailyDue && !due) { b.hidden = true; b.innerHTML = ""; return; }
     b.classList.add("slim");
+    if (dailyDue) {
+      b.setAttribute("data-remind", "daily");
+      const tm = String(state.settings.backupRemindTime || "").trim();
+      const taTxt = P("காப்பு நேரம்", "Backup time") + " · " + tm;
+      const enTxt = "Save .json to WhatsApp";
+      b.innerHTML = `<div class="bk-text"><span class="bi" style="align-items:flex-start"><span class="ta">${escapeHtml(taTxt)}</span>${curLang() === "en" ? "" : `<span class="en">${escapeHtml(enTxt)}</span>`}</span></div>
+        <div class="sys-btns">
+          <button type="button" class="ok" id="backupNow">${H("காப்பு எடு", "Back up")}</button>
+          <button type="button" class="ghost" id="backupLater" aria-label="${escapeHtml(S("மூடு", "Dismiss"))}">✕</button>
+        </div>`;
+      b.hidden = false;
+      return;
+    }
+    b.removeAttribute("data-remind");
     const bkTa = bkDays == null ? P("இன்னும் காப்பு இல்லை", "No backup yet") : bkDays + " " + P("நாளா காப்பு இல்லை", "days without backup");
     const bkEn = bkDays == null ? "No backup yet" : bkDays + " days without backup";
     b.innerHTML = `<div class="bk-text"><span class="bi" style="align-items:flex-start"><span class="ta">${escapeHtml(bkTa)}</span>${curLang() === "en" ? "" : `<span class="en">${escapeHtml(bkEn)}</span>`}</span></div>
@@ -5774,7 +5806,12 @@
     document.getElementById("sysBanners").addEventListener("click", (e) => {
       if (e.target.closest("#backupNow")) backupNow("share");
       else if (e.target.closest("#backupLater")) {
-        state.settings.backupSnoozeUntil = new Date(Date.now() + 3 * 86400000).toISOString(); /* v19.4 preview: dismiss = quiet for 3 days */
+        const bn = document.getElementById("backupBanner");
+        if (bn && bn.getAttribute("data-remind") === "daily") {
+          state.settings.backupRemindDismissedDate = L.todayISO();
+        } else {
+          state.settings.backupSnoozeUntil = new Date(Date.now() + 3 * 86400000).toISOString(); /* v19.4 preview: dismiss = quiet for 3 days */
+        }
         saveStore();
         renderBanners();
       }
@@ -6640,6 +6677,67 @@
       toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
     });
     bindCustomSheet();
+    bindFreeBackupFeedback();
+  }
+
+  /* ---------- v20.1 free-backup-feedback: Daily backup reminder time, WhatsApp Feedback (no private data), colour shortcut ---------- */
+  function syncBackupRemindUI() {
+    const val = /^\d{2}:\d{2}$/.test(String(state.settings.backupRemindTime || "")) ? String(state.settings.backupRemindTime) : "";
+    const inp = document.getElementById("backupRemindTime");
+    if (inp) inp.value = val;
+    document.querySelectorAll("#backupRemindChips [data-bktime]").forEach((b) => {
+      const on = b.getAttribute("data-bktime") === val;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  function buildFeedbackText() {
+    const theme = (document.documentElement.getAttribute("data-theme") || "light");
+    const accent = (document.documentElement.getAttribute("data-accent") || "mono");
+    const lay = state.settings.entryLayout === "dock" ? "dock" : "mic";
+    const ms = /^(sm|md|lg)$/.test(state.settings.micSize) ? state.settings.micSize : "md";
+    const ts = state.settings.textSize === "big" ? "big" : "normal";
+    return [
+      "Kadai Tracker feedback",
+      "Build: " + String(window.KADAI_BUILD || "dev"),
+      "Lang: " + curLang(),
+      "Theme: " + theme + " / " + accent,
+      "Layout: " + lay + " / Mic: " + ms + " / Text: " + ts,
+      "---",
+      "My suggestion / issue: "
+    ].join("\n");
+  }
+  function bindFreeBackupFeedback() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("backupRemindChips", (e) => {
+      const b = e.target.closest("[data-bktime]"); if (!b) return;
+      state.settings.backupRemindTime = b.getAttribute("data-bktime") || "";
+      state.settings.backupRemindDismissedDate = null;
+      saveStore();
+      syncBackupRemindUI();
+      renderBanners();
+      toast(state.settings.backupRemindTime ? S("நினைவூட்டல் அமைக்கப்பட்டது ✓", "Reminder set ✓") : S("நினைவூட்டல் நிறுத்தப்பட்டது", "Reminder turned off"));
+    });
+    const inp = document.getElementById("backupRemindTime");
+    if (inp) inp.addEventListener("change", () => {
+      const v = String(inp.value || "").trim();
+      state.settings.backupRemindTime = /^\d{2}:\d{2}$/.test(v) ? v : "";
+      state.settings.backupRemindDismissedDate = null;
+      saveStore();
+      syncBackupRemindUI();
+      renderBanners();
+    });
+    on("cuOpenColors", () => { closeCustom(); openColorSheet(); });
+    on("btnFeedbackWa", () => {
+      const txt = buildFeedbackText();
+      const url = "https://wa.me/?text=" + encodeURIComponent(txt);
+      try { window.open(url, "_blank", "noopener"); } catch (e) { /* ignore */ }
+      toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
+    });
+    syncBackupRemindUI();
+    setInterval(() => {
+      if (!document.hidden && /^\d{2}:\d{2}$/.test(String(state.settings.backupRemindTime || ""))) renderBanners();
+    }, 60000);
   }
 
   /* ---------- v20.0 custom-mic-ux: Mic size (sm/md/lg), Screen style (mic/dock), Text size, Default pay ---------- */

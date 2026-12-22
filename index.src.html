@@ -2234,6 +2234,26 @@
     .cu-seg .ta { font-size: 14px; line-height: 1.2; }
     .cu-seg .en { font-size: 10.5px !important; }
 
+    /* ===== v20.1 free-backup-feedback: cleaner Simple header, daily backup reminder chips, Feedback CTA ===== */
+    body.simple #greetLine, body.simple #colorDots { display: none !important; }
+    body.simple .head-row2 { justify-content: flex-start !important; margin-top: 4px !important; }
+    .bk-remind-box { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 10px 12px; margin: 8px 0 10px; }
+    .bk-remind-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0 8px; }
+    .bk-remind-chips button { min-height: 44px; padding: 4px 2px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12.5px; font-weight: 700; }
+    .bk-remind-chips button.on { background: var(--coffee); color: #FFFFFF; border-color: var(--coffee); }
+    html[data-theme="dark"][data-accent="mono"] .bk-remind-chips button.on { background: #FAFAFA; color: #0A0A0A; border-color: #FAFAFA; }
+    .bk-remind-chips button.on .en { color: inherit !important; opacity: 0.85 !important; }
+    .bk-remind-time { width: 100%; min-height: 46px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); padding: 6px 10px; font-size: 16px; font-weight: 700; }
+    .cu-color-row { display: flex; gap: 8px; margin-top: 12px; }
+    .cu-color-row button { flex: 1; min-height: 48px; }
+    #btnFeedbackWa { width: 100%; margin-top: 10px; }
+    #backupBanner[data-remind="daily"] { display: flex !important; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px !important; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+    #backupBanner[data-remind="daily"] .bk-text { min-width: 0; flex: 1 1 auto; overflow: visible !important; }
+    #backupBanner[data-remind="daily"] .bk-text .ta { white-space: normal !important; overflow: visible !important; font-size: 13.5px; font-weight: 800; line-height: 1.2; }
+    #backupBanner[data-remind="daily"] .bk-text .en { white-space: normal !important; overflow: visible !important; font-size: 11px; line-height: 1.2; color: var(--muted); }
+    #backupBanner[data-remind="daily"] .sys-btns { flex: 0 0 auto; gap: 4px; align-items: center; }
+    #backupBanner[data-remind="daily"] #backupNow { min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; }
+    #backupBanner[data-remind="daily"] #backupLater { min-width: 34px; min-height: 36px; padding: 0; }
     /* Respect reduced-motion preference globally */
     @media (prefers-reduced-motion: reduce) {
       #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]), #toast.show, .mic-giant.listening::before, .mic-giant.listening::after {
@@ -3218,6 +3238,17 @@
     <p class="help"><span class="bi"><span class="ta">பதிவுகள் இந்தத் தொலைபேசியின் நினைவிலேயே இருக்கும். வேறு போனுக்கு மாற்றினாலோ, தரவை அழித்தாலோ காப்புக் கோப்பு தேவை.</span><span class="en">Entries stay on this phone. Export a backup before changing phones.</span></span></p>
     <p class="help" id="lastBackupLine"></p>
     <button type="button" class="save" id="btnShareBackup" style="margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">📤 காப்பைப் பகிர் / சேமி (WhatsApp, Drive)</span><span class="en">Share or save backup (WhatsApp, Drive)</span></span></button>
+    <div class="bk-remind-box" id="backupRemindBox">
+      <div class="cu-label bi" style="margin-top:0"><span class="ta">தினசரி காப்பு நினைவூட்டல்</span><span class="en">Daily backup reminder</span></div>
+      <div class="bk-remind-chips" id="backupRemindChips">
+        <button type="button" data-bktime=""><span class="bi" style="align-items:center"><span class="ta">நிறுத்து</span><span class="en">Off</span></span></button>
+        <button type="button" data-bktime="21:00">9:00 PM</button>
+        <button type="button" data-bktime="21:30">9:30 PM</button>
+        <button type="button" data-bktime="22:00">10:00 PM</button>
+      </div>
+      <input type="time" class="bk-remind-time" id="backupRemindTime" aria-label="தினசரி காப்பு நேரம் / Daily backup time" data-i18n-aria="தினசரி காப்பு நேரம்|Daily backup time">
+      <p class="help" style="margin:6px 0 0"><span class="bi"><span class="ta">இலவசம் — இந்த நேரம் வந்ததும் 1-தட்டலில் WhatsApp-க்கு .json காப்பு அனுப்ப நினைவூட்டும்.</span><span class="en">Free — reminds you at this time to send a .json backup to WhatsApp in 1 tap.</span></span></p>
+    </div>
     <button type="button" class="ghost" id="btnWaSelfBackup" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">💬 என் WhatsApp-க்கு சுருக்கம் அனுப்பு</span><span class="en">Send summary to my WhatsApp</span></span></button>
     <button type="button" class="ghost" id="btnExport" style="width:100%;margin:6px 0"><span class="bi" style="align-items:center"><span class="ta">காப்புப் பதிவிறக்கம் (JSON)</span><span class="en">Download backup (JSON)</span></span></button>
     <label class="ghost" id="lblImport" style="display:block;text-align:center;padding:12px;margin:6px 0;border-radius:14px;font-weight:700">
@@ -3233,6 +3264,9 @@
     <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழைய மாதங்களை ஒதுக்கி வை</span><span class="en">Archive older months</span></span></button></div>
     <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
     <p class="help" id="cloudStatus" role="status"></p>
+    <h3 class="bi" style="margin:18px 0 6px;font-size:18px"><span class="ta">கருத்து &amp; உதவி</span><span class="en">Feedback &amp; help</span></h3>
+    <p class="help"><span class="bi"><span class="ta">கடை விற்பனை விவரம் எதுவும் அனுப்பப்படாது — App பதிப்பு &amp; அமைப்பு மட்டும்.</span><span class="en">No shop sales data is sent — only app version &amp; layout.</span></span></p>
+    <button type="button" class="ghost" id="btnFeedbackWa"><span class="bi" style="align-items:center"><span class="ta">💬 கருத்து / உதவி (WhatsApp)</span><span class="en">Send feedback (WhatsApp)</span></span></button>
       </div>
     </details>
   </div>
@@ -3372,7 +3406,10 @@
     <button type="button" data-defpay="cash"><span class="bi" style="align-items:center"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></span></button>
     <button type="button" data-defpay="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span><span class="en">UPI</span></span></button>
   </div>
-  <button type="button" class="ok ios-ok" id="cuDone" style="margin-top:14px"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
+  <div class="cu-color-row">
+    <button type="button" class="ghost" id="cuOpenColors"><span class="bi" style="align-items:center"><span class="ta">நிறம் மாற்று</span><span class="en">Change colour</span></span></button>
+    <button type="button" class="ok ios-ok" id="cuDone" style="margin-top:0"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
+  </div>
 </div>
 
 <div id="toast" role="status">

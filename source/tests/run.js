@@ -3458,6 +3458,27 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert((cuSlice.match(/data-(micsize|layout|txtsize|defpay)="[^"]+"><span class="bi"/g) || []).length === 9, "custom-mic-ux all 9 #customSheet option buttons carry .bi wrapper");
 }
 
+// ================= agy/free-backup-feedback: Daily backup reminder, Feedback WhatsApp CTA, cleaner header =================
+{
+  const fsF = require("fs");
+  const pathF = require("path");
+  const rootF = pathF.join(__dirname, "..");
+  const srcF = fsF.readFileSync(pathF.join(rootF, "index.src.html"), "utf8");
+  const appF = fsF.readFileSync(pathF.join(rootF, "app.js"), "utf8");
+  const i18nF = fsF.readFileSync(pathF.join(rootF, "i18n.js"), "utf8");
+
+  for (const id of ["backupRemindBox", "backupRemindChips", "backupRemindTime", "btnFeedbackWa", "cuOpenColors"])
+    assert(srcF.includes('id="' + id + '"'), "free-backup-feedback markup has #" + id);
+  assert(srcF.includes("body.simple #greetLine, body.simple #colorDots { display: none !important; }"), "free-backup-feedback hides greetLine & colorDots on simple Today while keeping DOM IDs");
+  assert(appF.includes("dailyBackupRemindDue") && appF.includes("backupRemindDismissedDate") && appF.includes("lastBackupDate"), "free-backup-feedback wires daily backup reminder state");
+  assert(/lastBackupDate:\s*parsed/.test(appF) && /backupRemindTime:\s*parsed/.test(appF) && /backupRemindDismissedDate:\s*parsed/.test(appF), "free-backup-feedback persists daily backup reminder fields in loadStore");
+  assert(appF.includes("buildFeedbackText") && !/wa\.me\/\d{8,}/.test(appF), "free-backup-feedback sends no hardcoded phone number in WhatsApp URL");
+  const fbFn = appF.slice(appF.indexOf("function buildFeedbackText()"), appF.indexOf("function bindFreeBackupFeedback()"));
+  assert(!/shopName|entries|amount|customer|phone/i.test(fbFn), "free-backup-feedback payload excludes shop/sales/private data");
+  for (const k of ["Daily backup reminder", "Daily backup time", "Off", "Feedback & help", "Send feedback (WhatsApp)", "Change colour"])
+    assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nF), "free-backup-feedback i18n hi/mr for: " + k);
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
