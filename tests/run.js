@@ -3448,6 +3448,14 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/prefers-reduced-motion: reduce/.test(srcC.slice(srcC.indexOf("v20.0 custom-mic-ux"))), "custom-mic-ux respects prefers-reduced-motion");
   for (const k of ["Size", "Customize", "Customize mic size & layout", "Mic size", "Small", "Medium", "Big", "Screen style", "Speak first", "Bottom dock", "Text size", "Normal", "Big text", "Default payment", "Done"])
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nC), "custom-mic-ux i18n hi/mr for: " + k);
+  // PR #4 review regressions: dock below sheets, #btnCustomize in dock row, .bi wrappers in #customSheet, dock mic keeps .en visible
+  const dockCssMatch = srcC.match(/body\.simple\.layout-dock #todayTop \{[^}]*z-index:\s*(\d+)/);
+  assert(dockCssMatch && Number(dockCssMatch[1]) < 20, "custom-mic-ux dock z-index sits below backdrop (20) and sheets (25)");
+  assert(!/layout-dock #todayTop #btnCustomize \{[^}]*position:\s*fixed/.test(srcC), "custom-mic-ux #btnCustomize is inside dock row, not fixed");
+  assert(!/layout-dock #todayTop \.mic-giant \.en \{[^}]*display:\s*none/.test(srcC), "custom-mic-ux dock mode keeps English sub-label under mic");
+  const cuSlice = srcC.slice(srcC.indexOf('id="customSheet"'), srcC.indexOf('id="toast"'));
+  assert(!/class="cu-label">(?!.*bi)/.test(cuSlice) && (cuSlice.match(/class="cu-label bi"/g) || []).length === 4, "custom-mic-ux all 4 #customSheet labels carry .bi wrapper");
+  assert((cuSlice.match(/data-(micsize|layout|txtsize|defpay)="[^"]+"><span class="bi"/g) || []).length === 9, "custom-mic-ux all 9 #customSheet option buttons carry .bi wrapper");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
