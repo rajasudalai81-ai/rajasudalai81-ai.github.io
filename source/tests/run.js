@@ -2045,14 +2045,14 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   }
   let r = runTheme({});
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: default (nothing saved) = light, so existing users see no change");
-  assertEqual(r.attrs["data-accent"], "green", "v14 theme: default colour = green (v19.4)");
-  assertEqual(r.props["--coffee"], "#1A7F4B", "v14 theme: default header colour is the green one");
-  assertEqual(r.props["--bg"], "#EAF5EF", "v14 theme: default page colour is the green one");
-  assertEqual(r.meta.c, "#1A7F4B", "v14 theme: browser bar colour = header (light)");
+  assertEqual(r.attrs["data-accent"], "mono", "v19.8 theme: default colour = mono (minimalist B&W)");
+  assertEqual(r.props["--coffee"], "#111111", "v19.8 theme: default header colour is black (#111111)");
+  assertEqual(r.props["--bg"], "#F5F5F7", "v19.8 theme: default page colour is crisp light gray (#F5F5F7)");
+  assertEqual(r.meta.c, "#111111", "v19.8 theme: browser bar colour = header (light)");
   r = runTheme({ "kadai-theme-v1": "{not json" });
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: corrupt saved value falls back to light");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "neon", accent: "pink" }) });
-  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "light/green", "v14 theme: unknown values are ignored");
+  assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "light/green", "v19.8 theme: a saved theme with unknown values keeps green (existing phone)");
   r = runTheme({ "kadai-theme-v1": JSON.stringify({ mode: "dark", accent: "green" }) });
   assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "dark/green", "v14 theme: saved dark + green is applied at load");
   assertEqual(r.meta.c, r.T.ACC.green.d[0], "v14 theme: browser bar colour follows dark + green");
@@ -2102,9 +2102,9 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     assert(ratio("#1C120C", A.l[2]) >= 12, "v14 colour " + a + " light: dark text on the page colour");
     assert(ratio(A.d[1], D("bg")) >= 1.4, "v14 colour " + a + " dark: header stands out from the dark page");
   }
-  assertEqual(Object.keys(T0.ACC).join(","), "brown,green,blue,purple,maroon", "v14 colours: Brown (old look), Green, Blue, Purple, Maroon");
+  assertEqual(Object.keys(T0.ACC).join(","), "brown,mono,green,blue,purple,maroon", "v19.8 colours: Brown, Mono (B&W), Green, Blue, Purple, Maroon");
   assert(src.indexOf('id="btnTheme"') > src.indexOf('id="btnHelp"') && src.indexOf('id="btnTheme"') < src.indexOf('id="btnLock"'), "v14: 🌙/☀️ button sits next to the ? help button");
-  assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/class="swatch" data-accent="/g) || []).length === 5 && (src.match(/data-theme-mode="/g) || []).length === 3, "v14: Settings has the Theme row (3 modes + 5 colours)");
+  assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/class="swatch" data-accent="/g) || []).length === 6 && (src.match(/data-theme-mode="/g) || []).length === 3, "v19.8: Settings has the Theme row (3 modes + 6 colours incl. B&W)");
   // 4. food pictures
   const cases = { idli: ["Idli", "இட்லி", "इडली", "idly"], dosa: ["Dosa", "தோசை", "डोसा", "Masala dosa", "dosai"], vada: ["Vada", "வடை", "वडा", "vadai"], parotta: ["Parotta", "பரோட்டா", "पराठा", "porotta"], pongal: ["Pongal", "பொங்கல்", "पोंगल"], appam: ["Appam", "ஆப்பம்", "अप्पम"], poori: ["Poori", "பூரி", "पूरी", "puri"], tea: ["Tea", "டீ", "चाय", "चहा", "chai"], coffee: ["Coffee", "காபி", "कॉफी"] };
   for (const k of Object.keys(cases)) for (const n of cases[k]) assertEqual(L14.foodKey(n), k, "v14 food picture: '" + n + "' → " + k);
@@ -2115,6 +2115,27 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/\n    bag: '<svg/.test(appSrc14) && /\n    dish: '<svg/.test(appSrc14), "v14 food picture: neutral dish + basket fallbacks");
   assert(!/<image[^>]+href=|https?:\/\/[^'"]*\.(png|jpg|jpeg|webp|svg)/.test(appSrc14), "v14 food pictures: no external images (works offline)");
   assert(/foodIcon\(e\.item, e\.itemEn, e\.type\)/.test(appSrc14) && /id="fldItemIco"/.test(src) && /me-ico/.test(appSrc14), "v14: pictures are used in the entry list, the entry form and the menu editor");
+// ================= v19.8: mono for brand-new installs only; existing phones without a saved colour stay green =================
+{
+  const K = "kadai-theme-v1", E = "kadai-tracker-v3", S = "kadai-tracker-settings-v3";
+  const acc = (store) => runTheme(store).attrs["data-accent"];
+  let r = runTheme({});
+  assertEqual(r.attrs["data-accent"], "mono", "v19.8 fresh install (no data, no theme) = mono");
+  assertEqual(JSON.parse(r.store[K] || "null") && JSON.parse(r.store[K]).accent, "mono", "v19.8 fresh install saves mono so it sticks");
+  assertEqual(acc({ [S]: "{}" }), "green", "v19.8 existing phone (settings saved), never picked a colour = green");
+  assertEqual(acc({ [E]: "[]" }), "green", "v19.8 existing phone (entries saved), never picked a colour = green");
+  assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "dark" }) }), "green", "v19.8 existing phone, saved theme with only day/night = green");
+  assertEqual(acc({ [K]: JSON.stringify({ mode: "dark", mig: 1 }) }), "green", "v19.8 saved theme with only day/night (mig) = green");
+  assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: "pink" }) }), "green", "v19.8 saved unknown colour = green");
+  for (const a of ["green", "blue", "purple", "brown", "maroon", "mono"]) assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: a, mig: 1 }) }), a, "v19.8 saved colour " + a + " stays " + a);
+  assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: "mono", mig: 1 }) }), "mono", "v19.8 new user who got mono stays mono after saving settings");
+  assertEqual(acc({ [E]: "[]", [S]: "{}", [K]: JSON.stringify({ mode: "dark", accent: "mono", mig: 1 }) }), "mono", "v19.8 mono stays mono after Day/Night and entries");
+  assertEqual(acc({ [S]: "{}", [K]: "{bad json" }), "green", "v19.8 corrupt saved theme on an existing phone = green");
+  // simulate: fresh load saves mono, then user saves data, reload reads mono
+  r = runTheme({});
+  const again = runTheme({ [K]: r.store[K], [S]: "{}", [E]: "[]" });
+  assertEqual(again.attrs["data-accent"], "mono", "v19.8 fresh -> save mono -> add data -> reload = still mono");
+}
 }
 
 // ---------- v15: one person in many spellings, hand merge, unknown items ----------
@@ -3199,9 +3220,9 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(man.display === "standalone" && man.name && man.start_url && Array.isArray(man.icons) && man.icons.some((i) => /192/.test(i.sizes)) && man.icons.some((i) => /512/.test(i.sizes)), "v19.5 manifest is installable (name, start_url, standalone, 192 + 512 icons)");
   // markup
   for (const id of ["shopAv", "colorDots", "colorMore", "colorSheet", "iosSheet", "profileSheet", "pfPhotoInput", "pfShop", "pfOwner", "pfPlace", "profileNudge", "greetLine", "shopPlaceLine"]) assert(src.includes('id="' + id + '"'), "v19.5 markup has #" + id);
-  for (const a of ["green", "purple", "blue"]) assert(new RegExp('class="cdot[^"]*" data-accent="' + a + '"').test(src), "v19.5 Today dot for " + a);
+  for (const a of ["mono", "green", "purple", "blue"]) assert(new RegExp('class="cdot[^"]*" data-accent="' + a + '"').test(src), "v19.8 Today dot for " + a);
   assert(/<input[^>]*id="pfPhotoInput"[^>]*accept="image\/\*"[^>]*capture/.test(src) || /<input[^>]*accept="image\/\*"[^>]*id="pfPhotoInput"/.test(src), "v19.5 photo input: image/* with camera");
-  assert((src.match(/class="cs-sw[^"]*" data-accent=/g) || []).length === 5, "v19.5 colour sheet lists 5 colours");
+  assert((src.match(/class="cs-sw[^"]*" data-accent=/g) || []).length === 6, "v19.8 colour sheet lists 6 colours (incl. B&W)");
   assert(/📲 App-ஆ போடு/.test(src) && /Install app/.test(src), "v19.5 install strip text");
   assert(/id="shopProfileBtn"/.test(src) && /data-more="install"/.test(src) && !/data-more="profile"/.test(src), "v19.5 More → Shop has the Shop profile button (no extra More tile); More has Install");
   // fixed meaning colours do not follow the theme
@@ -3216,7 +3237,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/beforeinstallprompt/.test(app5) && /appinstalled/.test(app5) && /\.prompt\(\)/.test(app5), "v19.5 install: prompt + appinstalled wired");
   assert(/art: ?"shop"/.test(app5), "v19.5 first-run guide has the shop step");
   // hi + mr for every new English line
-  for (const k of ["Shop profile", "Colour", "More colours", "Green", "Purple", "Blue", "Brown", "Maroon", "Day", "Night", "Auto", "Install app", "In Safari, tap Share ⬆️ at the bottom", "Choose \"Add to Home Screen\" ➕", "Tap \"Add\" at the top", "OK", "Add photo", "Remove photo", "Shop name", "Owner name", "Location (optional)", "A street or landmark is enough — no full address needed", "Save", "Say it", "Add your shop name", "Hello", "Say your shop name and your name", "You can change it later — tap the shop name at the top", "Shop profile saved ✓", "Photo too big — try another", "Could not open that photo", "Voice is not available here — please type"])
+  for (const k of ["Shop profile", "Colour", "More colours", "Black & White", "Green", "Purple", "Blue", "Brown", "Maroon", "Day", "Night", "Auto", "Install app", "In Safari, tap Share ⬆️ at the bottom", "Choose \"Add to Home Screen\" ➕", "Tap \"Add\" at the top", "OK", "Add photo", "Remove photo", "Shop name", "Owner name", "Location (optional)", "A street or landmark is enough — no full address needed", "Save", "Say it", "Add your shop name", "Hello", "Say your shop name and your name", "You can change it later — tap the shop name at the top", "Shop profile saved ✓", "Photo too big — try another", "Could not open that photo", "Voice is not available here — please type"])
     assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.5 hi/mr for: " + k);
   assert(/require\("\.\/ui-v195"\)/.test(fs195.readFileSync(path195.join(__dirname, "ui-smoke.js"), "utf8")), "v19.5: ui-smoke runs the v19.5 checks");
 }
