@@ -434,6 +434,14 @@
   function buzz() {
     try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
   }
+  /** Short 15 ms vibration when the mic starts or stops; deduped so one tap never vibrates twice. */
+  function micBuzz() {
+    if (state.settings && state.settings.haptics === false) return;
+    const now = Date.now();
+    if (micBuzz._last && now - micBuzz._last < 250) return;
+    micBuzz._last = now;
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* ignore */ }
+  }
 
 
 
@@ -454,7 +462,7 @@
         '<div class="g-form-note">' + H("பிறகும் மாற்றலாம் — மேலே கடை பேரைத் தொடுங்க", "You can change it later — tap the shop name at the top") + "</div></div>";
     }
     if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">' + HN("இட்லி 5", "Idli 5", "“", "”") + '</div><div class="g-ok">✓ ₹50</div>';
-    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிக்கப்பட்டது", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
+    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிச்சாச்சு", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
     return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + H("கணக்கு முடி", "Close day") + '</b></div>';
   }
   function paintGuide() {
@@ -648,7 +656,7 @@
     c.hidden = false;
     state.nuShown = true;
     speak(P("புரியல, மீண்டும் சொல்லுங்க", "Didn't get it, say again"));
-    buzz();
+    if (!micBuzz._last || Date.now() - micBuzz._last > 300) buzz();
   }
   function hideNotUnderstood() {
     const c = document.getElementById("nuCard");
@@ -667,7 +675,8 @@
     document.addEventListener("pointerdown", (ev) => {
       const t = ev.target && ev.target.closest ? ev.target.closest(TAP_SEL) : null;
       if (!t || t.disabled) return;
-      if (!state.settings || state.settings.haptics !== false) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ } }
+      const isMic = !!(t.closest && t.closest("#micBig, #micCredit, #nuRetry"));
+      if (!isMic && (!state.settings || state.settings.haptics !== false)) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ } }
       if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       try {
         const r = t.getBoundingClientRect();
@@ -1105,7 +1114,7 @@
 
   function savedToast(detail) {
     buzz();
-    const head = S("சேமிக்கப்பட்டது ✓", "Saved ✓");
+    const head = S("சேமிச்சாச்சு ✓", "Saved ✓");
     if (!detail) return head;
     const pair = PAIRS.get(head);
     if (pair) {
@@ -1368,6 +1377,7 @@
     if (text) { state.finalText = text; state.interimText = ""; }
     showLive();
     if (!was) return;
+    micBuzz();
     if (text) runCommand(text, { source: "voice", speechConfidence: state.speechConfidence });
     else if (reason) showVoiceError(reason === true || reason === "user" ? "no-speech" : reason);
   }
@@ -1411,6 +1421,7 @@
     state.stopRequested = false;
     state.speechConfidence = null;
     state.listening = true;
+    micBuzz();
     document.getElementById("micBig").classList.add("listening");
     syncMicLabel();
     setListenPhase("starting");
@@ -1750,7 +1761,7 @@
       const pr = L.normalizeKadanPay(state.settings.kadanPay).filter((x) => payIds.indexOf(x.id) >= 0);
       feedback(pr.map((x) => ({ type: "income", item: "", customerName: x.name, category: "received-from", amount: x.amount })));
     }
-    const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
+    const head = H("சேமிச்சாச்சு ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
     // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
     const lines = saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(L.clipText(e.calc, 40)) + "</span>" : ""));
@@ -1840,7 +1851,7 @@
     hideCalc();
     render();
     buzz();
-    toast(H("சேமிக்கப்பட்டது ✓", "Saved ✓") + '<span class="t-line">' + escapeHtml(entryLine(res.entry)) + '</span><span class="t-line">🧮 ' + escapeHtml(m.text) + "</span>", { html: true, undo: true, edit: true, ms: UNDO_MS });
+    toast(H("சேமிச்சாச்சு ✓", "Saved ✓") + '<span class="t-line">' + escapeHtml(entryLine(res.entry)) + '</span><span class="t-line">🧮 ' + escapeHtml(m.text) + "</span>", { html: true, undo: true, edit: true, ms: UNDO_MS });
   }
 
   function editLastSaved() {
@@ -4534,7 +4545,7 @@
     render();
     if (!saved.length) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
     buzz();
-    let html = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
+    let html = H("சேமிச்சாச்சு ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
     html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>").join("");
     if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + L.clipText(row.parsed.item, 24) + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
     toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });

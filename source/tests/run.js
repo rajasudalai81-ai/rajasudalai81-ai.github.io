@@ -3307,6 +3307,43 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(one("vada pav 20", vpm).amount, 400, "v19.7 own vada pav item: 'vada pav 20' = 20 × ₹20");
 }
 
+// ================= agy/button-feedback: saved toast, darker press, 15ms mic buzz =================
+{
+  const fsBF = require("fs");
+  const pathBF = require("path");
+  const rootBF = pathBF.join(__dirname, "..");
+  const appBF = fsBF.readFileSync(pathBF.join(rootBF, "app.js"), "utf8");
+  const srcBF = fsBF.readFileSync(pathBF.join(rootBF, "index.src.html"), "utf8");
+  const i18nBF = fsBF.readFileSync(pathBF.join(rootBF, "i18n.js"), "utf8");
+
+  // 1. Saved toast uses "சேமிச்சாச்சு ✓" + English "Saved ✓", plus Hindi/Marathi dictionary entry
+  assert(/const head = S\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: savedToast uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/const head = H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: commitParsed uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/toast\(H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: saveCalc uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/let html = H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: pickKind uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/HN\("சேமிச்சாச்சு", "Saved", "", " ✓"\)/.test(appBF), "button-feedback: guideArt uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/"Saved ✓":\s*T\("सेव हो गया ✓",\s*"जतन झाले ✓"\)/.test(i18nBF), "button-feedback: Hindi & Marathi Saved ✓ translations exist");
+  assert(/const UNDO_MS = 5000;/.test(appBF), "button-feedback: toast undo/edit/pay window is 5000 ms");
+
+  // 2. Edit button stays visible (when not hidden) in simple mode alongside Undo and UPI/Cash
+  assert(!/body\.simple #toastEdit\s*\{\s*display:\s*none\s*!important;\s*\}/.test(srcBF), "button-feedback: #toastEdit is not hidden in simple mode");
+  assert(/body\.simple #toastEdit:not\(\[hidden\]\)/.test(srcBF), "button-feedback: #toastEdit respects hidden attribute in simple mode");
+  assert(/body\.simple \.toast-btns\s*\{[^}]*flex-wrap:\s*wrap/.test(srcBF), "button-feedback: toast buttons wrap cleanly on narrow screens");
+
+  // 3. Buttons get slightly darker while pressed
+  assert(/button:active:not\(:disabled\)[^}]*filter:\s*brightness\(0\.86\)/.test(srcBF), "button-feedback: pressed buttons darken via brightness(0.86)");
+  assert(/\.mic-giant:active\s*\{[^}]*filter:\s*brightness\(0\.84\)/.test(srcBF), "button-feedback: mic button darkens via brightness(0.84) on press");
+
+  // 4. Mic start/stop vibrates 15ms once per tap (never double-vibrates with tactile pointerdown)
+  assert(/function micBuzz\(\)/.test(appBF) && /navigator\.vibrate\(15\)/.test(appBF), "button-feedback: micBuzz vibrates 15 ms");
+  assert(/micBuzz\._last && now - micBuzz\._last < 250/.test(appBF), "button-feedback: micBuzz dedupes within 250 ms");
+  assert(/const isMic = !!\(t\.closest && t\.closest\("#micBig, #micCredit, #nuRetry"\)\);/.test(appBF), "button-feedback: bindTactile skips generic buzz on mic buttons");
+  assert(/if \(!was\) return;\s*micBuzz\(\);/.test(appBF), "button-feedback: stopListen calls micBuzz only when actively listening");
+  assert(/state\.listening = true;\s*micBuzz\(\);/.test(appBF), "button-feedback: startListen calls micBuzz once on start");
+  assert(/state\.settings && state\.settings\.haptics === false/.test(appBF.slice(appBF.indexOf("function micBuzz()"), appBF.indexOf("function micBuzz()") + 300)), "button-feedback: micBuzz respects haptics=false");
+  assert(/Date\.now\(\) - micBuzz\._last > 300/.test(appBF), "button-feedback: showNotUnderstood does not double-vibrate right after micBuzz");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
