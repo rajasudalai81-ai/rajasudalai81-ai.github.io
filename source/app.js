@@ -3180,22 +3180,32 @@
     render();
     renderBackupSettings();
   }
+  /** Pick a shareable backup File BEFORE calling navigator.share (never retry share after failure, so user gesture stays intact). */
+  function pickShareBackupFile(text, name) {
+    if (typeof File === "undefined") return null;
+    const jsonFile = new File([text], name, { type: "application/json" });
+    if (navigator.canShare && navigator.canShare({ files: [jsonFile] })) return jsonFile;
+    const txtName = name.replace(/\.json$/i, "") + ".txt";
+    const txtFile = new File([text], txtName, { type: "text/plain" });
+    if (navigator.canShare && navigator.canShare({ files: [txtFile] })) return txtFile;
+    return null;
+  }
   async function backupNow(mode) {
     const payload = L.buildBackupPayload(state.settings, rawEntries(), Date.now());
     const text = JSON.stringify(payload, null, 2);
     const name = L.backupFileName(L.todayISO());
     if (mode !== "download") {
-      try {
-        const file = new File([text], name, { type: "application/json" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: name, text: P("கடை கணக்கு காப்பு", "Kadai Tracker backup") });
+      const file = pickShareBackupFile(text, name);
+      if (file && navigator.share) {
+        try {
+          await navigator.share({ files: [file], title: file.name, text: P("கடை கணக்கு காப்பு", "Kadai Tracker backup") });
           markBackup();
           toast(S("காப்பு பகிரப்பட்டது ✓", "Backup shared ✓"));
           return;
+        } catch (e) {
+          if (e && e.name === "AbortError") return; // user closed the share sheet: not a backup
+          /* any other share problem → fall back to local download (do NOT mark as sent) */
         }
-      } catch (e) {
-        if (e && e.name === "AbortError") return; // user closed the share sheet: not a backup
-        /* any other share problem → download instead */
       }
     }
     const a = document.createElement("a");
@@ -3203,8 +3213,12 @@
     a.download = name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    markBackup();
-    toast(S("காப்பு கோப்பு பதிவிறக்கம் ஆனது ✓", "Backup downloaded ✓"));
+    // Fallback download stays only on this phone — do NOT set lastBackupDate so the daily reminder remains active.
+    state.settings.lastBackup = new Date().toISOString();
+    saveStore();
+    render();
+    renderBackupSettings();
+    toast(S("இந்த போனின் Downloads-ல் மட்டும் சேமிக்கப்பட்டது — வேறு இடத்தில் பகிரவும்", "Saved only in this phone's Downloads — share it elsewhere"));
   }
   function renderBackupSettings() {
     const el = document.getElementById("lastBackupLine");
@@ -3240,17 +3254,9 @@
     const a = Date.parse(ds[0] + "T00:00:00Z"), b = Date.parse(L.todayISO() + "T00:00:00Z");
     return Math.round((b - a) / 86400000) >= 3;
   }
-  /** v20.1: true when the user enabled a daily closing-time backup reminder, local clock >= set time, and today has no backup/dismiss yet. */
+  /** v20.1: true when the user enabled a daily closing-time backup reminder, IST shop-day time >= set time, and today has no shared backup/dismiss yet. */
   function dailyBackupRemindDue() {
-    const t = String(state.settings.backupRemindTime || "").trim();
-    if (!/^\d{2}:\d{2}$/.test(t)) return false;
-    if (!state.entries || !state.entries.length) return false;
-    const today = L.todayISO();
-    if (state.settings.lastBackupDate === today) return false;
-    if (state.settings.backupRemindDismissedDate === today) return false;
-    const now = new Date();
-    const cur = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
-    return cur >= t;
+    return L.isDailyBackupRemindDue(state.settings, state.entries ? state.entries.length : 0, Date.now());
   }
   function renderBanners() {
     const b = document.getElementById("backupBanner");
@@ -3268,7 +3274,7 @@
       b.setAttribute("data-remind", "daily");
       const tm = String(state.settings.backupRemindTime || "").trim();
       const taTxt = P("காப்பு நேரம்", "Backup time") + " · " + tm;
-      const enTxt = "Save .json to WhatsApp";
+      const enTxt = "Share backup file";
       b.innerHTML = `<div class="bk-text"><span class="bi" style="align-items:flex-start"><span class="ta">${escapeHtml(taTxt)}</span>${curLang() === "en" ? "" : `<span class="en">${escapeHtml(enTxt)}</span>`}</span></div>
         <div class="sys-btns">
           <button type="button" class="ok" id="backupNow">${H("காப்பு எடு", "Back up")}</button>

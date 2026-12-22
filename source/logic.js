@@ -5196,6 +5196,41 @@
   function backupFileName(today) {
     return "kadai-tracker-backup-" + (today || todayISO()) + ".json";
   }
+  /** IST HH:MM string for a timestamp (matches todayISO() timezone). */
+  function istHHMM(nowMs) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Calcutta",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(new Date(nowMs));
+    let h = parts.find((p) => p.type === "hour").value;
+    if (h === "24") h = "00";
+    const m = parts.find((p) => p.type === "minute").value;
+    return h + ":" + m;
+  }
+  /** Minutes elapsed since the shop's business-day cutoff hour (0..1439). */
+  function minutesSinceCutoff(hhmm, cutoffHour) {
+    const m = /^(\d{2}):(\d{2})$/.exec(String(hhmm || "").trim());
+    if (!m) return -1;
+    const h = Number(m[1]), min = Number(m[2]);
+    if (h < 0 || h > 23 || min < 0 || min > 59) return -1;
+    const cut = cutoffHour === 0 || cutoffHour === "0" ? 0 : normalizeCutoff(cutoffHour);
+    return (h * 60 + min - cut * 60 + 1440) % 1440;
+  }
+  /** True when daily backup reminder is enabled, entries exist, today has no shared backup/dismiss, and IST time >= set time within the shop day. */
+  function isDailyBackupRemindDue(settings, entriesCount, nowMs) {
+    const s = settings || {};
+    const t = String(s.backupRemindTime || "").trim();
+    if (!/^\d{2}:\d{2}$/.test(t)) return false;
+    if (!entriesCount) return false;
+    const ms = nowMs != null ? nowMs : Date.now();
+    const cut = s.dayCutoffHour === 0 || s.dayCutoffHour === "0" ? 0 : (s.dayCutoffHour == null ? getDayCutoff() : normalizeCutoff(s.dayCutoffHour));
+    const today = calendarDay(ms - cut * 3600000);
+    if (s.lastBackupDate === today) return false;
+    if (s.backupRemindDismissedDate === today) return false;
+    return minutesSinceCutoff(istHHMM(ms), cut) >= minutesSinceCutoff(t, cut);
+  }
   function buildBackupPayload(settings, entries, now) {
     return {
       app: "kadai-tracker",
@@ -6702,7 +6737,7 @@
     createPinRecord, pinEnabled, verifyPin, verifyAnswer, replacePin, startPinReset, pinResetStatus, pinSessionValid, lockWaitMs,
     isTodayOwnEntry, pinRequiredFor,
     convertQty, stockItemByName, normalizeRecipes, setRecipe, linkLegacyStockMoves, desiredStockMoves, syncAutoStock, stockEffectsByEntry, negativeStock,
-    backupFileName, buildBackupPayload, backupReminderDue, daysSinceBackup, migrateV10,
+    backupFileName, buildBackupPayload, backupReminderDue, daysSinceBackup, isDailyBackupRemindDue, minutesSinceCutoff, migrateV10,
     AUDIT_MAX, auditDiff, makeAuditRecord, addAudit, gallaFigures, gallaDifference, gallaGet, gallaSet, gallaSummaryLines, GALLA_TEXT,
     rollingSummary, normalizeSuppliers, normalizeSupplierTx, addSupplier, addSupplierTx, removeSupplierTx, removeSupplier, supplierBalances,
     supplierTotalDue, supplierPaymentExpense, setMinAlert, isLowStock, estimateUnitCost, wasteStock, wasteMoves, removeWasteMove,

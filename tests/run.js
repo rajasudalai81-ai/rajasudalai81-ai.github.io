@@ -3475,8 +3475,40 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(appF.includes("buildFeedbackText") && !/wa\.me\/\d{8,}/.test(appF), "free-backup-feedback sends no hardcoded phone number in WhatsApp URL");
   const fbFn = appF.slice(appF.indexOf("function buildFeedbackText()"), appF.indexOf("function bindFreeBackupFeedback()"));
   assert(!/shopName|entries|amount|customer|phone/i.test(fbFn), "free-backup-feedback payload excludes shop/sales/private data");
-  for (const k of ["Daily backup reminder", "Daily backup time", "Off", "Feedback & help", "Send feedback (WhatsApp)", "Change colour"])
+  for (const k of ["Daily backup reminder", "Daily backup time", "Backup time", "Share backup file", "Off", "Feedback & help", "Send feedback (WhatsApp)", "Change colour", "Saved only in this phone's Downloads — share it elsewhere"])
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nF), "free-backup-feedback i18n hi/mr for: " + k);
+  assert(srcF.includes('accept="application/json,.json,text/plain,.txt"'), "restore #importFile accepts both .json and .txt");
+
+  // ---- Fake-clock behaviour tests for L.isDailyBackupRemindDue (cutoff=3 default & cutoff=0) ----
+  const L = require("../logic.js");
+  const istMs = (y, mo, d, h, mi) => Date.UTC(y, mo - 1, d, h, mi) - (5 * 60 + 30) * 60000;
+  const s3_2130 = { backupRemindTime: "21:30", dayCutoffHour: 3 };
+  assert(L.isDailyBackupRemindDue(s3_2130, 1, istMs(2026, 12, 22, 20, 59)) === false, "cutoff 3, remind 21:30 @20:59 -> false");
+  assert(L.isDailyBackupRemindDue(s3_2130, 1, istMs(2026, 12, 22, 21, 30)) === true, "cutoff 3, remind 21:30 @21:30 -> true");
+  assert(L.isDailyBackupRemindDue(s3_2130, 1, istMs(2026, 12, 23, 0, 30)) === true, "cutoff 3, remind 21:30 @00:30 next calendar day -> true (same shop night)");
+  assert(L.isDailyBackupRemindDue(s3_2130, 1, istMs(2026, 12, 23, 2, 0)) === true, "cutoff 3, remind 21:30 @02:00 next calendar day -> true (same shop night)");
+  assert(L.isDailyBackupRemindDue(s3_2130, 1, istMs(2026, 12, 23, 3, 0)) === false, "cutoff 3, remind 21:30 @03:00 new shop day -> false");
+  assert(L.isDailyBackupRemindDue({ ...s3_2130, lastBackupDate: "2026-12-22" }, 1, istMs(2026, 12, 23, 1, 0)) === false, "cutoff 3, shared on 2026-12-22 -> quiet at 01:00 on 23rd");
+  assert(L.isDailyBackupRemindDue({ ...s3_2130, backupRemindDismissedDate: "2026-12-22" }, 1, istMs(2026, 12, 23, 2, 0)) === false, "cutoff 3, dismissed on 2026-12-22 -> quiet at 02:00 on 23rd");
+
+  const s3_0030 = { backupRemindTime: "00:30", dayCutoffHour: 3 };
+  assert(L.isDailyBackupRemindDue(s3_0030, 1, istMs(2026, 12, 22, 21, 30)) === false, "cutoff 3, remind 00:30 @21:30 -> false");
+  assert(L.isDailyBackupRemindDue(s3_0030, 1, istMs(2026, 12, 23, 0, 30)) === true, "cutoff 3, remind 00:30 @00:30 -> true");
+  assert(L.isDailyBackupRemindDue(s3_0030, 1, istMs(2026, 12, 23, 2, 0)) === true, "cutoff 3, remind 00:30 @02:00 -> true");
+  assert(L.isDailyBackupRemindDue(s3_0030, 1, istMs(2026, 12, 23, 3, 0)) === false, "cutoff 3, remind 00:30 @03:00 -> false");
+
+  const s3_0200 = { backupRemindTime: "02:00", dayCutoffHour: 3 };
+  assert(L.isDailyBackupRemindDue(s3_0200, 1, istMs(2026, 12, 23, 0, 30)) === false, "cutoff 3, remind 02:00 @00:30 -> false");
+  assert(L.isDailyBackupRemindDue(s3_0200, 1, istMs(2026, 12, 23, 2, 0)) === true, "cutoff 3, remind 02:00 @02:00 -> true");
+
+  const s0_2130 = { backupRemindTime: "21:30", dayCutoffHour: 0 };
+  assert(L.isDailyBackupRemindDue(s0_2130, 1, istMs(2026, 12, 22, 21, 30)) === true, "cutoff 0, remind 21:30 @21:30 -> true");
+  assert(L.isDailyBackupRemindDue(s0_2130, 1, istMs(2026, 12, 23, 0, 30)) === false, "cutoff 0, remind 21:30 @00:30 -> false (new day)");
+  const s0_0030 = { backupRemindTime: "00:30", dayCutoffHour: 0 };
+  assert(L.isDailyBackupRemindDue(s0_0030, 1, istMs(2026, 12, 23, 0, 30)) === true, "cutoff 0, remind 00:30 @00:30 -> true");
+  assert(L.isDailyBackupRemindDue(s0_0030, 1, istMs(2026, 12, 23, 2, 0)) === true, "cutoff 0, remind 00:30 @02:00 -> true");
+  assert(L.isDailyBackupRemindDue(s0_0030, 0, istMs(2026, 12, 23, 2, 0)) === false, "empty entries -> never reminds");
+  assert(L.minutesSinceCutoff("00:30", 3) === 1290 && L.minutesSinceCutoff("00:30", 0) === 30, "minutesSinceCutoff math exact");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
