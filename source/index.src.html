@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
-  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.7";</script>
+  <script>window.KADAI_BUILD = "__BUILD__"; window.KADAI_VERSION = "19.8";</script>
   <script>
   /* v13: practice shop for the guided demo (index.html?demo=1&lang=ta). Uses an in-memory store, so real data is never read or written. */
   (function () {
@@ -46,28 +46,42 @@
   var ACC = {
     brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
     /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. v19.5: green / purple / blue from Raja's mockups, near-black glowing night. */
+    mono:   { l: ["#111111", "#262626", "#F5F5F7", "#E4E4E7", "#EAEAEF"], d: ["#141416", "#303036"], p: ["#0A0A0A", "#52525B", "rgba(0,0,0,0.10)"], n: ["#000000", "#111113", "#18181B", "#27272A", "#FAFAFA", "#A1A1AA", "#000000"] },
     green:  { l: ["#1A7F4B", "#188550", "#EAF5EF", "#D1E7DA", "#DAF0E3"], d: ["#13653E", "#18784A"], p: ["#0E2418", "#4A6B5A", "rgba(26,127,75,0.35)"], n: ["#050A07", "#0B1410", "#101C16", "#1E5A3C", "#EEF7F2", "#9DB8AA", "#0C2016"] },
     blue:   { l: ["#1F5FD6", "#2A6BE3", "#EEF3FC", "#D3DEF4", "#DCE6F9"], d: ["#1A50B8", "#2D6EE8"], p: ["#0F172A", "#475569", "rgba(31,95,214,0.35)"], n: ["#05080F", "#0C1322", "#111B30", "#1E3D75", "#F1F5FB", "#9BAAC2", "#0B1731"] },
     purple: { l: ["#6D3FD6", "#7C4DE6", "#F3F0FC", "#DDD5F4", "#E7E0FA"], d: ["#6338C4", "#7F52EA"], p: ["#160F2E", "#5A5078", "rgba(109,63,214,0.35)"], n: ["#07050D", "#100C1C", "#171127", "#3E2C78", "#F5F2FF", "#AFA6CC", "#150F2B"] },
     maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
   };
-  var DEF = { mode: "light", accent: "green" }; /* v19.4 preview: fresh green by default */
-  function clean(o) {
+  var DEF = { mode: "light", accent: "mono" }; /* v19.8: black & white default for brand-new installs only */
+  /* v19.8: a phone that already has app data (entries or settings) and never saved a colour keeps the old default, green. */
+  function hadData() {
+    try { return !!(localStorage.getItem("kadai-tracker-v3") || localStorage.getItem("kadai-tracker-settings-v3")); } catch (e) { return true; }
+  }
+  function clean(o, fb) {
     o = o && typeof o === "object" ? o : {};
-    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : DEF.accent, mig: 1 };
+    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : (fb || DEF.accent), mig: 1 };
   }
   function read() {
     try {
       if (window.__KADAI_DEMO) { var t = (new URLSearchParams(location.search).get("theme") || "").split("."); return clean({ mode: t[0], accent: t[1] }); }
-      var raw = JSON.parse(localStorage.getItem(KEY));
+      var txt = localStorage.getItem(KEY);
+      if (txt == null) {
+        if (hadData()) return clean(null, "green");
+        /* brand-new install: remember mono now, so it stays mono after the first shop name / entry is saved */
+        var n = { mode: DEF.mode, accent: "mono", mig: 1 };
+        try { localStorage.setItem(KEY, JSON.stringify(n)); } catch (e3) { /* ignore */ }
+        return n;
+      }
+      var raw = JSON.parse(txt);
       /* v19.4: one-time move from the old brown default to the fresh green (picking brown again later is kept: mig=1 is saved then) */
       if (raw && typeof raw === "object" && !raw.mig) {
-        var m = clean({ mode: raw.mode, accent: raw.accent === "brown" ? "green" : raw.accent });
+        var m = clean({ mode: raw.mode, accent: ACC[raw.accent] ? (raw.accent === "brown" ? "green" : raw.accent) : "green" });
         try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e2) { /* ignore */ }
         return m;
       }
-      return clean(raw);
-    } catch (e) { return clean(null); }
+      /* v19.8: a saved theme with only day/night (no known colour) keeps green */
+      return clean(raw, "green");
+    } catch (e) { return clean(null, hadData() ? "green" : DEF.accent); }
   }
   function sysDark() { try { return !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); } catch (e) { return false; } }
   function resolve(mode) { return mode === "dark" || (mode === "auto" && sysDark()) ? "dark" : "light"; }
@@ -98,7 +112,7 @@
   var cur = read();
   apply(cur);
   try { var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)"); var ch = function () { if (cur.mode === "auto") apply(cur); window.dispatchEvent(new Event("kadai-theme")); }; if (mq) { if (mq.addEventListener) mq.addEventListener("change", ch); else if (mq.addListener) mq.addListener(ch); } } catch (e) { /* ignore */ }
-  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
+  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["mono", "green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
 })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1871,6 +1885,174 @@
     .menu-empty .mem-tea { min-height: 46px; border-radius: 14px; font-size: 15px; font-weight: 700; width: 100%; }
     html[data-theme="dark"] .menu-empty { box-shadow: 0 0 0 1px var(--glow-line), 0 0 18px -2px var(--glow-soft) !important; }
     body.worker-mode #menuEmpty { display: none !important; }
+
+    /* ===== Minimalist Black & White ("mono") Grok-style UI + quick Day/Night toggle ===== */
+    /* Show the crisp 1-tap Light / Dark toggle right on the Simple Today header */
+    body.simple #btnTheme { display: inline-flex !important; align-items: center; justify-content: center; width: 42px; height: 44px; font-size: 19px; border-radius: 50%; }
+    body.simple #btnTheme:active { background: var(--glow); }
+    @media (max-width: 340px) { body.simple .head-btns .icon-btn { width: 38px; } body.simple #btnTheme { width: 38px; font-size: 18px; } }
+
+    /* Crisp numbers everywhere for Indian shopkeepers */
+    .tot .v, .row .amt, .pp-amt, .pl-amt, #eodCard .eod-v, #eodCard .eod-stats b, .menu-btn .pr, .tw-amt { font-variant-numeric: tabular-nums; }
+
+    /* Colour dot + swatch styles for B&W ("mono") */
+    .cdot[data-accent="mono"] i, .cs-sw[data-accent="mono"] i { background: linear-gradient(135deg, #111111 50%, #F4F4F5 50%); border: 1.5px solid var(--muted); box-sizing: border-box; }
+    .color-sheet .cs-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .swatches { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px; }
+    .swatch { min-height: 80px; }
+
+    /* Pure minimalist B&W surface rules — crisp 1px hairlines, zero noisy glow, unmistakable green/red money cues */
+    html[data-accent="mono"] { --shadow: 0 1px 2px rgba(0, 0, 0, 0.04); --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.10); --acc-t: #111111; --pglow: rgba(0, 0, 0, 0.08); }
+    html[data-theme="dark"][data-accent="mono"] { --shadow: none; --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.65); --acc-t: #FAFAFA; --income-t: #34D399; --expense-t: #F87171; --m-green: #34D399; --m-red: #F87171; --m-blue: #60A5FA; --m-orange: #FB923C; --pglow: rgba(255, 255, 255, 0.06); --glow-line: #27272A; --glow-soft: transparent; }
+    html[data-theme="light"][data-accent="mono"] { --soft: #EFEFF2; --b-F0E7DB: #EFEFF2; --b-F6EDE2: #F4F4F5; --b-EFE6D6: #EFEFF2; --b-EEE7DC: #EFEFF2; --b-F8EED9: #F4F4F5; --b-CBBBA8: #E4E4E7; --m-green: #166534; --m-red: #991B1B; --expense: #B91C1C; --danger: #B91C1C; --expense-t: #991B1B; --m-blue: #1D4ED8; --m-orange: #C2410C; }
+    html[data-theme="dark"][data-accent="mono"] { --soft: #18181B; --b-F0E7DB: #18181B; --b-F6EDE2: #18181B; --b-EFE6D6: #18181B; --b-EEE7DC: #18181B; --b-F8EED9: #18181B; --b-CBBBA8: #27272A; }
+
+    /* WCAG AA+ crisp small sub-labels in light B&W */
+    html[data-accent="mono"] .row .item .en-sub { opacity: 1 !important; color: var(--muted) !important; }
+    html[data-accent="mono"] body.simple #todayTop .hero-btn .en { opacity: 1 !important; color: inherit !important; }
+    html[data-accent="mono"] .row.ex .badge, html[data-theme="light"][data-accent="mono"] .row.ex .meta .ta { color: #991B1B !important; }
+
+    /* Tighter above-the-fold rhythm so Today's entries peek cleanly at 360×800 */
+    html[data-accent="mono"] .totals.p6 { margin: 8px 0 10px !important; }
+    html[data-accent="mono"] body.simple #todayTop .mic-giant { width: 128px !important; height: 128px !important; }
+    html[data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico, html[data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg { width: 50px !important; height: 50px !important; }
+    html[data-accent="mono"] body.simple #todayTop { margin-bottom: 10px !important; gap: 6px 10px !important; }
+
+    /* Calm flat hairline cards (zero heavy glow) */
+    html[data-accent="mono"] #entryList,
+    html[data-accent="mono"] .totals.p6 .stats,
+    html[data-accent="mono"] body.simple .pp-list,
+    html[data-accent="mono"] body.simple .more-item,
+    html[data-accent="mono"] .card,
+    html[data-accent="mono"] .menu-empty,
+    html[data-accent="mono"] .close-day-home,
+    html[data-accent="mono"] .type-toggle,
+    html[data-accent="mono"] .screen-chip,
+    html[data-accent="mono"] .tw-tile,
+    html[data-accent="mono"] #eodCard,
+    html[data-accent="mono"] #installBanner,
+    html[data-accent="mono"] .profile-nudge,
+    html[data-accent="mono"] .settings { box-shadow: none !important; border: 1px solid var(--line) !important; }
+    html[data-accent="mono"] .totals.p6 .tot.hero { background: #0A0A0A !important; color: #FFFFFF !important; border: 1px solid #0A0A0A !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] .totals.p6 .tot.hero { background: #111113 !important; color: #FAFAFA !important; border: 1px solid #2A2A2F !important; box-shadow: none !important; }
+    html[data-accent="mono"] .totals.p6 .tot.hero.neg { background: #991B1B !important; border-color: #991B1B !important; }
+    html[data-accent="mono"] .totals.p6 .tot.hero .stats { background: #FFFFFF !important; border: 0 !important; }
+    html[data-theme="dark"][data-accent="mono"] .totals.p6 .tot.hero .stats { background: #18181B !important; border: 1px solid #27272A !important; }
+    html[data-accent="mono"] .totals.p6 .hero .stat { border-left: 1px solid var(--line); }
+    html[data-accent="mono"] .totals.p6 .hero .stat:first-child { border-left: 0; }
+    html[data-accent="mono"] .totals.p6 .hero .income .v { color: var(--m-green) !important; }
+    html[data-accent="mono"] .totals.p6 .hero .upi .v { color: var(--m-blue) !important; }
+    html[data-accent="mono"] .totals.p6 .hero .expense .v { color: var(--m-red) !important; }
+
+    /* Sleek monochrome Mic button (black in Day, crisp white in Night — including SVG icon!) */
+    html[data-accent="mono"] body.simple #todayTop .mic-giant,
+    html[data-accent="mono"] body.simple .k-mic .mic-giant,
+    html[data-accent="mono"] .nu-mic,
+    html[data-accent="mono"] .g-mic { background: #0A0A0A !important; color: #FFFFFF !important; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14) !important; }
+    html[data-accent="mono"] .mic-giant .mic-ico svg,
+    html[data-accent="mono"] .g-mic svg { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+    html[data-accent="mono"] .mic-giant .mic-ico svg path,
+    html[data-accent="mono"] .mic-giant .mic-ico svg rect,
+    html[data-accent="mono"] .mic-giant .mic-ico svg line,
+    html[data-accent="mono"] .g-mic svg path,
+    html[data-accent="mono"] .g-mic svg rect { stroke: #FFFFFF !important; }
+    html[data-theme="dark"][data-accent="mono"] body.simple #todayTop .mic-giant,
+    html[data-theme="dark"][data-accent="mono"] body.simple .k-mic .mic-giant,
+    html[data-theme="dark"][data-accent="mono"] .nu-mic,
+    html[data-theme="dark"][data-accent="mono"] .g-mic { background: #FAFAFA !important; color: #0A0A0A !important; box-shadow: 0 0 0 1px rgba(255,255,255,0.2) !important; }
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico,
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg,
+    html[data-theme="dark"][data-accent="mono"] .g-mic svg { color: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [fill="#fff"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [fill="#FFF"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [fill="#FFF8EE"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [fill="white"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [fill="currentColor"],
+    html[data-theme="dark"][data-accent="mono"] .g-mic svg [fill="#fff"],
+    html[data-theme="dark"][data-accent="mono"] .g-mic svg [fill="white"] { fill: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [stroke="#fff"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [stroke="#FFF"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [stroke="#FFF8EE"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [stroke="white"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg [stroke="currentColor"],
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg path,
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg rect,
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .mic-ico svg line,
+    html[data-theme="dark"][data-accent="mono"] .g-mic svg path,
+    html[data-theme="dark"][data-accent="mono"] .g-mic svg rect { stroke: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] .mic-giant .bi .en,
+    html[data-theme="dark"][data-accent="mono"] .nu-mic .en { color: #3F3F46 !important; opacity: 1 !important; }
+    html[data-accent="mono"] body.simple #todayTop .mic-giant.listening,
+    html[data-accent="mono"] body.simple .k-mic .mic-giant.listening { background: #0A0A0A !important; animation: micMonoPulse 1.5s ease-in-out infinite !important; }
+    html[data-theme="dark"][data-accent="mono"] body.simple #todayTop .mic-giant.listening,
+    html[data-theme="dark"][data-accent="mono"] body.simple .k-mic .mic-giant.listening { background: #FAFAFA !important; animation: micMonoPulseDark 1.5s ease-in-out infinite !important; }
+    @keyframes micMonoPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(10,10,10,0.22); } 50% { box-shadow: 0 0 0 16px rgba(10,10,10,0); transform: scale(1.03); } }
+    @keyframes micMonoPulseDark { 0%, 100% { box-shadow: 0 0 0 0 rgba(250,250,250,0.28); } 50% { box-shadow: 0 0 0 16px rgba(250,250,250,0); transform: scale(1.03); } }
+    @media (prefers-reduced-motion: reduce) { html[data-accent="mono"] body.simple #todayTop .mic-giant.listening, html[data-accent="mono"] body.simple .k-mic .mic-giant.listening { animation: none !important; } }
+
+    /* Monochrome primary CTAs & active tab pill (high contrast for quick scanning) */
+    html[data-accent="mono"] .tabbar { background: var(--bg) !important; border-top: 1px solid var(--line); }
+    html[data-accent="mono"] .tabbar button { color: var(--muted) !important; }
+    html[data-accent="mono"] .tabbar button.on { background: #0A0A0A !important; color: #FFFFFF !important; border-radius: 14px; }
+    html[data-theme="dark"][data-accent="mono"] .tabbar button.on { background: #FAFAFA !important; color: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] .tabbar button.on .ico svg,
+    html[data-theme="dark"][data-accent="mono"] .tabbar button.on .bi .en { color: #0A0A0A !important; }
+    html[data-accent="mono"] .shop-av { background: #0A0A0A !important; color: #FFFFFF !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] .shop-av { background: #FAFAFA !important; color: #0A0A0A !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] .menu-empty .mem-add,
+    html[data-theme="dark"][data-accent="mono"] .g-next,
+    html[data-theme="dark"][data-accent="mono"] .wn-ok,
+    html[data-theme="dark"][data-accent="mono"] .pf-save,
+    html[data-theme="dark"][data-accent="mono"] .ios-ok,
+    html[data-theme="dark"][data-accent="mono"] body.simple #btnCloseDay { background: #FAFAFA !important; color: #0A0A0A !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] .menu-empty .mem-add .en,
+    html[data-theme="dark"][data-accent="mono"] .g-next .en,
+    html[data-theme="dark"][data-accent="mono"] .wn-ok .en,
+    html[data-theme="dark"][data-accent="mono"] .pf-save .en,
+    html[data-theme="dark"][data-accent="mono"] .ios-ok .en,
+    html[data-theme="dark"][data-accent="mono"] body.simple #btnCloseDay .en { color: #3F3F46 !important; }
+    html[data-accent="mono"] body.simple #twoWay .tw-tile.rec { background: #0A0A0A !important; border: 1px solid #0A0A0A !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] body.simple #twoWay .tw-tile.rec { background: #111113 !important; border: 1px solid #2A2A2F !important; box-shadow: none !important; }
+    html[data-accent="mono"] body.simple .more-item .mi-ico { background: var(--surface) !important; border: 1px solid var(--line); }
+    html[data-accent="mono"] .cs-modes button.on { background: #0A0A0A !important; border-color: #0A0A0A !important; color: #FFFFFF !important; }
+    html[data-theme="dark"][data-accent="mono"] .cs-modes button.on { background: #FAFAFA !important; border-color: #FAFAFA !important; color: #0A0A0A !important; }
+    html[data-accent="mono"] .cs-modes button.on .en { color: inherit !important; opacity: 0.82 !important; }
+    html[data-accent="mono"] .type-toggle { background: var(--paper) !important; color: var(--ink) !important; }
+    html[data-accent="mono"] .close-day-home { color: var(--ink) !important; }
+    html[data-accent="mono"] .row .it-ico { background: var(--m-green-bg); }
+    html[data-accent="mono"] .row.ex .it-ico { background: var(--m-red-bg); }
+    html[data-accent="mono"] .menu-btn { box-shadow: none !important; border: 1px solid var(--line) !important; }
+    html[data-theme="dark"][data-accent="mono"] .quick input,
+    html[data-theme="dark"][data-accent="mono"] .k-mic .quick input { background: #111113; border-color: #27272A; color: #FAFAFA; }
+    html[data-theme="dark"][data-accent="mono"] .quick button,
+    html[data-theme="dark"][data-accent="mono"] .k-mic .quick button { background: #FAFAFA; color: #0A0A0A; }
+    html[data-theme="dark"][data-accent="mono"] .quick button .en,
+    html[data-theme="dark"][data-accent="mono"] .k-mic .quick button .en { color: #3F3F46 !important; }
+    html[data-accent="mono"] #toast { background: #0A0A0A !important; color: #FFFFFF !important; border: 1px solid #27272A; }
+    html[data-theme="dark"][data-accent="mono"] #toast { background: #18181B !important; color: #FAFAFA !important; border: 1px solid #3F3F46; }
+    html[data-accent="mono"] #toastUndo { background: #FFFFFF !important; color: #0A0A0A !important; }
+    html[data-accent="mono"] #toastUndo .en { color: #3F3F46 !important; }
+    html[data-accent="mono"] .roll-stats div { background: var(--soft) !important; }
+    html[data-accent="mono"] .menu-empty .mem-add { background: #0A0A0A !important; color: #FFFFFF !important; }
+    html[data-theme="dark"][data-accent="mono"] .menu-empty .mem-add { background: #FAFAFA !important; color: #0A0A0A !important; }
+    html[data-accent="mono"] .menu-empty .mem-tea { border: 1px solid var(--line) !important; background: transparent !important; color: var(--ink) !important; }
+    html[data-accent="mono"] .pl-bal { background: #0A0A0A !important; box-shadow: none !important; }
+    html[data-theme="dark"][data-accent="mono"] .pl-bal { background: #111113 !important; border: 1px solid #2A2A2F !important; }
+    html[data-accent="mono"] .pledger .pl-head { background: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] .pledger .pl-head { background: #111113 !important; border-bottom: 1px solid #27272A; }
+    html[data-accent="mono"] body.simple #todayTop .hero-btn.in { background: var(--m-green-bg) !important; color: var(--m-green) !important; }
+    html[data-accent="mono"] body.simple #todayTop .hero-btn.ex { background: var(--m-red-bg) !important; color: var(--m-red) !important; }
+    html[data-theme="dark"][data-accent="mono"] .vr-kinds button.on,
+    html[data-theme="dark"][data-accent="mono"] .tw-views button.on,
+    html[data-theme="dark"][data-accent="mono"] .tw-pills button.on { background: #FAFAFA !important; color: #0A0A0A !important; border-color: #FAFAFA !important; }
+    html[data-theme="dark"][data-accent="mono"] .vr-kinds button.on .en,
+    html[data-theme="dark"][data-accent="mono"] .tw-views button.on .en,
+    html[data-theme="dark"][data-accent="mono"] .tw-pills button.on .en { color: #3F3F46 !important; }
+    html[data-theme="dark"][data-accent="mono"] .pl-actions .gave,
+    html[data-theme="dark"][data-accent="mono"] .pl-actions .got { color: #0A0A0A !important; }
+    /* v201 review fix: the new Day/Night button narrows the header text, so the greeting wraps instead of being cut ("வணக்க… 🙏") */
+    body.simple .head-id .greet { white-space: normal; overflow: visible; text-overflow: clip; }
+
 </style>
 </head>
 <body>
@@ -1897,6 +2079,7 @@
       <div class="head-row2 simple-only">
         <button type="button" class="screen-chip" id="chipFull" data-screen-to="full" aria-label="முழு திரை / Full screen" data-i18n-aria="முழு திரை|Full screen"><span class="sc-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
         <div class="color-dots" id="colorDots" role="group" aria-label="நிறம் / Colour" data-i18n-aria="நிறம்|Colour">
+          <button type="button" class="cdot" data-accent="mono" aria-label="கருப்பு-வெள்ளை / Black &amp; White"><i></i></button>
           <button type="button" class="cdot" data-accent="green" aria-label="பச்சை / Green"><i></i></button>
           <button type="button" class="cdot" data-accent="purple" aria-label="ஊதா / Purple"><i></i></button>
           <button type="button" class="cdot" data-accent="blue" aria-label="நீலம் / Blue"><i></i></button>
@@ -2633,7 +2816,7 @@
       <button type="button" class="more-item" data-more="install" hidden><span class="mi-ico" aria-hidden="true">📲</span><span class="bi"><span class="ta">App-ஆ போடு</span><span class="en">Install app</span></span></button>
       <button type="button" class="more-item" data-more="classic"><span class="mi-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
     </div>
-    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.7</span></div>
+    <div class="more-foot" id="moreRights"><span class="bi"><span class="ta">© 2026 Raja Labs · அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை</span><span class="en">© 2026 Raja Labs · All rights reserved</span></span><span class="app-ver" id="appVer">v19.8</span></div>
   </div>
 
   <!-- v19.5: colour sheet (the "+" dot on Today) — same setting as Settings → Theme -->
@@ -2643,6 +2826,7 @@
       <button type="button" class="x" id="closeColorSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
     </div>
     <div class="cs-grid" id="colorSheetGrid">
+      <button type="button" class="cs-sw" data-accent="mono"><i></i><span class="bi" style="align-items:center"><span class="ta">கருப்பு-வெள்ளை</span><span class="en">Black &amp; White</span></span></button>
       <button type="button" class="cs-sw" data-accent="green"><i></i><span class="bi" style="align-items:center"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
       <button type="button" class="cs-sw" data-accent="purple"><i></i><span class="bi" style="align-items:center"><span class="ta">ஊதா</span><span class="en">Purple</span></span></button>
       <button type="button" class="cs-sw" data-accent="blue"><i></i><span class="bi" style="align-items:center"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
@@ -2732,6 +2916,7 @@
       </div>
       <h3 class="bi" style="margin:12px 0 4px;font-size:16px"><span class="ta">நிறம்</span><span class="en">Colour</span></h3>
       <div class="swatches" id="themeSwatches">
+        <button type="button" class="swatch" data-accent="mono" style="--sw1:#111111;--sw2:#E4E4E7"><i><b>✓</b></i><span class="bi"><span class="ta">கருப்பு-வெள்ளை</span><span class="en">Black &amp; White</span></span></button>
         <button type="button" class="swatch" data-accent="green" style="--sw1:#126B4A;--sw2:#1B8A60"><i><b>✓</b></i><span class="bi"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
         <button type="button" class="swatch" data-accent="blue" style="--sw1:#1D56D8;--sw2:#2563EB"><i><b>✓</b></i><span class="bi"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
         <button type="button" class="swatch" data-accent="purple" style="--sw1:#5B3FD9;--sw2:#7C3AED"><i><b>✓</b></i><span class="bi"><span class="ta">ஊதா</span><span class="en">Purple</span></span></button>
