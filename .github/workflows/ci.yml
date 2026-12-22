@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Restore ephemeral icons for build (if missing)
+        run: |
+          node -e '
+          const fs = require("fs");
+          const path = require("path");
+          const dir = path.join("source", "icons");
+          if (fs.existsSync(path.join(dir, "icon-192.png")) &&
+              fs.existsSync(path.join(dir, "icon-512.png")) &&
+              fs.existsSync(path.join(dir, "icon-maskable-512.png"))) {
+            console.log("source/icons already present");
+            process.exit(0);
+          }
+          fs.mkdirSync(dir, { recursive: true });
+          const manifest = JSON.parse(fs.readFileSync("manifest.webmanifest", "utf8"));
+          const pick = (sizes, purpose) => manifest.icons.find(i => i.sizes === sizes && (i.purpose || "any") === purpose);
+          const map = [
+            ["icon-192.png", pick("192x192", "any")],
+            ["icon-512.png", pick("512x512", "any")],
+            ["icon-maskable-512.png", pick("512x512", "maskable")]
+          ];
+          for (const [name, entry] of map) {
+            if (!entry || !entry.src.startsWith("data:image/png;base64,")) {
+              throw new Error("Missing base64 PNG icon for " + name + " in manifest.webmanifest");
+            }
+            const b64 = entry.src.slice("data:image/png;base64,".length);
+            fs.writeFileSync(path.join(dir, name), Buffer.from(b64, "base64"));
+            console.log("Extracted ephemeral", path.join(dir, name));
+          }
+          '
+
+      - name: Build from source/
+        working-directory: source
+        run: node build.js
+
+      - name: Run unit tests
+        working-directory: source
+        run: node tests/run.js
+
+      - name: Verify committed root built files match fresh build
+        run: |
+          fail=0
+          for f in index.html sw.js manifest.webmanifest LICENSE CNAME; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing root built file: $f"
+              fail=1
+            elif ! cmp -s "source/$f" "$f"; then
+              echo "::error::Root $f does not match fresh build source/$f"
+              ls -l "source/$f" "$f"
+              fail=1
+            else
+              echo "MATCH: $f"
+            fi
+          done
+          if [ "$fail" -ne 0 ]; then
+            echo "::error::Committed built files at repo root do not match a fresh build from source/. Run node build.js in source/ and copy built files to repo root."
+            exit 1
+          fi
