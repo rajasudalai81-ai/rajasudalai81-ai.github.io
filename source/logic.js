@@ -6655,6 +6655,20 @@
     return { ok: true, total, entries };
   }
 
+  function parseUpiAmount(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (s === "") return { ok: true, empty: true, value: null };
+    const norm = s
+      .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6))
+      .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966));
+    if (!/^(?:\d+|\d{1,3}(?:,\d{2,3})+)(?:\.\d{1,2})?$/.test(norm)) {
+      return { ok: false, empty: false, value: null };
+    }
+    const v = Number(norm.replace(/,/g, ""));
+    if (!Number.isFinite(v) || v < 0) return { ok: false, empty: false, value: null };
+    return { ok: true, empty: false, value: roundMoney(v) };
+  }
+
   function waBackupSummary(entries, settings, date) {
     const d = date || todayISO();
     const live = (entries || []).filter((e) => e && !e.deleted);
@@ -6662,11 +6676,11 @@
     const pay = paymentBreakdown(live, d);
     const shop = (settings && settings.shopName ? String(settings.shopName).trim() : "") || "Galla";
     const lines = [
-      "📒 " + shop + " — Backup (" + d + ")",
+      "📒 " + shop + " — Summary (" + d + ")",
       "Total entries saved: " + live.length,
       "Today Sales: ₹" + roundMoney(t.income) + " (Cash ₹" + roundMoney(pay.cash) + " · UPI ₹" + roundMoney(pay.upi) + " · Credit ₹" + roundMoney(pay.credit) + ")",
       "Today Expense: ₹" + roundMoney(t.expense),
-      "Net Cash: ₹" + roundMoney(t.profit)
+      "Today's Profit: ₹" + roundMoney(t.profit)
     ];
     try {
       const book = kadanBook(live, settings && settings.kadanPay) || [];
@@ -6800,6 +6814,7 @@
     toCSV,
     daySummaryText,
     searchEntries,
+    parseUpiAmount,
     upiDifference,
     buildSplitPlan,
     waBackupSummary,

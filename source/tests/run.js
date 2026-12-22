@@ -3380,8 +3380,8 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   const srcR = fsR.readFileSync(pathR.join(rootR, "index.src.html"), "utf8");
   const i18nR = fsR.readFileSync(pathR.join(rootR, "i18n.js"), "utf8");
 
-  // 1. Honest hero label
-  assert(srcR.includes("இன்றைய நிகர இருப்பு") && srcR.includes("Today's Net Cash"), "retail: hero uses honest Net Cash label");
+  // 1. Honest hero label (restored Today's Profit — includes UPI and credit sales)
+  assert(srcR.includes("இன்றைய லாபம்") && srcR.includes("Today's Profit"), "retail: hero shows Today's Profit label");
 
   // 2. Global search across dates, names, items, amounts (skips deleted)
   const sample = [
@@ -3395,7 +3395,15 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(Lr.searchEntries(sample, "2026-12-20").income, 120, "retail search: finds date & sums income");
   assertEqual(Lr.searchEntries(sample, "டீ").rows.length, 0, "retail search: skips deleted tombstones");
 
-  // 3. UPI reconciliation math
+  // 3. UPI amount parser (strict, no parseTamilNumber) + reconciliation math
+  for (const bad of ["abc", "3a", "12x5", "-5", "12.345", "12..3", "1,2"]) assertEqual(Lr.parseUpiAmount(bad).ok, false, "retail upi parse rejects: " + bad);
+  assertEqual(Lr.parseUpiAmount("310").value, 310, "retail upi parse accepts 310");
+  assertEqual(Lr.parseUpiAmount("310.50").value, 310.5, "retail upi parse accepts 310.50");
+  assertEqual(Lr.parseUpiAmount("1,250").value, 1250, "retail upi parse accepts 1,250");
+  assertEqual(Lr.parseUpiAmount("1,25,000").value, 125000, "retail upi parse accepts 1,25,000");
+  assertEqual(Lr.parseUpiAmount("३१०.५०").value, 310.5, "retail upi parse converts Devanagari digits");
+  assertEqual(Lr.parseUpiAmount("௩௧௦").value, 310, "retail upi parse converts Tamil digits");
+  assertEqual(Lr.parseUpiAmount("").empty, true, "retail upi parse allows empty to clear");
   assertEqual(Lr.upiDifference(500, "").status, "none", "retail upi: blank actual -> none");
   assertEqual(Lr.upiDifference(500, 500).status, "even", "retail upi: 500 vs 500 -> even");
   assertEqual(Lr.upiDifference(500, 460).status, "short", "retail upi: 500 vs 460 -> short");
@@ -3410,15 +3418,16 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(sp.ok && sp.total === 500 && sp.entries.length === 3, "retail split: 3 atomic entries totaling 500");
   assertEqual(sp.entries.map((e) => e.payMode).join(","), "cash,upi,credit", "retail split: cash, upi, credit payModes");
 
-  // 5. WhatsApp self-backup summary
+  // 5. WhatsApp summary text (says Summary and Today's Profit, not Backup / Net Cash)
   const wa = Lr.waBackupSummary(sample, { shopName: "Raja Store" }, "2026-12-20");
-  assert(wa.includes("Raja Store") && wa.includes("Total entries saved: 2") && wa.includes("UPI ₹120"), "retail wa backup: includes shop, count, and UPI total");
+  assert(wa.includes("Raja Store") && wa.includes("— Summary (") && !wa.includes("Backup") && wa.includes("Today's Profit:") && !wa.includes("Net Cash:") && wa.includes("Total entries saved: 2") && wa.includes("UPI ₹120"), "retail wa summary: Summary + Today's Profit + count + UPI");
 
   // 6. Required UI IDs & i18n coverage
   for (const id of ["btnFastPad", "fastPad", "fastCash", "fastUpi", "fastExp", "fastSplitOpen", "splitBox", "spSave", "btnSearchOpen", "searchSheet", "searchInput", "upiCheckCard", "upiCheckActual", "upiCheckSave", "btnWaSelfBackup"])
     assert(srcR.includes('id="' + id + '"'), "retail markup has #" + id);
-  for (const k of ["Today's Net Cash", "Fast", "Fast entry", "Cash In", "UPI In", "Split", "Cash ₹", "UPI ₹", "Credit ₹", "Save split bill", "Search", "No matching entries", "UPI check", "App UPI total", "UPI matches", "Send summary to my WhatsApp"])
+  for (const k of ["Today's Profit", "Fast", "Fast entry", "Cash In", "UPI In", "Split", "Cash ₹", "UPI ₹", "Credit ₹", "Save split bill", "Search", "No matching entries", "UPI check", "App UPI total", "UPI matches", "Send summary to my WhatsApp", "entries"])
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nR), "retail i18n hi/mr for: " + k);
+  assert(/HN\("பதிவுகள்", "entries"/.test(require("fs").readFileSync(pathR.join(rootR, "app.js"), "utf8")), "retail split toast shows local-language entries count");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

@@ -3482,14 +3482,16 @@
   }
   function saveUpiCheck() {
     const raw = (document.getElementById("upiCheckActual").value || "").trim();
+    const parsed = L.parseUpiAmount(raw);
+    if (!parsed.ok) {
+      toast(S("தொகை சரியாக இல்லை", "That amount is not valid"));
+      return;
+    }
     if (!state.settings.upiChecks || typeof state.settings.upiChecks !== "object") state.settings.upiChecks = {};
-    if (raw === "") {
+    if (parsed.empty) {
       delete state.settings.upiChecks[state.date];
     } else {
-      let v = L.parseTamilNumber(raw);
-      if (!(v >= 0)) v = Number(raw.replace(",", "."));
-      if (!(v >= 0)) { toast(S("தொகை சரியாக இல்லை", "That amount is not valid")); return; }
-      state.settings.upiChecks[state.date] = L.roundMoney(v);
+      state.settings.upiChecks[state.date] = parsed.value;
     }
     saveStore();
     renderUpiCheck();
@@ -6557,7 +6559,12 @@
     markSaved(ids);
     closeFastPad();
     render();
-    toast(savedToast(formatMoney(plan.total) + " · " + ids.length), { undo: true, edit: true, ms: UNDO_MS });
+    buzz();
+    toast(
+      H("சேமிச்சாச்சு ✓", "Saved ✓") +
+      '<div class="t-split" style="font-size:14px;font-weight:700;margin-top:2px">' + escapeHtml(formatMoney(plan.total)) + " · " + HN("பதிவுகள்", "entries", ids.length + " ", "") + "</div>",
+      { html: true, undo: true, edit: true, ms: UNDO_MS }
+    );
   }
   function openSearch() {
     const inp = document.getElementById("searchInput");
