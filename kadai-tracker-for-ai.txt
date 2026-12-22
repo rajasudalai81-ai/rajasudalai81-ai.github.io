@@ -8,13 +8,13 @@ SECTIONS
   2. Links
   3. How it is built and hosted
   4. Data and storage (localStorage keys)
-  5. LIVE app (v19.8, build 42f50120): every screen and feature
-  6. New in v19.6 (live since 15 Dec 2026, build d6e5d326), v19.7 (live since 16 Dec 2026, build 80344c69) and v19.8 (LIVE since 22 Dec 2026, build 42f50120)
+  5. LIVE app (v19.8, build c42310e3): every screen and feature
+  6. New in v19.6 (live since 15 Dec 2026, build d6e5d326), v19.7 (live since 16 Dec 2026, build 80344c69) and v19.8 (LIVE since 22 Dec 2026, build c42310e3)
   7. Known open issue
   8. Design rules (must keep)
   9. How to suggest changes (for other AIs)
   10. Version history (short)
-  APPENDIX: full source code of the live v19.8 version (build 42f50120)
+  APPENDIX: full source code of the live v19.8 version (build c42310e3)
 
 ======================================================================
 1. WHAT THE APP IS AND WHO USES IT
@@ -60,7 +60,7 @@ All data stays in the phone's browser (localStorage, about 5 MB). Nothing is sen
 - Backup: JSON file shared via WhatsApp / Drive or downloaded; restore = Merge (default, by id, newer updatedAt wins) or Replace (PIN + confirm), with "Undo last restore".
 
 ======================================================================
-5. LIVE APP (v19.8, BUILD 42f50120): EVERY SCREEN AND FEATURE
+5. LIVE APP (v19.8, BUILD c42310e3): EVERY SCREEN AND FEATURE
 (Base features up to v19.5; the v19.6, v19.7 and v19.8 additions are in section 6 and are noted inline.)
 ======================================================================
 The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer layout; ☰ More → Full screen, PIN-gated). Bottom tabs on the simple screen: இன்று Today · கடன் Credit · ☰ இன்னும் More. Full screen tabs: Today · Credit · Shop (கடை) · Summary (சுருக்கம்).
@@ -121,7 +121,7 @@ The app has a SIMPLE screen (default since v19) and a FULL screen (older, richer
 - Undo after every save (multi-entry undo, stock rolls back), soft delete with undo, Android Back closes one layer at a time ("press Back again to exit"), business-day cutoff after midnight, user manual in the app (Read + Watch practice shop with captions / narration) and help.html.
 
 ======================================================================
-6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326), v19.7 (LIVE SINCE 16 DEC 2026, BUILD 80344c69) AND v19.8 (LIVE SINCE 22 DEC 2026, BUILD 42f50120)
+6. NEW IN v19.6 (LIVE SINCE 15 DEC 2026, BUILD d6e5d326), v19.7 (LIVE SINCE 16 DEC 2026, BUILD 80344c69) AND v19.8 (LIVE SINCE 22 DEC 2026, BUILD c42310e3)
 ======================================================================
 These changes are live at https://galla.rajalabs.in/ and included in the appendix code. Since v19.8 the More screen footer reads "v19.8" and KADAI_VERSION is "19.8".
 v19.6 changes:
@@ -149,7 +149,13 @@ v19.6 changes:
 - Existing phones keep what they had: a saved colour (green, blue, purple, brown, maroon) is unchanged; a phone that already has app data (kadai-tracker-v3 or kadai-tracker-settings-v3) and never saved a colour, or saved only day/night, stays GREEN.
 - Restore / Replace of a backup and deleting data inside the app do not touch the colour (it is stored separately as kadai-theme-v1). Clearing all site data in the browser makes the next open a new install (mono).
 - The theme script runs in <head> before first paint, so there is no colour flash.
-- Not included: the v19.9 preview button-press / "சேமிச்சாச்சு ✓" feedback changes (not approved).
+(e) Button feedback and saved message (still version label 19.8, build c42310e3; merged from branch agy/button-feedback via PR #1 on 22 Dec 2026)
+- After an entry is saved, the message reads "சேமிச்சாச்சு ✓" with the small English line "Saved ✓" below (Hindi "सेव हो गया ✓", Marathi "जतन झाले ✓"; in the English UI only "Saved ✓", no duplicate line).
+- The message keeps three controls for about 5 seconds: UPI/Cash (switch the payment mode), Edit and Undo. In Simple mode they are in two rows: UPI/Cash on top, Edit | Undo below (Raja approved this layout).
+- Buttons get slightly darker while pressed (brightness 0.86; the big mic 0.84). The existing press shrink stays.
+- Mic vibration: 15 ms when listening starts and 15 ms when it stops, never twice for one tap. Stopping without speech does not add the old 20 ms "not understood" buzz. A voice save right after the mic stops does not add the 20 ms save buzz, so a voice start → speak → save vibrates [15, 15]. Typed saves keep the 20 ms save buzz, and a voice entry saved later from the review step keeps 20 ms. The vibration setting (haptics off) is respected.
+- Unit tests: 7646 passed, 0 failed.
+- Workflow: changes are now made on a branch and opened as a pull request; main requires a pull request (protected). Raja reviews and approves before a PR is merged and goes live.
 
 ======================================================================
 7. KNOWN OPEN ISSUE
@@ -181,10 +187,10 @@ v19.6 changes:
 ======================================================================
 10. VERSION HISTORY (SHORT)
 ======================================================================
-v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (build d6e5d326) · v19.7 "vada pav" parser fix, version label v19.7 (build 80344c69) · v19.8 black & white (mono) colour, mono for new installs, existing phones stay green (LIVE, build 42f50120).
+v5–v9 voice + one-line entry, Tamil UI · v10 PIN, offline PWA, recipes / stock, backups · v11 undo, audit log, galla check, suppliers, combos · v12 partial payments, Back button, storage, business day, merge restore · v13 in-app manual · v14 themes, food pictures · v15 people spellings, unknown items · v16 Tamil amounts, voice review · v17 person ledger, 2-way kadan, reminders · v18 worker view, shop wizard, soft delete, Cash / UPI switch, sync scaffold · v18.1 local slang · v18.2 GPay-style polish · v19 simple screen, shake to speak · v19.1 custom domain galla.rajalabs.in · v19.2 rights reserved · v19.3 review fixes · v19.4 calm redesign · v19.4.1 English line under every word · v19.5 colour dots, glowing night, install strip, shop profile (build 6c158949) · v19.6 screen chip + neutral defaults (build d6e5d326) · v19.7 "vada pav" parser fix, version label v19.7 (build 80344c69) · v19.8 black & white (mono) colour, mono for new installs, existing phones stay green (build 42f50120) · v19.8 button feedback: "சேமிச்சாச்சு ✓ / Saved ✓" message with UPI/Cash, Edit, Undo for ~5 s, darker press, 15 ms mic vibration (LIVE, build c42310e3, PR #1).
 
 ######################################################################
-APPENDIX — FULL SOURCE CODE OF LIVE v19.8 (BUILD 42f50120)
+APPENDIX — FULL SOURCE CODE OF LIVE v19.8 (BUILD c42310e3)
 Files: README.md, LICENSE, logic.js, app.js, i18n.js, index.src.html, sync.js, firestore.rules, sw.src.js, build.js, manifest.src.json, help-core.js, help.html, tests. The built index.html / sw.js are generated from these by `node build.js`. Generated screenshot data (help-img-*.js) is omitted.
 ######################################################################
 
@@ -7581,6 +7587,19 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
   function buzz() {
     try { if (navigator.vibrate) navigator.vibrate(20); } catch (e) { /* ignore */ }
   }
+  /** Skip the save buzz when the entry came from voice and micBuzz() just fired. */
+  function saveBuzz(fromVoice) {
+    if (fromVoice && micBuzz._last && Date.now() - micBuzz._last < 300) return;
+    buzz();
+  }
+  /** Short 15 ms vibration when the mic starts or stops; deduped so one tap never vibrates twice. */
+  function micBuzz() {
+    if (state.settings && state.settings.haptics === false) return;
+    const now = Date.now();
+    if (micBuzz._last && now - micBuzz._last < 250) return;
+    micBuzz._last = now;
+    try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) { /* ignore */ }
+  }
 
 
 
@@ -7601,7 +7620,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
         '<div class="g-form-note">' + H("பிறகும் மாற்றலாம் — மேலே கடை பேரைத் தொடுங்க", "You can change it later — tap the shop name at the top") + "</div></div>";
     }
     if (i === 0) return '<div class="g-mic">' + iconSvg("mic") + '</div><div class="g-bubble">' + HN("இட்லி 5", "Idli 5", "“", "”") + '</div><div class="g-ok">✓ ₹50</div>';
-    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிக்கப்பட்டது", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
+    if (i === 1) return '<div class="g-toast"><span class="g-t1">' + HN("சேமிச்சாச்சு", "Saved", "", " ✓") + '</span><span class="g-undo">' + HN("திரும்பப் பெறு", "Undo", "↩ ") + '</span></div><div class="g-arrow" aria-hidden="true">👆</div>';
     return '<div class="g-moon" aria-hidden="true">🌙</div><div class="g-card"><span>₹</span><b>' + H("கணக்கு முடி", "Close day") + '</b></div>';
   }
   function paintGuide() {
@@ -7795,7 +7814,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     c.hidden = false;
     state.nuShown = true;
     speak(P("புரியல, மீண்டும் சொல்லுங்க", "Didn't get it, say again"));
-    buzz();
+    if (!micBuzz._last || Date.now() - micBuzz._last > 300) buzz();
   }
   function hideNotUnderstood() {
     const c = document.getElementById("nuCard");
@@ -7814,7 +7833,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     document.addEventListener("pointerdown", (ev) => {
       const t = ev.target && ev.target.closest ? ev.target.closest(TAP_SEL) : null;
       if (!t || t.disabled) return;
-      if (!state.settings || state.settings.haptics !== false) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ } }
+      const isMic = !!(t.closest && t.closest("#micBig, #micCredit, #nuRetry"));
+      if (!isMic && (!state.settings || state.settings.haptics !== false)) { try { if (navigator.vibrate) navigator.vibrate(10); } catch (e) { /* ignore */ } }
       if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       try {
         const r = t.getBoundingClientRect();
@@ -8252,7 +8272,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
 
   function savedToast(detail) {
     buzz();
-    const head = S("சேமிக்கப்பட்டது ✓", "Saved ✓");
+    const head = S("சேமிச்சாச்சு ✓", "Saved ✓");
     if (!detail) return head;
     const pair = PAIRS.get(head);
     if (pair) {
@@ -8515,6 +8535,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if (text) { state.finalText = text; state.interimText = ""; }
     showLive();
     if (!was) return;
+    micBuzz();
     if (text) runCommand(text, { source: "voice", speechConfidence: state.speechConfidence });
     else if (reason) showVoiceError(reason === true || reason === "user" ? "no-speech" : reason);
   }
@@ -8558,6 +8579,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     state.stopRequested = false;
     state.speechConfidence = null;
     state.listening = true;
+    micBuzz();
     document.getElementById("micBig").classList.add("listening");
     syncMicLabel();
     setListenPhase("starting");
@@ -8891,13 +8913,13 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     if (opts.source !== "voice") setTyping(false);
     hideCalc();
     const nSaved = saved.length + oweCount + payIds.length;
-    if (nSaved) buzz();
+    if (nSaved) saveBuzz(opts.source === "voice");
     if (saved.length) feedback(saved);
     else if (payIds.length) {
       const pr = L.normalizeKadanPay(state.settings.kadanPay).filter((x) => payIds.indexOf(x.id) >= 0);
       feedback(pr.map((x) => ({ type: "income", item: "", customerName: x.name, category: "received-from", amount: x.amount })));
     }
-    const head = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
+    const head = H("சேமிச்சாச்சு ✓", "Saved ✓").replace(/✓/g, nSaved > 1 ? "✓ (" + nSaved + ")" : "✓");
     let html = head;
     // v17: at most 3 detail lines (each clipped); the rest is summarised so the toast never covers the screen
     const lines = saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>" + (e.calc ? '<span class="t-line">🧮 ' + escapeHtml(L.clipText(e.calc, 40)) + "</span>" : ""));
@@ -8987,7 +9009,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     hideCalc();
     render();
     buzz();
-    toast(H("சேமிக்கப்பட்டது ✓", "Saved ✓") + '<span class="t-line">' + escapeHtml(entryLine(res.entry)) + '</span><span class="t-line">🧮 ' + escapeHtml(m.text) + "</span>", { html: true, undo: true, edit: true, ms: UNDO_MS });
+    toast(H("சேமிச்சாச்சு ✓", "Saved ✓") + '<span class="t-line">' + escapeHtml(entryLine(res.entry)) + '</span><span class="t-line">🧮 ' + escapeHtml(m.text) + "</span>", { html: true, undo: true, edit: true, ms: UNDO_MS });
   }
 
   function editLastSaved() {
@@ -11681,7 +11703,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     render();
     if (!saved.length) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
     buzz();
-    let html = H("சேமிக்கப்பட்டது ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
+    let html = H("சேமிச்சாச்சு ✓", "Saved ✓").replace(/✓/g, saved.length > 1 ? "✓ (" + saved.length + ")" : "✓");
     html += saved.map((e) => '<span class="t-line">' + escapeHtml(entryLine(e)) + "</span>").join("");
     if (remember) html += '<span class="t-line">' + escapeHtml("🧠 " + L.clipText(row.parsed.item, 24) + " = " + (kind === "income" ? S("வரவு", "Income") : S("செலவு", "Expense")) + " — " + S("அடுத்த முறை கேட்காது", "will not ask again")) + "</span>";
     toast(html, { html: true, undo: true, edit: true, ms: UNDO_MS });
@@ -15864,7 +15886,7 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     #toastPay .pc-now { font-size: 15px; font-weight: 800; }
     #toastPay .pc-sw { display: inline-flex; flex-direction: column; align-items: flex-end; text-decoration: underline; text-underline-offset: 3px; }
     #toastPay .pc-sw .en { font-size: 10px !important; text-decoration: none; opacity: 0.8; }
-    body.simple #toastEdit { display: none !important; }
+    body.simple #toastEdit:not([hidden]) { display: inline-flex !important; align-items: center; justify-content: center; }
     html[data-theme="dark"] .totals.p5 .stat { border: 0 !important; border-left: 1px solid var(--line) !important; box-shadow: none !important; border-radius: 0 !important; }
     html[data-theme="dark"] .totals.p5 .stat:first-child { border-left: 0 !important; }
     .toast-btns { flex: 1 0 100%; }
@@ -15875,8 +15897,8 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     /* ===== tactile: press-down + highlight + ripple + smooth transitions ===== */
     button, [role="button"], .row, .tw-tile, .more-item, .swatch, .menu-btn, label.check-row, .tot.hero { transition: transform 150ms ease, filter 150ms ease, background-color 150ms ease, box-shadow 150ms ease, opacity 150ms ease; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     input, textarea, select { -webkit-user-select: text; user-select: text; }
-    button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .tot.hero:active { transform: scale(0.96); filter: brightness(0.92); }
-    .mic-giant:active { transform: scale(0.94); filter: brightness(0.9); }
+    button:active:not(:disabled), [role="button"]:active, .row:active, .tw-tile:active, .more-item:active, .swatch:active, .menu-btn:active, label.check-row:active, .tot.hero:active { transform: scale(0.96); filter: brightness(0.86); }
+    .mic-giant:active { transform: scale(0.94); filter: brightness(0.84); }
     .tabbar button:active { transform: scale(0.94); }
     .rip-host { position: relative; overflow: hidden; }
     .ripple { position: absolute; border-radius: 50%; pointer-events: none; background: currentColor; opacity: 0.22; transform: scale(0); animation: kRipple 450ms ease-out forwards; }
@@ -15981,9 +16003,9 @@ Copyright (c) 2026 Raja Sudalai / Raja Labs. All rights reserved. No permission 
     body.simple #toast { padding: 10px 14px 12px !important; gap: 8px; }
     body.simple #toastMsg .t-line { display: none !important; } /* v19.4.1: the English line stays (only the detail line is dropped) */
     body.simple #toastMsg .ta, body.simple #toastMsg { font-size: 17px; font-weight: 800; }
-    body.simple .toast-btns { flex-direction: row !important; flex-wrap: nowrap !important; gap: 8px !important; }
-    body.simple #toastPay { flex: 1.5 1 0 !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
-    body.simple #toastUndo { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
+    body.simple .toast-btns { flex-direction: row !important; flex-wrap: wrap !important; gap: 8px !important; }
+    body.simple #toastPay { flex: 1 0 100% !important; min-width: 0; padding: 0 12px !important; min-height: 46px !important; }
+    body.simple #toastUndo, body.simple #toastEdit { flex: 1 1 0 !important; min-width: 0; min-height: 46px !important; width: auto !important; }
     body.simple #toastPay .pc-sw { font-size: 16px; font-weight: 800; white-space: nowrap; }
     body.simple #toastPay .pc-now { white-space: nowrap; }
     body.simple #toast.undo-timer::after { bottom: 4px; }
@@ -22530,6 +22552,75 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(one("vada pav 20", vpm).amount, 400, "v19.7 own vada pav item: 'vada pav 20' = 20 × ₹20");
 }
 
+// ================= agy/button-feedback: saved toast, darker press, 15ms mic buzz =================
+{
+  const fsBF = require("fs");
+  const pathBF = require("path");
+  const rootBF = pathBF.join(__dirname, "..");
+  const appBF = fsBF.readFileSync(pathBF.join(rootBF, "app.js"), "utf8");
+  const srcBF = fsBF.readFileSync(pathBF.join(rootBF, "index.src.html"), "utf8");
+  const i18nBF = fsBF.readFileSync(pathBF.join(rootBF, "i18n.js"), "utf8");
+
+  // 1. Saved toast uses "சேமிச்சாச்சு ✓" + English "Saved ✓", plus Hindi/Marathi dictionary entry
+  assert(/const head = S\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: savedToast uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/const head = H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: commitParsed uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/toast\(H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: saveCalc uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/let html = H\("சேமிச்சாச்சு ✓", "Saved ✓"\)/.test(appBF), "button-feedback: pickKind uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/HN\("சேமிச்சாச்சு", "Saved", "", " ✓"\)/.test(appBF), "button-feedback: guideArt uses சேமிச்சாச்சு ✓ / Saved ✓");
+  assert(/"Saved ✓":\s*T\("सेव हो गया ✓",\s*"जतन झाले ✓"\)/.test(i18nBF), "button-feedback: Hindi & Marathi Saved ✓ translations exist");
+  assert(/const UNDO_MS = 5000;/.test(appBF), "button-feedback: toast undo/edit/pay window is 5000 ms");
+
+  // 2. Edit button stays visible (when not hidden) in simple mode alongside Undo and UPI/Cash
+  assert(!/body\.simple #toastEdit\s*\{\s*display:\s*none\s*!important;\s*\}/.test(srcBF), "button-feedback: #toastEdit is not hidden in simple mode");
+  assert(/body\.simple #toastEdit:not\(\[hidden\]\)/.test(srcBF), "button-feedback: #toastEdit respects hidden attribute in simple mode");
+  assert(/body\.simple \.toast-btns\s*\{[^}]*flex-wrap:\s*wrap/.test(srcBF), "button-feedback: toast buttons wrap cleanly on narrow screens");
+
+  // 3. Buttons get slightly darker while pressed
+  assert(/button:active:not\(:disabled\)[^}]*filter:\s*brightness\(0\.86\)/.test(srcBF), "button-feedback: pressed buttons darken via brightness(0.86)");
+  assert(/\.mic-giant:active\s*\{[^}]*filter:\s*brightness\(0\.84\)/.test(srcBF), "button-feedback: mic button darkens via brightness(0.84) on press");
+
+  // 4. Mic start/stop vibrates 15ms once per tap (never double-vibrates with tactile pointerdown)
+  assert(/function micBuzz\(\)/.test(appBF) && /navigator\.vibrate\(15\)/.test(appBF), "button-feedback: micBuzz vibrates 15 ms");
+  assert(/micBuzz\._last && now - micBuzz\._last < 250/.test(appBF), "button-feedback: micBuzz dedupes within 250 ms");
+  assert(/const isMic = !!\(t\.closest && t\.closest\("#micBig, #micCredit, #nuRetry"\)\);/.test(appBF), "button-feedback: bindTactile skips generic buzz on mic buttons");
+  assert(/if \(!was\) return;\s*micBuzz\(\);/.test(appBF), "button-feedback: stopListen calls micBuzz only when actively listening");
+  assert(/state\.listening = true;\s*micBuzz\(\);/.test(appBF), "button-feedback: startListen calls micBuzz once on start");
+  assert(/state\.settings && state\.settings\.haptics === false/.test(appBF.slice(appBF.indexOf("function micBuzz()"), appBF.indexOf("function micBuzz()") + 300)), "button-feedback: micBuzz respects haptics=false");
+  assert(/Date\.now\(\) - micBuzz\._last > 300/.test(appBF), "button-feedback: showNotUnderstood does not double-vibrate right after micBuzz");
+  assert(/if \(nSaved\) saveBuzz\(opts\.source === "voice"\);/.test(appBF), "button-feedback: commitParsed calls saveBuzz(opts.source === 'voice')");
+
+  // Runtime test executing the actual buzz / saveBuzz / micBuzz helpers with a mocked navigator.vibrate
+  {
+    const vmBF = require("vm");
+    const sStart = appBF.indexOf("function buzz() {");
+    const sEnd = appBF.indexOf("/* ---------- v19.4 preview 7:", sStart);
+    const snippet = appBF.slice(sStart, sEnd);
+    let now = 10000;
+    const vibs = [];
+    const sb = {
+      state: { settings: { haptics: true } },
+      navigator: { vibrate: (d) => { vibs.push(d); return true; } },
+      Date: { now: () => now }
+    };
+    vmBF.runInNewContext(snippet, sb);
+    // 1. Voice flow: start -> speak -> stop -> immediate voice save => [15, 15]
+    sb.micBuzz(); now += 1200; sb.micBuzz(); now += 5; sb.saveBuzz(true);
+    assertEqual(JSON.stringify(vibs), "[15,15]", "button-feedback runtime: voice start + stop + save vibrates [15,15]");
+    // 2. Typed save right after micBuzz still vibrates 20
+    vibs.length = 0; now += 50; sb.saveBuzz(false);
+    assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: typed save keeps 20ms buzz");
+    // 3. Delayed voice save (e.g. tapping Save later in review) still vibrates 20
+    vibs.length = 0; now += 500; sb.saveBuzz(true);
+    assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: delayed voice review save keeps 20ms buzz");
+    // 4. Rapid duplicate micBuzz within 250ms only vibrates once
+    vibs.length = 0; now += 1000; sb.micBuzz(); now += 50; sb.micBuzz();
+    assertEqual(JSON.stringify(vibs), "[15]", "button-feedback runtime: rapid micBuzz dedupes to single 15ms");
+    // 5. haptics = false silences micBuzz
+    vibs.length = 0; sb.state.settings.haptics = false; now += 1000; sb.micBuzz();
+    assertEqual(JSON.stringify(vibs), "[]", "button-feedback runtime: haptics=false silences micBuzz");
+  }
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
@@ -22767,7 +22858,7 @@ const server = http.createServer((req, res) => {
   // v7: typed line saves directly — no confirm card — with Undo + Edit on the toast
   let t = await quick(page, "tea 20 glass 10 rupees");
   assert(await page.$eval("#confirmCard", (el) => el.hidden), "no confirm card for a clear sentence");
-  assert(/சேமிக்கப்பட்டது/.test(t) && /Saved/.test(t), "bilingual saved toast: " + t);
+  assert(/சேமிச்சாச்சு/.test(t) && /Saved/.test(t), "bilingual saved toast: " + t);
   assert(t.includes("200"), "toast shows ₹200: " + t);
   assert(await page.$eval("#toastUndo", (el) => !el.hidden), "Undo on toast");
   assert(await page.$eval("#toastEdit", (el) => !el.hidden), "Edit on toast");
