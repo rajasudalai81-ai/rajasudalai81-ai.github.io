@@ -3358,22 +3358,67 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
       Date: { now: () => now }
     };
     vmBF.runInNewContext(snippet, sb);
-    // 1. Voice flow: start -> speak -> stop -> immediate voice save => [15, 15]
     sb.micBuzz(); now += 1200; sb.micBuzz(); now += 5; sb.saveBuzz(true);
     assertEqual(JSON.stringify(vibs), "[15,15]", "button-feedback runtime: voice start + stop + save vibrates [15,15]");
-    // 2. Typed save right after micBuzz still vibrates 20
     vibs.length = 0; now += 50; sb.saveBuzz(false);
     assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: typed save keeps 20ms buzz");
-    // 3. Delayed voice save (e.g. tapping Save later in review) still vibrates 20
     vibs.length = 0; now += 500; sb.saveBuzz(true);
     assertEqual(JSON.stringify(vibs), "[20]", "button-feedback runtime: delayed voice review save keeps 20ms buzz");
-    // 4. Rapid duplicate micBuzz within 250ms only vibrates once
     vibs.length = 0; now += 1000; sb.micBuzz(); now += 50; sb.micBuzz();
     assertEqual(JSON.stringify(vibs), "[15]", "button-feedback runtime: rapid micBuzz dedupes to single 15ms");
-    // 5. haptics = false silences micBuzz
     vibs.length = 0; sb.state.settings.haptics = false; now += 1000; sb.micBuzz();
     assertEqual(JSON.stringify(vibs), "[]", "button-feedback runtime: haptics=false silences micBuzz");
   }
+}
+
+// ================= agy/retail-upgrade: Net Cash, Fast Numpad, Split Bill, Search, UPI Check, WA Backup =================
+{
+  const fsR = require("fs");
+  const pathR = require("path");
+  const rootR = pathR.join(__dirname, "..");
+  const Lr = require(pathR.join(rootR, "logic.js"));
+  const srcR = fsR.readFileSync(pathR.join(rootR, "index.src.html"), "utf8");
+  const i18nR = fsR.readFileSync(pathR.join(rootR, "i18n.js"), "utf8");
+
+  // 1. Honest hero label
+  assert(srcR.includes("இன்றைய நிகர இருப்பு") && srcR.includes("Today's Net Cash"), "retail: hero uses honest Net Cash label");
+
+  // 2. Global search across dates, names, items, amounts (skips deleted)
+  const sample = [
+    { id: "1", type: "income", date: "2026-12-20", item: "பால்", amount: 120, payMode: "upi", customerName: "Ramesh" },
+    { id: "2", type: "expense", date: "2026-12-21", item: "Sugar", amount: 500, payMode: "cash", note: "wholesale" },
+    { id: "3", type: "income", date: "2026-12-22", item: "டீ", amount: 50, payMode: "cash", deleted: true }
+  ];
+  assertEqual(Lr.searchEntries(sample, "").rows.length, 2, "retail search: empty query returns all live entries");
+  assertEqual(Lr.searchEntries(sample, "ramesh").rows[0].id, "1", "retail search: finds customer name case-insensitively");
+  assertEqual(Lr.searchEntries(sample, "500").expense, 500, "retail search: finds amount & sums expense");
+  assertEqual(Lr.searchEntries(sample, "2026-12-20").income, 120, "retail search: finds date & sums income");
+  assertEqual(Lr.searchEntries(sample, "டீ").rows.length, 0, "retail search: skips deleted tombstones");
+
+  // 3. UPI reconciliation math
+  assertEqual(Lr.upiDifference(500, "").status, "none", "retail upi: blank actual -> none");
+  assertEqual(Lr.upiDifference(500, 500).status, "even", "retail upi: 500 vs 500 -> even");
+  assertEqual(Lr.upiDifference(500, 460).status, "short", "retail upi: 500 vs 460 -> short");
+  assertEqual(Lr.upiDifference(500, 460).diff, -40, "retail upi: short diff is -40");
+  assertEqual(Lr.upiDifference(500, 550).status, "extra", "retail upi: 500 vs 550 -> extra");
+  assertEqual(Lr.upiDifference(500, 550).diff, 50, "retail upi: extra diff is 50");
+
+  // 4. Split bill plan
+  assertEqual(Lr.buildSplitPlan({ cash: 0, upi: 0, credit: 0 }).ok, false, "retail split: rejects zero total");
+  assertEqual(Lr.buildSplitPlan({ cash: 200, credit: 100, customer: "" }).error, "customer", "retail split: credit requires customer name");
+  const sp = Lr.buildSplitPlan({ cash: 300, upi: 150, credit: 50, customer: "Murugan", note: "Grocery", date: "2026-12-22" });
+  assert(sp.ok && sp.total === 500 && sp.entries.length === 3, "retail split: 3 atomic entries totaling 500");
+  assertEqual(sp.entries.map((e) => e.payMode).join(","), "cash,upi,credit", "retail split: cash, upi, credit payModes");
+
+  // 5. WhatsApp self-backup summary
+  const wa = Lr.waBackupSummary(sample, { shopName: "Raja Store" }, "2026-12-20");
+  assert(wa.includes("Raja Store") && wa.includes("Total entries saved: 2") && wa.includes("UPI ₹120"), "retail wa backup: includes shop, count, and UPI total");
+
+  // 6. Required UI IDs & i18n coverage
+  for (const id of ["btnFastPad", "fastPad", "fastCash", "fastUpi", "fastExp", "fastSplitOpen", "splitBox", "spSave", "btnSearchOpen", "searchSheet", "searchInput", "upiCheckCard", "upiCheckActual", "upiCheckSave", "btnWaSelfBackup"])
+    assert(srcR.includes('id="' + id + '"'), "retail markup has #" + id);
+  for (const k of ["Today's Net Cash", "Fast", "Fast entry", "Cash In", "UPI In", "Split", "Cash ₹", "UPI ₹", "Credit ₹", "Save split bill", "Search", "No matching entries", "UPI check", "App UPI total", "UPI matches", "Send summary to my WhatsApp"])
+    assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nR), "retail i18n hi/mr for: " + k);
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

@@ -252,6 +252,7 @@
       auditLog: parsed && parsed.auditLog,
       deviceName: parsed && parsed.deviceName,
       galla: parsed && parsed.galla,
+      upiChecks: parsed && parsed.upiChecks && typeof parsed.upiChecks === "object" ? parsed.upiChecks : {},
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
       combos: parsed && parsed.combos,
@@ -3459,6 +3460,40 @@
     if (df.status === "none") res.innerHTML = "";
     else if (df.status === "even") res.innerHTML = `<div class="galla-res even">✅ ${H("கல்லா சரியாக உள்ளது", "Cash box matches")}</div>`;
     else res.innerHTML = `<div class="galla-res ${df.status}">${df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")}<span class="big">${escapeHtml(formatMoney(Math.abs(df.diff)))}</span></div>`;
+    renderUpiCheck();
+  }
+  function renderUpiCheck() {
+    const expEl = document.getElementById("upiCheckExpected");
+    if (!expEl) return;
+    const d = state.date;
+    const dtEl = document.getElementById("upiCheckDate");
+    if (dtEl) dtEl.textContent = formatDateTa(d);
+    const pay = L.paymentBreakdown(state.entries, d);
+    const exp = L.roundMoney ? L.roundMoney(pay.upi) : pay.upi;
+    expEl.textContent = formatMoney(exp);
+    const saved = (state.settings.upiChecks && state.settings.upiChecks[d] != null) ? state.settings.upiChecks[d] : "";
+    setIfIdle("upiCheckActual", saved === "" ? "" : saved);
+    const df = L.upiDifference(exp, saved);
+    const res = document.getElementById("upiCheckResult");
+    if (!res) return;
+    if (df.status === "none") res.innerHTML = "";
+    else if (df.status === "even") res.innerHTML = `<div class="galla-res even">✅ ${H("UPI சரியா இருக்கு", "UPI matches")}</div>`;
+    else res.innerHTML = `<div class="galla-res ${df.status}">${df.status === "short" ? "⚠️ " + H("குறைவு", "Short") : "ℹ️ " + H("கூடுதல்", "Extra")}<span class="big">${escapeHtml(formatMoney(Math.abs(df.diff)))}</span></div>`;
+  }
+  function saveUpiCheck() {
+    const raw = (document.getElementById("upiCheckActual").value || "").trim();
+    if (!state.settings.upiChecks || typeof state.settings.upiChecks !== "object") state.settings.upiChecks = {};
+    if (raw === "") {
+      delete state.settings.upiChecks[state.date];
+    } else {
+      let v = L.parseTamilNumber(raw);
+      if (!(v >= 0)) v = Number(raw.replace(",", "."));
+      if (!(v >= 0)) { toast(S("தொகை சரியாக இல்லை", "That amount is not valid")); return; }
+      state.settings.upiChecks[state.date] = L.roundMoney(v);
+    }
+    saveStore();
+    renderUpiCheck();
+    toast(S("சேமிச்சாச்சு ✓", "Saved ✓"));
   }
   function saveGalla(field) {
     const id = field === "opening" ? "gallaOpening" : "gallaActual";
@@ -6031,7 +6066,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -6421,6 +6456,178 @@
       } else apply(true);
     });
     document.getElementById("dateInput").addEventListener("change", () => { setTimeout(() => { if (state.date === L.todayISO()) document.body.classList.remove("show-date"); renderSimple(); }, 0); });
+    bindV199Retail();
+  }
+
+  /* ---------- v19.9 retail upgrade: Fast Numpad, Split Bill, Global Search, UPI Check, WA Self-Backup ---------- */
+  let fastVal = "";
+  function paintFastDisp() {
+    const d = document.getElementById("fastDisp");
+    if (d) d.textContent = formatMoney(Number(fastVal) || 0);
+  }
+  function openFastPad() {
+    fastVal = "";
+    const n = document.getElementById("fastNote"); if (n) n.value = "";
+    paintFastDisp();
+    showSplitPanel(false);
+    document.getElementById("fastPad").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeFastPad() {
+    const el = document.getElementById("fastPad");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function showSplitPanel(on) {
+    const fm = document.getElementById("fastMain");
+    const sb = document.getElementById("splitBox");
+    if (fm) fm.hidden = !!on;
+    if (sb) sb.hidden = !on;
+    const err = document.getElementById("spErr"); if (err) err.textContent = "";
+    if (on) {
+      const a = Number(fastVal) || 0;
+      const sc = document.getElementById("spCash");
+      const su = document.getElementById("spUpi");
+      const sr = document.getElementById("spCredit");
+      const sn = document.getElementById("spNote");
+      const fn = document.getElementById("fastNote");
+      if (sc) sc.value = a > 0 ? String(a) : "";
+      if (su) su.value = "";
+      if (sr) sr.value = "";
+      if (sn && fn) sn.value = fn.value;
+      updateSplitTotal();
+    }
+  }
+  function updateSplitTotal() {
+    const c = Number((document.getElementById("spCash") || {}).value) || 0;
+    const u = Number((document.getElementById("spUpi") || {}).value) || 0;
+    const k = Number((document.getElementById("spCredit") || {}).value) || 0;
+    const t = document.getElementById("spTotal");
+    if (t) t.textContent = formatMoney(L.roundMoney(Math.max(0, c) + Math.max(0, u) + Math.max(0, k)));
+  }
+  function saveFastEntry(type, payMode) {
+    const amt = L.roundMoney(Number(fastVal) || 0);
+    if (!(amt > 0)) { toast(S("தொகையைப் போடுங்க", "Enter an amount")); return; }
+    if (gated("add-entry", { date: state.date }, () => saveFastEntry(type, payMode), "addPast")) return;
+    const note = ((document.getElementById("fastNote") || {}).value || "").trim();
+    const item = note || (type === "income" ? "விற்பனை" : "செலவு");
+    const res = ledger().add({ type, date: state.date, item, amount: amt, payMode, note });
+    if (!res.ok || !res.entry) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    state.entries = res.entries;
+    state.undoEntry = null;
+    state.undoAction = { kind: "remove", id: res.entry.id };
+    state.lastSavedIds = [res.entry.id];
+    saveStore();
+    markSaved([res.entry.id]);
+    closeFastPad();
+    render();
+    toast(savedToast(formatMoney(amt) + (payMode === "upi" ? " · UPI" : "")), { undo: true, edit: true, ms: UNDO_MS });
+    showPayChip([res.entry]);
+  }
+  function saveSplitBill() {
+    const errEl = document.getElementById("spErr");
+    const plan = L.buildSplitPlan({
+      cash: (document.getElementById("spCash") || {}).value,
+      upi: (document.getElementById("spUpi") || {}).value,
+      credit: (document.getElementById("spCredit") || {}).value,
+      customer: (document.getElementById("spCustomer") || {}).value,
+      note: (document.getElementById("spNote") || {}).value,
+      date: state.date
+    });
+    if (!plan.ok) {
+      if (errEl) errEl.textContent = plan.error === "customer"
+        ? S("கடனுக்கு வாடிக்கையாளர் பெயர் போடுங்க", "Enter customer name for credit")
+        : S("தொகையைப் போடுங்க", "Enter an amount");
+      return;
+    }
+    if (gated("add-entry", { date: state.date }, () => saveSplitBill(), "addPast")) return;
+    const led = ledger();
+    const ids = [];
+    let last = null;
+    for (const payload of plan.entries) {
+      const r = led.add(payload);
+      if (r.ok && r.entry) { ids.push(r.entry.id); last = r; }
+    }
+    if (!ids.length || !last) { toast(S("பதிவைச் சேமிக்க முடியவில்லை.", "Could not save this entry.")); return; }
+    state.entries = last.entries;
+    state.undoEntry = null;
+    state.undoAction = { kind: "removeMany", ids: ids.slice(), wageIds: [] };
+    state.lastSavedIds = ids.slice();
+    saveStore();
+    markSaved(ids);
+    closeFastPad();
+    render();
+    toast(savedToast(formatMoney(plan.total) + " · " + ids.length), { undo: true, edit: true, ms: UNDO_MS });
+  }
+  function openSearch() {
+    const inp = document.getElementById("searchInput");
+    if (inp) inp.value = "";
+    renderSearch();
+    document.getElementById("searchSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+    setTimeout(() => { if (inp && inp.focus) inp.focus(); }, 60);
+  }
+  function closeSearch() {
+    const el = document.getElementById("searchSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function renderSearch() {
+    const q = (document.getElementById("searchInput") || {}).value || "";
+    const out = L.searchEntries(state.entries, q);
+    const sum = document.getElementById("searchSum");
+    if (sum) sum.textContent = `${out.rows.length} · +${formatMoney(out.income)} · −${formatMoney(out.expense)}`;
+    const box = document.getElementById("searchList");
+    if (!box) return;
+    if (!out.rows.length) { box.innerHTML = `<div class="empty">${H("பொருந்திய பதிவு இல்லை", "No matching entries")}</div>`; return; }
+    box.innerHTML = out.rows.slice(0, 80).map((e) => {
+      const sign = e.type === "expense" ? "−" : "+";
+      const cls = e.type === "expense" ? "ex" : "in";
+      const title = escapeHtml(itemName(e.item) || e.note || (e.type === "expense" ? S("செலவு", "Expense") : S("வரவு", "Income")));
+      const meta = [e.date, L.payModeOf(e).toUpperCase(), e.customerName].filter(Boolean).map(escapeHtml).join(" · ");
+      return `<button type="button" class="search-row" data-sdate="${escapeHtml(e.date)}"><div class="sr-main"><div class="sr-t" data-user>${title}</div><div class="sr-m">${meta}</div></div><div class="sr-a ${cls}">${sign}${escapeHtml(formatMoney(e.amount))}</div></button>`;
+    }).join("");
+  }
+  function bindV199Retail() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("btnFastPad", openFastPad);
+    on("closeFastPad", closeFastPad);
+    const fg = document.getElementById("fastGrid");
+    if (fg) fg.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-fk]"); if (!b) return;
+      const k = b.getAttribute("data-fk");
+      if (k === "back") fastVal = fastVal.slice(0, -1);
+      else if (fastVal.length < 7) fastVal = (fastVal === "0" ? "" : fastVal) + k;
+      fastVal = fastVal.replace(/^0+/, "");
+      paintFastDisp();
+    });
+    on("fastCash", () => saveFastEntry("income", "cash"));
+    on("fastUpi", () => saveFastEntry("income", "upi"));
+    on("fastExp", () => saveFastEntry("expense", "cash"));
+    on("fastSplitOpen", () => showSplitPanel(true));
+    on("spBack", () => showSplitPanel(false));
+    on("spSave", saveSplitBill);
+    for (const id of ["spCash", "spUpi", "spCredit"]) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("input", updateSplitTotal);
+    }
+    on("btnSearchOpen", openSearch);
+    on("closeSearchSheet", closeSearch);
+    const si = document.getElementById("searchInput");
+    if (si) si.addEventListener("input", renderSearch);
+    const sl = document.getElementById("searchList");
+    if (sl) sl.addEventListener("click", (e) => {
+      const row = e.target.closest("[data-sdate]"); if (!row) return;
+      const d = row.getAttribute("data-sdate");
+      if (d) { state.date = d; state.tab = "Today"; closeSearch(); render(); }
+    });
+    on("upiCheckSave", saveUpiCheck);
+    on("btnWaSelfBackup", () => {
+      const txt = L.waBackupSummary(state.entries, state.settings, state.date);
+      const url = "https://wa.me/?text=" + encodeURIComponent(txt);
+      try { window.open(url, "_blank", "noopener"); } catch (e) { /* ignore */ }
+      toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
+    });
   }
 
   function setLanguage(lang) {
