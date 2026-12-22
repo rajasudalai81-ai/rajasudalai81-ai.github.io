@@ -2093,6 +2093,112 @@
     .search-row .sr-a { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
     .search-row .sr-a.in { color: var(--m-green); }
     .search-row .sr-a.ex { color: var(--m-red); }
+
+    /* ===== v20.0 custom-mic-ux: Mic S/M/L, Bottom Thumb Dock, Big Text, Pro Line Icons & Smooth Animations ===== */
+    /* Uniform drag handle & smooth spring slide-up for bottom sheets */
+    @keyframes sheetUp { from { opacity: 0; transform: translate(-50%, 28px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    @keyframes toastSlideIn { from { opacity: 0; transform: translate(-50%, 16px) scale(0.97); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+    @keyframes micWaveRing { 0% { transform: scale(0.95); opacity: 0.45; } 100% { transform: scale(1.42); opacity: 0; } }
+    #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]) {
+      animation: sheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #fastPad::before, #searchSheet::before, #customSheet::before, #colorSheet::before, #moreSheet::before, #langSheet::before, #profileSheet::before {
+      content: ""; display: block; width: 38px; height: 4px; border-radius: 999px; background: var(--line); margin: -6px auto 10px;
+    }
+    #toast.show { animation: toastSlideIn 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+    /* GPU-only breathing waveform rings while mic is actively listening */
+    .mic-giant.listening::before, .mic-giant.listening::after {
+      content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid currentColor; opacity: 0; pointer-events: none;
+      animation: micWaveRing 1.6s ease-out infinite;
+    }
+    .mic-giant.listening::after { animation-delay: 0.8s; }
+    .mic-giant .mic-ico svg, .type-toggle .tt-ico svg, .search-pill svg { display: block; }
+    .type-toggle .tt-ico { display: inline-flex; align-items: center; justify-content: center; }
+
+    /* Quick toggle row holds Type + Fast + Customize cleanly on one line */
+    body.simple #todayTop .quick-toggle-row { gap: 6px; max-width: 100%; }
+    body.simple #todayTop .quick-toggle-row .type-toggle { padding: 0 11px; min-height: 44px; gap: 5px; }
+    body.simple #todayTop .quick-toggle-row .type-toggle .ta { font-size: 14px; }
+    @media (max-width: 340px) {
+      body.simple #todayTop .quick-toggle-row .type-toggle { padding: 0 8px; gap: 4px; }
+      body.simple #todayTop .quick-toggle-row .type-toggle .ta { font-size: 13px; }
+    }
+
+    /* Customize Mic Size (sm / md / lg) — higher specificity so mono theme respects all 3 sizes cleanly */
+    html[data-accent] body.simple #todayTop .mic-giant { transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), transform 150ms ease, filter 150ms ease !important; }
+    html[data-accent] body.simple.mic-sm #todayTop .mic-giant { width: 84px !important; height: 84px !important; }
+    html[data-accent] body.simple.mic-sm #todayTop .mic-giant .mic-ico, html[data-accent] body.simple.mic-sm #todayTop .mic-giant .mic-ico svg { width: 32px !important; height: 32px !important; }
+    html[data-accent] body.simple.mic-sm #todayTop .mic-giant .ta { font-size: 14px !important; }
+    html[data-accent] body.simple.mic-sm #todayTop .mic-giant .en { font-size: 10px !important; }
+    html[data-accent] body.simple.mic-md #todayTop .mic-giant { width: 128px !important; height: 128px !important; }
+    html[data-accent] body.simple.mic-lg #todayTop .mic-giant { width: 168px !important; height: 168px !important; }
+    html[data-accent] body.simple.mic-lg #todayTop .mic-giant .mic-ico, html[data-accent] body.simple.mic-lg #todayTop .mic-giant .mic-ico svg { width: 64px !important; height: 64px !important; }
+    html[data-accent] body.simple.mic-lg #todayTop .mic-giant .ta { font-size: 24px !important; }
+    html[data-accent] body.simple.mic-lg #todayTop .mic-giant .en { font-size: 12.5px !important; }
+
+    /* Bottom Thumb Dock layout ("layout-dock"): calm eye-level numbers + entries right above the fold + 1-hand action dock above tabbar */
+    body.simple.layout-dock .app { padding-bottom: 196px !important; }
+    body.simple.layout-dock #todayTop { position: fixed; left: 0; right: 0; bottom: calc(74px + var(--safe-b, 0px)); z-index: 28; margin: 0 auto !important; max-width: 560px; padding: 10px 14px 10px; background: var(--bg); border-top: 1px solid var(--line); display: grid !important; grid-template-columns: 1fr auto 1fr !important; align-items: center; gap: 6px 10px !important; box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08); }
+    html[data-theme="dark"] body.simple.layout-dock #todayTop { box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.55); }
+    body.simple.layout-dock #todayTop .speak-row { display: contents !important; }
+    html[data-accent] body.simple.layout-dock #todayTop .mic-giant { grid-column: 2 !important; grid-row: 1 !important; width: 72px !important; height: 72px !important; margin: -22px 0 0 !important; box-shadow: 0 8px 22px rgba(0,0,0,0.22) !important; }
+    html[data-accent] body.simple.layout-dock.mic-sm #todayTop .mic-giant { width: 62px !important; height: 62px !important; margin-top: -14px !important; }
+    html[data-accent] body.simple.layout-dock.mic-lg #todayTop .mic-giant { width: 88px !important; height: 88px !important; margin-top: -34px !important; }
+    html[data-accent] body.simple.layout-dock #todayTop .mic-giant .mic-ico, html[data-accent] body.simple.layout-dock #todayTop .mic-giant .mic-ico svg { width: 28px !important; height: 28px !important; }
+    html[data-accent] body.simple.layout-dock.mic-lg #todayTop .mic-giant .mic-ico, html[data-accent] body.simple.layout-dock.mic-lg #todayTop .mic-giant .mic-ico svg { width: 34px !important; height: 34px !important; }
+    html[data-accent] body.simple.layout-dock #todayTop .mic-giant .ta { font-size: 12px !important; }
+    html[data-accent] body.simple.layout-dock #todayTop .mic-giant .en { display: none !important; }
+    body.simple.layout-dock #todayTop .mic-hint { display: none !important; }
+    body.simple.layout-dock #todayTop .quick-toggle-row { display: contents !important; }
+    body.simple.layout-dock #todayTop #btnTypeToggle { grid-column: 1 !important; grid-row: 1 !important; width: 100%; justify-content: center; }
+    body.simple.layout-dock #todayTop #btnFastPad { grid-column: 3 !important; grid-row: 1 !important; width: 100%; justify-content: center; }
+    body.simple.layout-dock #todayTop #btnCustomize { position: fixed; right: 14px; bottom: calc(158px + var(--safe-b, 0px)); z-index: 27; min-height: 36px !important; padding: 0 12px !important; border-radius: 999px; font-size: 12px; background: var(--paper); border: 1px solid var(--line); box-shadow: var(--shadow); }
+    body.simple.layout-dock.typing #todayTop .quick { grid-column: 1 / -1 !important; grid-row: 2 !important; }
+    body.simple.layout-dock.typing #todayTop #btnIncome { grid-column: 1 / span 1 !important; grid-row: 3 !important; }
+    body.simple.layout-dock.typing #todayTop #btnExpense { grid-column: 3 / span 1 !important; grid-row: 3 !important; }
+    html[data-accent="mono"] #cuDone { background: #0A0A0A !important; color: #FFFFFF !important; }
+    html[data-theme="dark"][data-accent="mono"] #cuDone { background: #FAFAFA !important; color: #0A0A0A !important; }
+    html[data-theme="dark"][data-accent="mono"] #cuDone .en { color: #3F3F46 !important; }
+
+    /* Big Text accessibility mode for elders / sunlight readability */
+    body.text-big { font-size: 112%; }
+    body.text-big .row .item { font-size: 18px !important; }
+    body.text-big .row .amt { font-size: 24px !important; }
+    body.text-big .totals.p6 .hero > .hero-row .v { font-size: 44px !important; }
+    body.text-big .totals.p6 .hero .stat .v { font-size: 23px !important; }
+    body.text-big .tabbar button .ta { font-size: 15px !important; }
+
+    /* Consistent crisp Customize sheet */
+    .custom-sheet { max-height: 86vh; overflow-y: auto; }
+    .cu-preview { display: flex; align-items: center; justify-content: center; padding: 12px 0 8px; min-height: 116px; border: 1px dashed var(--line); border-radius: 18px; background: var(--surface); margin-bottom: 12px; }
+    .cu-mic-dot { width: 80px; height: 80px; border-radius: 50%; background: var(--coffee); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 800; transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1), height 240ms cubic-bezier(0.22, 1, 0.36, 1); box-shadow: 0 6px 18px var(--pglow); }
+    html[data-theme="dark"][data-accent="mono"] .cu-mic-dot { background: #FAFAFA; color: #0A0A0A; }
+    .cu-mic-dot svg { width: 32px; height: 32px; transition: width 240ms ease, height 240ms ease; }
+    .cu-mic-dot.sm { width: 56px; height: 56px; }
+    .cu-mic-dot.sm svg { width: 22px; height: 22px; }
+    .cu-mic-dot.md { width: 82px; height: 82px; }
+    .cu-mic-dot.md svg { width: 34px; height: 34px; }
+    .cu-mic-dot.lg { width: 108px; height: 108px; }
+    .cu-mic-dot.lg svg { width: 44px; height: 44px; }
+    .cu-label { font-size: 14px; font-weight: 800; color: var(--ink); margin: 10px 0 6px; display: flex; align-items: baseline; gap: 6px; }
+    .cu-label .en { font-size: 11px !important; color: var(--muted) !important; opacity: 1 !important; }
+    .cu-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .cu-seg.two { grid-template-columns: repeat(2, 1fr); }
+    .cu-seg button { min-height: 54px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+    .cu-seg button.on { background: var(--coffee); color: #FFFFFF; border-color: var(--coffee); }
+    html[data-theme="dark"][data-accent="mono"] .cu-seg button.on { background: #FAFAFA; color: #0A0A0A; border-color: #FAFAFA; }
+    .cu-seg button.on .en { color: inherit !important; opacity: 0.85 !important; }
+    .cu-seg .ta { font-size: 14px; line-height: 1.2; }
+    .cu-seg .en { font-size: 10.5px !important; }
+
+    /* Respect reduced-motion preference globally */
+    @media (prefers-reduced-motion: reduce) {
+      #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]), #toast.show, .mic-giant.listening::before, .mic-giant.listening::after {
+        animation: none !important;
+      }
+      body.simple #todayTop .mic-giant, .cu-mic-dot { transition: none !important; }
+    }
 </style>
 </head>
 <body>
@@ -2203,13 +2309,17 @@
       <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: இட்லி 5</span><span class="en">Say: Idli 5</span></div>
       <div class="quick-toggle-row">
         <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
-          <span class="tt-ico" id="typeToggleIco" aria-hidden="true">⌨</span>
+          <span class="tt-ico" id="typeToggleIco" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h4M18 13h.01M8 16h8"/></svg></span>
           <span class="bi tt-closed"><span class="ta">எழுது</span><span class="en">Type it</span></span>
           <span class="bi tt-open"><span class="ta">மூடு</span><span class="en">Close</span></span>
         </button>
         <button type="button" class="type-toggle" id="btnFastPad" aria-haspopup="dialog">
-          <span class="tt-ico" aria-hidden="true">🔢</span>
+          <span class="tt-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h4"/></svg></span>
           <span class="bi"><span class="ta">எண்</span><span class="en">Fast</span></span>
+        </button>
+        <button type="button" class="type-toggle" id="btnCustomize" aria-haspopup="dialog" aria-label="விருப்பம் / Customize" data-i18n-aria="விருப்பம்|Customize">
+          <span class="tt-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
+          <span class="bi"><span class="ta">அளவு</span><span class="en">Size</span></span>
         </button>
       </div>
       <div class="quick" id="quickRow">
@@ -2306,7 +2416,7 @@
       </div>
       <div class="entries-head">
         <h2 class="sec bi"><span class="ta">இன்றைய பதிவுகள்</span><span class="en">Today's entries</span></h2>
-        <button type="button" class="search-pill" id="btnSearchOpen" aria-haspopup="dialog"><span aria-hidden="true">🔍</span><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></button>
+        <button type="button" class="search-pill" id="btnSearchOpen" aria-haspopup="dialog"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span></button>
       </div>
       <div class="filter-bar" id="filterBar" hidden></div>
       <div id="entryList"></div>
@@ -3000,6 +3110,7 @@
     <label class="check-row" id="itemsRow"><input type="checkbox" id="setShowItems"> <span class="bi"><span class="ta">உணவு பட்டியல் காட்டு</span><span class="en">Show item buttons</span></span></label>
     <p class="help"><span class="bi"><span class="ta">இன்று திரையில் இட்லி / தோசை பொத்தான்கள். அணைத்திருந்தாலும் குரல் / தட்டச்சு பதிவில் விலைப் பட்டியல் வேலை செய்யும்.</span><span class="en">Idli / dosa buttons on Today. Voice and typed entries still use your item list and prices when this is off.</span></span></p>
     <label class="check-row" id="simpleRow"><input type="checkbox" id="setSimpleUI" checked> <span class="bi"><span class="ta">எளிய திரை (முக்கியமானவை மட்டும்)</span><span class="en">Simple screen — only the must-haves</span></span></label>
+    <button type="button" class="ghost" id="btnOpenCustomSet" style="width:100%;margin-top:8px"><span class="bi" style="align-items:center"><span class="ta">விருப்பம் — மைக் அளவு & திரை</span><span class="en">Customize mic size & layout</span></span></button>
     <p class="help"><span class="bi"><span class="ta">அணைத்தால் பழைய முழு திரை — எல்லா பொத்தான்களும் இன்று திரையில் தெரியும்.</span><span class="en">Turn off for the full screen with every button on Today.</span></span></p>
     <div id="shakeBox">
       <label class="check-row" id="shakeRow"><input type="checkbox" id="setShake"> <span class="bi"><span class="ta">📳 போனை குலுக்கினால் குரல் பதிவு</span><span class="en">Shake the phone for voice entry</span></span></label>
@@ -3188,6 +3299,38 @@
   <input class="search-inp" id="searchInput" autocomplete="off" placeholder="பெயர், பொருள், ₹, தேதி / Search name, item, ₹, date">
   <div class="search-sum" id="searchSum"></div>
   <div class="search-list" id="searchList"></div>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="customSheet" hidden role="dialog" aria-modal="true" aria-label="விருப்பம் / Customize" data-i18n-aria="விருப்பம்|Customize">
+  <div class="set-h">
+    <h3 class="bi-ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span class="bi"><span class="ta">விருப்பம்</span><span class="en">Customize</span></span></h3>
+    <button type="button" class="x" id="closeCustomSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <div class="cu-preview">
+    <div class="cu-mic-dot md" id="cuMicPreview" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></div>
+  </div>
+  <div class="cu-label"><span class="ta">மைக் அளவு</span><span class="en">Mic size</span></div>
+  <div class="cu-seg" id="cuMicSize">
+    <button type="button" data-micsize="sm"><span class="ta">சிறியது</span><span class="en">Small</span></button>
+    <button type="button" data-micsize="md"><span class="ta">நடுத்தரம்</span><span class="en">Medium</span></button>
+    <button type="button" data-micsize="lg"><span class="ta">பெரியது</span><span class="en">Big</span></button>
+  </div>
+  <div class="cu-label"><span class="ta">திரை அமைப்பு</span><span class="en">Screen style</span></div>
+  <div class="cu-seg two" id="cuLayout">
+    <button type="button" data-layout="mic"><span class="ta">பேசு முதலில்</span><span class="en">Speak first</span></button>
+    <button type="button" data-layout="dock"><span class="ta">கீழ் பட்டி</span><span class="en">Bottom dock</span></button>
+  </div>
+  <div class="cu-label"><span class="ta">எழுத்து அளவு</span><span class="en">Text size</span></div>
+  <div class="cu-seg two" id="cuTextSize">
+    <button type="button" data-txtsize="normal"><span class="ta">சாதாரண</span><span class="en">Normal</span></button>
+    <button type="button" data-txtsize="big"><span class="ta">பெரியது</span><span class="en">Big text</span></button>
+  </div>
+  <div class="cu-label"><span class="ta">பெரும்பாலும் பணம்</span><span class="en">Default payment</span></div>
+  <div class="cu-seg two" id="cuDefaultPay">
+    <button type="button" data-defpay="cash"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></button>
+    <button type="button" data-defpay="upi"><span class="ta">UPI</span><span class="en">UPI</span></button>
+  </div>
+  <button type="button" class="ok ios-ok" id="cuDone" style="margin-top:14px"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
 </div>
 
 <div id="toast" role="status">
