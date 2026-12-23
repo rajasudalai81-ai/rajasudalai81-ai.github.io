@@ -5231,6 +5231,34 @@
     if (s.backupRemindDismissedDate === today) return false;
     return minutesSinceCutoff(istHHMM(ms), cut) >= minutesSinceCutoff(t, cut);
   }
+  /** v20.2: normalize saved custom offline word fixes (max 60 safe pairs). */
+  function normalizeWordFixes(list) {
+    if (!Array.isArray(list)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const row of list) {
+      const from = String((row && row.from) || "").trim().slice(0, 32);
+      const to = String((row && row.to) || "").trim().slice(0, 32);
+      if (!from || !to) continue;
+      const k = from.toLowerCase();
+      if (k === to.toLowerCase() || seen.has(k)) continue;
+      seen.add(k);
+      out.push({ from, to });
+      if (out.length >= 60) break;
+    }
+    return out;
+  }
+  /** Replace exact whitespace/punctuation-delimited tokens (works for Tamil, Devanagari, and English) without mangling numbers or substrings. */
+  function applyWordFixes(text, list) {
+    const src = String(text || "");
+    const fixes = normalizeWordFixes(list);
+    if (!src || !fixes.length) return src;
+    const map = new Map(fixes.map((f) => [f.from.toLowerCase(), f.to]));
+    return src.split(/(\s+|[,.;:!?/]+)/).map((tok) => {
+      const hit = map.get(tok.toLowerCase());
+      return hit != null ? hit : tok;
+    }).join("");
+  }
   function buildBackupPayload(settings, entries, now) {
     return {
       app: "kadai-tracker",
@@ -6737,7 +6765,7 @@
     createPinRecord, pinEnabled, verifyPin, verifyAnswer, replacePin, startPinReset, pinResetStatus, pinSessionValid, lockWaitMs,
     isTodayOwnEntry, pinRequiredFor,
     convertQty, stockItemByName, normalizeRecipes, setRecipe, linkLegacyStockMoves, desiredStockMoves, syncAutoStock, stockEffectsByEntry, negativeStock,
-    backupFileName, buildBackupPayload, backupReminderDue, daysSinceBackup, isDailyBackupRemindDue, minutesSinceCutoff, migrateV10,
+    backupFileName, buildBackupPayload, backupReminderDue, daysSinceBackup, isDailyBackupRemindDue, minutesSinceCutoff, normalizeWordFixes, applyWordFixes, migrateV10,
     AUDIT_MAX, auditDiff, makeAuditRecord, addAudit, gallaFigures, gallaDifference, gallaGet, gallaSet, gallaSummaryLines, GALLA_TEXT,
     rollingSummary, normalizeSuppliers, normalizeSupplierTx, addSupplier, addSupplierTx, removeSupplierTx, removeSupplier, supplierBalances,
     supplierTotalDue, supplierPaymentExpense, setMinAlert, isLowStock, estimateUnitCost, wasteStock, wasteMoves, removeWasteMove,

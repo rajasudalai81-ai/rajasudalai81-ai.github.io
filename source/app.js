@@ -259,6 +259,8 @@
       micSize: parsed && /^(sm|md|lg)$/.test(parsed.micSize) ? parsed.micSize : "md",
       entryLayout: parsed && parsed.entryLayout === "dock" ? "dock" : "mic",
       textSize: parsed && parsed.textSize === "big" ? "big" : "normal",
+      vividMode: !!(parsed && parsed.vividMode === true),
+      wordFixes: L.normalizeWordFixes(parsed && parsed.wordFixes),
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
       combos: parsed && parsed.combos,
@@ -1627,7 +1629,7 @@
     const raw = String(text || "").trim();
     if (!raw) return false;
     if (gated("add-entry", { date: state.date }, () => runCommand(text, opts), "addPast")) return false;
-    const result = L.parseCommand(raw, { menu: state.settings.menu, speechConfidence: opts.speechConfidence });
+    const result = L.parseCommand(L.applyWordFixes(raw, state.settings.wordFixes), { menu: state.settings.menu, speechConfidence: opts.speechConfidence });
     const q = document.getElementById("quickEntry");
     if (result.mathOnly && result.math) {
       if (q && opts.source !== "voice") q.value = "";
@@ -1896,7 +1898,7 @@
 
   /* ---------- Fallback sheet (only when no amount could be read) ---------- */
   function renderConfirmParsed(text) {
-    const result = L.parseCommand(text, { menu: state.settings.menu });
+    const result = L.parseCommand(L.applyWordFixes(text, state.settings.wordFixes), { menu: state.settings.menu });
     state.pendingParse = result;
     const err = document.getElementById("confirmError");
     if (err) err.textContent = "";
@@ -1932,7 +1934,7 @@
   function saveParsed() {
     const ta = document.getElementById("confirmTranscript");
     const text = ta ? ta.value : "";
-    const result = L.parseCommand(text, { menu: state.settings.menu });
+    const result = L.parseCommand(L.applyWordFixes(text, state.settings.wordFixes), { menu: state.settings.menu });
     const err = document.getElementById("confirmError");
     setMsg(err, "");
     if (!result.ok) {
@@ -6115,7 +6117,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -6684,6 +6686,98 @@
     });
     bindCustomSheet();
     bindFreeBackupFeedback();
+    bindOfflineAndWordFixes();
+  }
+
+  /* ---------- v20.2 offline-guide-wordfix: Live Online/Offline chip, info sheet, custom offline word fixes & Vivid colour mode ---------- */
+  function syncNetStatusUI() {
+    const online = typeof navigator === "undefined" || navigator.onLine !== false;
+    const chip = document.getElementById("netChip");
+    const cTa = document.getElementById("netChipTa");
+    const cEn = document.getElementById("netChipEn");
+    const bar = document.getElementById("netStatusBar");
+    const bTa = document.getElementById("netStatusTa");
+    const bEn = document.getElementById("netStatusEn");
+    if (chip) chip.classList.toggle("is-offline", !online);
+    if (cTa) cTa.textContent = online ? P("ஆன்லைன்", "Online") : P("ஆஃப்லைன்", "Offline");
+    if (cEn) { cEn.textContent = online ? "Online" : "Offline"; cEn.hidden = curLang() === "en"; }
+    if (bar) bar.classList.toggle("off", !online);
+    if (bTa) bTa.textContent = online ? P("இணையம் உள்ளது", "Online now") : P("இணையம் இல்லை — ஆஃப்லைன் முறை", "No internet — Offline mode");
+    if (bEn) { bEn.textContent = online ? "Online now" : "No internet — Offline mode"; bEn.hidden = curLang() === "en"; }
+  }
+  function renderWordFixes() {
+    const box = document.getElementById("wfList");
+    if (!box) return;
+    const list = L.normalizeWordFixes(state.settings.wordFixes);
+    state.settings.wordFixes = list;
+    if (!list.length) {
+      box.innerHTML = `<div class="help" style="margin:2px 0">${escapeHtml(S("இன்னும் சொல் திருத்தம் இல்லை.", "No word fixes yet."))}</div>`;
+      return;
+    }
+    box.innerHTML = list.map((w, i) => `<div class="wf-item"><span>${escapeHtml(w.from)}<span class="wf-arrow">→</span>${escapeHtml(w.to)}</span><button type="button" data-wf-del="${i}" aria-label="${escapeHtml(S("நீக்கு", "Delete"))}">×</button></div>`).join("");
+  }
+  function applyVividPref() {
+    const on = state.settings.vividMode === true;
+    document.documentElement.setAttribute("data-vivid", on ? "on" : "off");
+    document.querySelectorAll("#cuVivid [data-vivid]").forEach((b) => {
+      const act = (b.getAttribute("data-vivid") === "on") === on;
+      b.classList.toggle("on", act);
+      b.setAttribute("aria-pressed", act ? "true" : "false");
+    });
+  }
+  function openNetSheet() {
+    syncNetStatusUI();
+    renderWordFixes();
+    document.getElementById("netSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeNetSheet() {
+    const el = document.getElementById("netSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function bindOfflineAndWordFixes() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("netChip", openNetSheet);
+    on("closeNetSheet", closeNetSheet);
+    on("netDone", closeNetSheet);
+    on("wfAdd", () => {
+      const wi = document.getElementById("wfWrong");
+      const ri = document.getElementById("wfRight");
+      const from = String((wi && wi.value) || "").trim();
+      const to = String((ri && ri.value) || "").trim();
+      if (!from || !to) { toast(S("இரண்டு வார்த்தைகளையும் போடுங்கள்", "Enter both words")); return; }
+      if (from.toLowerCase() === to.toLowerCase()) { toast(S("வெவ்வேறு வார்த்தை போடுங்கள்", "Enter a different correction")); return; }
+      state.settings.wordFixes = L.normalizeWordFixes([{ from, to }, ...(state.settings.wordFixes || [])]);
+      saveStore();
+      if (wi) wi.value = "";
+      if (ri) ri.value = "";
+      renderWordFixes();
+      toast(S("சேமிச்சாச்சு ✓", "Saved ✓"));
+    });
+    on("wfList", (e) => {
+      const del = e.target.closest("[data-wf-del]");
+      if (!del) return;
+      const idx = Number(del.getAttribute("data-wf-del"));
+      const list = L.normalizeWordFixes(state.settings.wordFixes);
+      if (idx >= 0 && idx < list.length) {
+        list.splice(idx, 1);
+        state.settings.wordFixes = list;
+        saveStore();
+        renderWordFixes();
+      }
+    });
+    on("cuVivid", (e) => {
+      const b = e.target.closest("[data-vivid]"); if (!b) return;
+      state.settings.vividMode = b.getAttribute("data-vivid") === "on";
+      saveStore();
+      applyVividPref();
+    });
+    window.addEventListener("online", syncNetStatusUI);
+    window.addEventListener("offline", syncNetStatusUI);
+    syncNetStatusUI();
+    renderWordFixes();
+    applyVividPref();
   }
 
   /* ---------- v20.1 free-backup-feedback: Daily backup reminder time, WhatsApp Feedback (no private data), colour shortcut ---------- */

@@ -2263,9 +2263,63 @@
     #backupBanner[data-remind="daily"] .sys-btns { flex: 0 0 auto; gap: 4px; align-items: center; }
     #backupBanner[data-remind="daily"] #backupNow { min-height: 40px; padding: 0 12px; border-radius: 10px; font-size: 13px; white-space: nowrap; }
     #backupBanner[data-remind="daily"] #backupLater { min-width: 34px; min-height: 36px; padding: 0; }
+    /* ===== v20.2 offline-guide-wordfix: Offline status chip, guide & word-fix sheet, Vivid colour mode, crisp tap micro-animations ===== */
+    body.simple .head-row2 { justify-content: space-between !important; align-items: center !important; gap: 8px; }
+    .net-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font-size: 12px; font-weight: 700; cursor: pointer; flex: none; }
+    .net-chip .nc-dot { width: 8px; height: 8px; border-radius: 50%; background: #16A34A; flex: none; }
+    .net-chip.is-offline { background: #FEF3C7; border-color: #F59E0B; color: #78350F; }
+    .net-chip.is-offline .nc-dot { background: #D97706; animation: netPulse 1.6s ease-in-out infinite; }
+    html[data-theme="dark"] .net-chip.is-offline { background: #451A03; border-color: #F59E0B; color: #FDE68A; }
+    .net-chip .nc-ico { display: none; width: 14px; height: 14px; flex: none; }
+    .net-chip.is-offline .nc-ico { display: block; }
+    .net-chip .bi { line-height: 1.05; align-items: flex-start; }
+    .net-chip .ta { font-size: 12px; }
+    .net-chip .en { font-size: 9.5px !important; opacity: 0.85; }
+    @keyframes netPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.55; } }
+    @keyframes tapPop { 0% { transform: scale(1); } 40% { transform: scale(0.93); } 75% { transform: scale(1.03); } 100% { transform: scale(1); } }
+    #netSheet:not([hidden]) { animation: sheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+    #netSheet::before { content: ""; display: block; width: 38px; height: 4px; border-radius: 999px; background: var(--line); margin: -6px auto 10px; }
+    .net-chip:active, #chipFull:active, #btnFastPad:active, #btnTypeToggle:active, #btnCustomize:active, #btnSearchOpen:active, .tabbar button:active, .cs-sw:active, #wfAdd:active {
+      animation: tapPop 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .net-status-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-weight: 800; font-size: 14px; margin-bottom: 10px; }
+    .net-status-bar .ns-dot { width: 10px; height: 10px; border-radius: 50%; background: #16A34A; flex: none; }
+    .net-status-bar.off { background: #FEF3C7; border-color: #F59E0B; color: #78350F; }
+    .net-status-bar.off .ns-dot { background: #D97706; }
+    html[data-theme="dark"] .net-status-bar.off { background: #451A03; border-color: #F59E0B; color: #FDE68A; }
+    .net-card { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 10px 12px; margin: 8px 0; }
+    .net-list { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 7px; font-size: 13.5px; }
+    .net-list li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.25; }
+    .net-list .nl-ico { flex: none; font-size: 15px; line-height: 1.2; }
+    .net-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .net-pills > span { font-size: 11.5px; font-weight: 700; padding: 5px 11px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
+    .wf-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin: 8px 0 6px; align-items: stretch; }
+    .wf-form input { min-width: 0; min-height: 44px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); padding: 6px 8px; font-size: 14px; }
+    .wf-form button { min-height: 44px; padding: 0 12px; border-radius: 12px; border: 0; background: var(--coffee); color: #FFFFFF; font-weight: 800; font-size: 13px; white-space: nowrap; }
+    html[data-theme="dark"][data-accent="mono"] .wf-form button { background: #FAFAFA; color: #0A0A0A; }
+    .wf-list { display: grid; gap: 6px; margin-top: 6px; }
+    .wf-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-radius: 12px; background: var(--paper); border: 1px solid var(--line); font-size: 13.5px; font-weight: 700; }
+    .wf-item .wf-arrow { color: var(--muted); margin: 0 4px; }
+    .wf-item button { min-width: 32px; min-height: 32px; border-radius: 8px; border: 0; background: var(--surface); color: var(--ink); font-weight: 800; }
+    /* Vibrant Colour Boost mode ("data-vivid=on") — joyful high-energy gradients while preserving AA+ contrast */
+    html[data-vivid="on"] .totals.p6 .tot.hero { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 12px 28px var(--pglow) !important; border: 0 !important; }
+    html[data-vivid="on"][data-accent="mono"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #09090B 0%, #1E293B 55%, #0F766E 100%) !important; }
+    html[data-vivid="on"][data-accent="green"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #065F46 0%, #059669 55%, #0D9488 100%) !important; }
+    html[data-vivid="on"][data-accent="blue"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #7C3AED 100%) !important; }
+    html[data-vivid="on"][data-accent="purple"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #4C1D95 0%, #7C3AED 55%, #DB2777 100%) !important; }
+    html[data-vivid="on"][data-accent="maroon"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #881337 0%, #BE123C 55%, #C2410C 100%) !important; }
+    html[data-vivid="on"][data-accent="brown"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #7C2D12 0%, #C2410C 55%, #D97706 100%) !important; }
+    html[data-vivid="on"] body.simple #todayTop .mic-giant { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 10px 26px var(--pglow) !important; }
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant { background: linear-gradient(135deg, #0F766E 0%, #1D4ED8 100%) !important; color: #FFFFFF !important; }
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg,
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg path,
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg rect,
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg line { color: #FFFFFF !important; stroke: #FFFFFF !important; }
+    html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .bi .en { color: rgba(255,255,255,0.92) !important; }
+    html[data-vivid="on"] .totals.p6 .hero .stat .v { font-weight: 900; }
     /* Respect reduced-motion preference globally */
     @media (prefers-reduced-motion: reduce) {
-      #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]), #toast.show, .mic-giant.listening::before, .mic-giant.listening::after {
+      #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #netSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]), #toast.show, .mic-giant.listening::before, .mic-giant.listening::after, .net-chip.is-offline .nc-dot, .net-chip:active, #chipFull:active, #btnFastPad:active, #btnTypeToggle:active, #btnCustomize:active, #btnSearchOpen:active, .tabbar button:active, .cs-sw:active, #wfAdd:active {
         animation: none !important;
       }
       body.simple #todayTop .mic-giant, .cu-mic-dot { transition: none !important; }
@@ -2295,6 +2349,7 @@
       </div>
       <div class="head-row2 simple-only">
         <button type="button" class="screen-chip" id="chipFull" data-screen-to="full" aria-label="முழு திரை / Full screen" data-i18n-aria="முழு திரை|Full screen"><span class="sc-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
+        <button type="button" class="net-chip" id="netChip" aria-haspopup="dialog" aria-label="ஆஃப்லைன் நிலை / Offline status" data-i18n-aria="ஆஃப்லைன் நிலை|Offline status"><span class="nc-dot" aria-hidden="true"></span><svg class="nc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><span class="bi"><span class="ta" id="netChipTa">ஆன்லைன்</span><span class="en" id="netChipEn">Online</span></span></button>
         <div class="color-dots" id="colorDots" role="group" aria-label="நிறம் / Colour" data-i18n-aria="நிறம்|Colour">
           <button type="button" class="cdot" data-accent="mono" aria-label="கருப்பு-வெள்ளை / Black &amp; White"><i></i></button>
           <button type="button" class="cdot" data-accent="green" aria-label="பச்சை / Green"><i></i></button>
@@ -3415,10 +3470,53 @@
     <button type="button" data-defpay="cash"><span class="bi" style="align-items:center"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></span></button>
     <button type="button" data-defpay="upi"><span class="bi" style="align-items:center"><span class="ta">UPI</span><span class="en">UPI</span></span></button>
   </div>
+  <div class="cu-label bi"><span class="ta">நிற உணர்வு</span><span class="en">Colour style</span></div>
+  <div class="cu-seg two" id="cuVivid">
+    <button type="button" data-vivid="off"><span class="bi" style="align-items:center"><span class="ta">அமைதி</span><span class="en">Calm</span></span></button>
+    <button type="button" data-vivid="on"><span class="bi" style="align-items:center"><span class="ta">பளிச்</span><span class="en">Vibrant</span></span></button>
+  </div>
   <div class="cu-color-row">
     <button type="button" class="ghost" id="cuOpenColors"><span class="bi" style="align-items:center"><span class="ta">நிறம் மாற்று</span><span class="en">Change colour</span></span></button>
     <button type="button" class="ok ios-ok" id="cuDone" style="margin-top:0"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
   </div>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="netSheet" hidden role="dialog" aria-modal="true" aria-label="ஆஃப்லைன் நிலை / Offline status" data-i18n-aria="ஆஃப்லைன் நிலை|Offline status">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">📶</span><span class="bi"><span class="ta">ஆஃப்லைன் &amp; சொல் திருத்தம்</span><span class="en">Offline &amp; word fixes</span></span></h3>
+    <button type="button" class="x" id="closeNetSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <div class="net-status-bar" id="netStatusBar"><span class="ns-dot" aria-hidden="true"></span><span class="bi"><span class="ta" id="netStatusTa">இணையம் உள்ளது</span><span class="en" id="netStatusEn">Online now</span></span></div>
+  <div class="net-card">
+    <div class="cu-label bi" style="margin-top:0"><span class="ta">இணையம் தேவை (3 விஷயங்கள் மட்டும்)</span><span class="en">Needs internet (only 3 things)</span></div>
+    <ul class="net-list">
+      <li><span class="nl-ico" aria-hidden="true">🎤</span><span class="bi"><span class="ta">குரல் / மைக் (பேசு) — ஆஃப்லைன் மொழி பேக் போட்டால் ஆஃப்லைனிலும் வேலை செய்யும்.</span><span class="en">Voice / Mic — works offline too if Chrome offline voice pack is downloaded.</span></span></li>
+      <li><span class="nl-ico" aria-hidden="true">🔄</span><span class="bi"><span class="ta">புதிய பதிப்பு புதுப்பிப்பு</span><span class="en">New app updates</span></span></li>
+      <li><span class="nl-ico" aria-hidden="true">💬</span><span class="bi"><span class="ta">WhatsApp பகிர்வு / கருத்து</span><span class="en">WhatsApp share / Feedback</span></span></li>
+    </ul>
+  </div>
+  <div class="net-card">
+    <div class="cu-label bi" style="margin-top:0"><span class="ta">ஆஃப்லைனிலும் 100% வேலை செய்யும்</span><span class="en">Works 100% offline</span></div>
+    <div class="net-pills">
+      <span class="bi"><span class="ta">எழுது</span><span class="en">Type</span></span>
+      <span class="bi"><span class="ta">எண்</span><span class="en">Fast pad</span></span>
+      <span class="bi"><span class="ta">பிரி</span><span class="en">Split</span></span>
+      <span class="bi"><span class="ta">தேடு</span><span class="en">Search</span></span>
+      <span class="bi"><span class="ta">கடன்</span><span class="en">Credit</span></span>
+      <span class="bi"><span class="ta">காப்பு</span><span class="en">Backup</span></span>
+    </div>
+  </div>
+  <div class="net-card" id="wordFixBox">
+    <div class="cu-label bi" style="margin-top:0"><span class="ta">சொல் திருத்தம் (ஆஃப்லைன்)</span><span class="en">Word fixes (offline)</span></div>
+    <p class="help" style="margin:2px 0 6px"><span class="bi"><span class="ta">தவறாகக் கேட்ட வார்த்தை அல்லது புதிய சொல்லை இங்கே சேர்த்தால் தானாகச் சரி செய்யும்.</span><span class="en">Add misheard words or new local names — auto-fixed offline every time.</span></span></p>
+    <div class="wf-form">
+      <input id="wfWrong" maxlength="32" autocomplete="off" placeholder="தவறு / Wrong">
+      <input id="wfRight" maxlength="32" autocomplete="off" placeholder="சரி / Right">
+      <button type="button" id="wfAdd"><span class="bi" style="align-items:center"><span class="ta">+ சேர்</span><span class="en">Add</span></span></button>
+    </div>
+    <div class="wf-list" id="wfList"></div>
+  </div>
+  <button type="button" class="ok ios-ok" id="netDone" style="margin-top:10px"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
 </div>
 
 <div id="toast" role="status">
