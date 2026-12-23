@@ -2378,20 +2378,31 @@ html[data-theme="dark"] .pay-split-bar .ps-all.on { border-color: var(--ink); bo
 .wa-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--surface, #fff); color: #15803D; border: 1.5px solid rgba(22,163,74,.45); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .wa-chip:active { transform: scale(.96); }
 html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128,.45); }
-/* Prevent right-edge clipping at 320px and keep Type/Fast/Size visible above bottom nav at 640px height */
-.head-row2 { flex-wrap: wrap !important; row-gap: 6px; }
+/* Single-row header at 360px & 320px + comfortable 640px vertical fit */
+.head-row2 { flex-wrap: nowrap !important; gap: 5px !important; align-items: center !important; }
+.head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 4px 8px !important; font-size: 10.5px !important; flex-shrink: 1 !important; min-width: 0; white-space: nowrap; }
+.head-row2 .screen-chip .ta, .head-row2 .net-chip .ta { font-size: 10.5px !important; }
+.head-row2 .screen-chip .en, .head-row2 .net-chip .en { font-size: 8.5px !important; }
 @media (max-width: 345px) {
   .head-row2 { gap: 4px !important; }
-  .head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 4px 7px !important; font-size: 10px !important; }
+  .head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 3px 6px !important; font-size: 9.5px !important; }
+  .head-row2 .screen-chip .ta, .head-row2 .net-chip .ta { font-size: 9.5px !important; }
+  .head-row2 .wa-chip span { font-size: 9.5px !important; }
 }
+/* High-contrast slim 1-line filter pill (#clearPayFilter / #clearFilter) */
+#filterBar button, #clearPayFilter, #clearFilter { display: inline-flex !important; flex-direction: row !important; align-items: center !important; gap: 5px !important; padding: 6px 11px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 700 !important; line-height: 1.2 !important; color: #FFFFFF !important; }
+#filterBar button .en, #clearPayFilter .en, #clearFilter .en { color: rgba(255,255,255,0.92) !important; font-size: 10px !important; display: inline !important; margin-left: 3px !important; }
 @media (max-height: 700px) {
+  .head-row2 { margin-top: 2px !important; }
+  .totals.p6 .hero { padding: 9px 12px !important; }
+  .totals.p6 .hero .v { font-size: 26px !important; }
+  .totals.p6 .hero .stats { margin-top: 6px !important; padding: 6px 4px !important; }
   .pay-split-bar { margin: 4px 0 2px !important; gap: 5px !important; }
-  .pay-split-bar .ps-btn { padding: 5px 4px !important; gap: 1px !important; border-radius: 12px !important; }
-  .pay-split-bar .ps-val { font-size: 13.5px !important; }
-  .totals.p6 .hero { padding: 10px 12px !important; }
-  .totals.p6 .hero .v { font-size: 28px !important; }
-  body.simple .voice-zone { gap: 6px !important; }
-  body.simple .mic-btn { width: 104px !important; height: 104px !important; }
+  .pay-split-bar .ps-btn { padding: 4px 4px !important; gap: 1px !important; border-radius: 12px !important; }
+  .pay-split-bar .ps-val { font-size: 13px !important; }
+  body.simple .voice-zone { gap: 5px !important; padding-top: 2px !important; }
+  body.simple #micBig, body.simple #micBig.mic-giant { width: 102px !important; height: 102px !important; min-height: 102px !important; }
+  body.simple .quick-row { margin-top: 2px !important; }
 }
 </style>
 </head>
@@ -2486,7 +2497,7 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
         <span class="ps-val" id="splitUpiVal">₹0</span>
       </button>
       <button type="button" class="ps-btn ps-all on" data-pfilter="all" aria-pressed="true">
-        <span class="ps-top">💰 <span class="bi"><span class="ta">மொத்தம்</span><span class="en">Total</span></span></span>
+        <span class="ps-top">💰 <span class="bi"><span class="ta">பெற்றது</span><span class="en">Received</span></span></span>
         <span class="ps-val" id="splitAllVal">₹0</span>
       </button>
     </div>
