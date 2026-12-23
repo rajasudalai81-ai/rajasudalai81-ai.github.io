@@ -11,7 +11,7 @@
  *  - v18: cloud sync (Firebase: firestore / identitytoolkit / securetoken / gstatic) is cross-origin, so it is NEVER intercepted here.
  */
 "use strict";
-const BUILD = "c86d27e8";
+const BUILD = "b0e69958";
 const CACHE = "kadai-" + BUILD;
 const SCOPE = self.registration.scope;               // e.g. https://user.github.io/
 const INDEX = new URL("index.html", SCOPE).href;

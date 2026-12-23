@@ -3544,6 +3544,66 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nO), "offline-guide-wordfix i18n hi/mr for: " + k);
 }
 
+// ================= agy/staff-combo-upi: Combo discount, safe Staff biodata + calendar attendance, UPI folder + SMS paste + 30-day clear =================
+{
+  const fsS = require("fs");
+  const pathS = require("path");
+  const rootS = pathS.join(__dirname, "..");
+  const srcS = fsS.readFileSync(pathS.join(rootS, "index.src.html"), "utf8");
+  const appS = fsS.readFileSync(pathS.join(rootS, "app.js"), "utf8");
+  const LS = require("../logic.js");
+
+  for (const id of ["staffEditId", "staffPhone", "staffIdLast4", "staffAddress", "staffEmergency", "staffCalSheet", "calGrid", "calSum", "btnUpiFolder", "upiFolderSheet", "upiPasteInput", "upiPasteRead", "upiPasteSave", "upiFolderList", "upiClear30"])
+    assert(srcS.includes('id="' + id + '"'), "staff-combo-upi markup has #" + id);
+  assert(/staffAttendance:\s*L\.normalizeAttendance/.test(appS) && /upiDailyTotals:\s*parsed/.test(appS), "staff-combo-upi persists staffAttendance & upiDailyTotals in loadStore");
+
+  // Combo discount math
+  const menuS = [{ id: "m1", nameTa: "இட்லி", price: 30 }, { id: "m2", nameTa: "டீ", price: 15 }];
+  const combosS = LS.normalizeCombos([{ id: "c1", name: "Morning", lines: [{ menuId: "m1", qty: 2 }, { menuId: "m2", qty: 1 }], discount: 10 }], menuS);
+  assertEqual(combosS[0].discount, 10, "normalizeCombos keeps discount");
+  assertEqual(LS.comboTotal(combosS[0], menuS), 65, "comboTotal subtracts ₹10 discount (75 - 10 = 65)");
+  assertEqual(LS.comboTotal({ lines: [{ menuId: "m2", qty: 1 }], discount: 50 }, menuS), 0, "comboTotal clamps discount at 0");
+
+  // Staff safe biodata: idLast4 keeps ONLY last 4 digits (never stores full Aadhaar!)
+  const stRes = LS.addStaff([], { name: "Ravi", dailyWage: 400, phone: "9876543210", address: "Main Rd", emergency: "Kumar", idLast4: "1234 5678 9012" });
+  assertEqual(stRes.member.idLast4, "9012", "addStaff truncates idLast4 to last 4 digits only");
+  assertEqual(stRes.member.phone, "9876543210", "addStaff stores phone");
+
+  // Attendance cycle & monthly pay calculation
+  assertEqual(LS.nextAttendanceMark(""), "P", "att cycle '' -> P");
+  assertEqual(LS.nextAttendanceMark("P"), "H", "att cycle P -> H");
+  assertEqual(LS.nextAttendanceMark("H"), "A", "att cycle H -> A");
+  assertEqual(LS.nextAttendanceMark("A"), "", "att cycle A -> ''");
+  const attMap = LS.normalizeAttendance({ s1: { "2026-12-01": "P", "2026-12-02": "H", "2026-12-03": "A", "2026-11-30": "P", bad: "X" } });
+  const stats = LS.attendanceMonthStats(attMap, "s1", "2026-12", 500);
+  assertEqual(stats.present, 1, "att stats present=1");
+  assertEqual(stats.half, 1, "att stats half=1");
+  assertEqual(stats.absent, 1, "att stats absent=1");
+  assertEqual(stats.payableDays, 1.5, "att stats payableDays=1.5");
+  assertEqual(stats.payableAmount, 750, "att stats payableAmount=750");
+
+  // UPI SMS paste parser
+  const p1 = LS.parseUpiSms("Received Rs.250 from Suresh Kumar via PhonePe at 10:35 AM");
+  assert(p1.ok && p1.amount === 250 && p1.who === "Suresh Kumar" && p1.time === "10:35 AM", "parseUpiSms PhonePe");
+  const p2 = LS.parseUpiSms("A/c credited INR 1,250.50 from VPA ravi@okaxis on 22-Dec");
+  assert(p2.ok && p2.amount === 1250.5 && p2.who.toLowerCase().includes("ravi"), "parseUpiSms bank INR + VPA");
+  const p3 = LS.parseUpiSms("Paid ₹80 by Karthik");
+  assert(p3.ok && p3.amount === 80 && p3.who === "Karthik", "parseUpiSms ₹ symbol");
+  assert(LS.parseUpiSms("hello world no money").ok === false, "parseUpiSms rejects junk");
+
+  // Safe 30-day UPI clear rollup
+  const mix = [
+    { id: "old1", type: "income", date: "2026-11-10", amount: 150, payMode: "upi" },
+    { id: "old2", type: "income", date: "2026-11-10", amount: 50, payMode: "upi" },
+    { id: "oldCash", type: "income", date: "2026-11-10", amount: 90, payMode: "cash" },
+    { id: "new1", type: "income", date: "2026-12-20", amount: 300, payMode: "upi" }
+  ];
+  const plan = LS.planUpiClear30(mix, {}, "2026-12-23", 30);
+  assertEqual(plan.olderCount, 2, "planUpiClear30 flags only 2 old UPI entries (keeps cash & recent)");
+  assertEqual(plan.nextDailyTotals["2026-11-10"].total, 200, "planUpiClear30 rolls old daily UPI total to 200");
+  assertEqual(plan.nextDailyTotals["2026-11-10"].count, 2, "planUpiClear30 rolls old daily UPI count to 2");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");

@@ -2317,6 +2317,37 @@
     html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg line { color: #FFFFFF !important; stroke: #FFFFFF !important; }
     html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .bi .en { color: rgba(255,255,255,0.92) !important; }
     html[data-vivid="on"] .totals.p6 .hero .stat .v { font-weight: 900; }
+    /* ===== v20.3 staff-combo-upi: Combo discount, safe Staff biodata + 1-tap calendar attendance, UPI folder + SMS paste + safe 30-day clear ===== */
+    #staffCalSheet:not([hidden]), #upiFolderSheet:not([hidden]) { animation: sheetUp 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+    #staffCalSheet::before, #upiFolderSheet::before { content: ""; display: block; width: 38px; height: 4px; border-radius: 999px; background: var(--line); margin: -6px auto 10px; }
+    .staff-bio { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+    .staff-safe-note { font-size: 12px; background: #FEF3C7; color: #78350F; border: 1px solid #F59E0B; border-radius: 10px; padding: 7px 10px; margin: 8px 0; font-weight: 650; line-height: 1.3; }
+    html[data-theme="dark"] .staff-safe-note { background: #451A03; color: #FDE68A; border-color: #F59E0B; }
+    .cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 10px; }
+    .cal-head strong { font-size: 16px; }
+    .cal-head button { min-width: 44px; min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); font-size: 18px; font-weight: 800; }
+    .cal-dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+    .cal-dow span { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); padding-bottom: 4px; }
+    .cal-day { min-height: 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; font-weight: 700; padding: 2px; }
+    .cal-day.empty { border: 0; background: transparent; pointer-events: none; }
+    .cal-day .cd-mark { font-size: 11px; font-weight: 900; min-height: 13px; line-height: 1; }
+    .cal-day.m-P { background: #DCFCE7; border-color: #16A34A; color: #14532D; }
+    .cal-day.m-H { background: #FEF3C7; border-color: #D97706; color: #78350F; }
+    .cal-day.m-A { background: #FEE2E2; border-color: #DC2626; color: #7F1D1D; }
+    html[data-theme="dark"] .cal-day.m-P { background: #14532D; border-color: #4ADE80; color: #DCFCE7; }
+    html[data-theme="dark"] .cal-day.m-H { background: #78350F; border-color: #FBBF24; color: #FEF3C7; }
+    html[data-theme="dark"] .cal-day.m-A { background: #7F1D1D; border-color: #F87171; color: #FEE2E2; }
+    .cal-day.today { box-shadow: 0 0 0 2px var(--ink); }
+    .cal-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+    .cal-sum div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 7px 4px; text-align: center; font-size: 11.5px; }
+    .cal-sum b { display: block; font-size: 15px; margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .combo-disc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0 6px; font-size: 13px; font-weight: 700; }
+    .combo-disc-row input { width: 110px; min-height: 40px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--ink); padding: 4px 8px; text-align: right; font-size: 15px; }
+    .upi-paste-box { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 10px 12px; margin: 8px 0; }
+    .upi-paste-box textarea { width: 100%; min-height: 62px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); padding: 8px; font-size: 13.5px; }
+    .upi-prev { background: var(--paper); border: 1.5px solid var(--income); border-radius: 12px; padding: 8px 10px; margin-top: 8px; font-size: 13.5px; }
+    .upi-stat-pill { font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+    .upi-f-list { display: grid; gap: 0; max-height: 36vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); padding: 0 10px; }
     /* Respect reduced-motion preference globally */
     @media (prefers-reduced-motion: reduce) {
       #fastPad:not([hidden]), #searchSheet:not([hidden]), #customSheet:not([hidden]), #netSheet:not([hidden]), #colorSheet:not([hidden]), #moreSheet:not([hidden]), #langSheet:not([hidden]), #profileSheet:not([hidden]), #toast.show, .mic-giant.listening::before, .mic-giant.listening::after, .net-chip.is-offline .nc-dot, .net-chip:active, #chipFull:active, #btnFastPad:active, #btnTypeToggle:active, #btnCustomize:active, #btnSearchOpen:active, .tabbar button:active, .cs-sw:active, #wfAdd:active {
@@ -2615,6 +2646,7 @@
         <label class="lab bi" for="upiCheckActual"><span class="ta">PhonePe / GPay / வங்கி மொத்தம் (₹)</span><span class="en">PhonePe / GPay / Bank total (₹)</span></label>
         <div class="inline-row"><input id="upiCheckActual" inputmode="decimal" placeholder="0"><button type="button" id="upiCheckSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
         <div id="upiCheckResult"></div>
+        <button type="button" class="ghost" id="btnUpiFolder" style="width:100%;margin-top:10px"><span class="bi" style="align-items:center"><span class="ta">📂 UPI கோப்பு &amp; SMS ஒட்டு</span><span class="en">UPI folder &amp; SMS paste</span></span></button>
       </div>
       <button type="button" class="save" id="btnWhatsApp"><span class="bi" style="align-items:center"><span class="ta">வாட்ஸ்அப்பில் பகிர்</span><span class="en">Share to WhatsApp</span></span></button>
 
@@ -2858,6 +2890,7 @@
             <button type="button" id="btnAddStaff"><span class="bi"><span class="ta">+ பணியாளர்</span><span class="en">Add staff</span></span></button>
           </div>
           <form class="shop-form" id="staffForm" hidden>
+            <input type="hidden" id="staffEditId">
             <label class="lab bi" for="staffName"><span class="ta">பெயர்</span><span class="en">Name</span></label>
             <input id="staffName" class="full" placeholder="எ.கா. முருகன் / e.g. Murugan">
             <div class="row2">
@@ -2870,6 +2903,21 @@
                 <input id="staffWeekly" inputmode="decimal" placeholder="4200">
               </div>
             </div>
+            <div class="row2">
+              <div>
+                <label class="lab bi" for="staffPhone"><span class="ta">போன் எண்</span><span class="en">Phone number</span></label>
+                <input id="staffPhone" type="tel" maxlength="18" placeholder="98765 43210">
+              </div>
+              <div>
+                <label class="lab bi" for="staffIdLast4"><span class="ta">அடையாள கடைசி 4 எண்</span><span class="en">ID last 4 digits</span></label>
+                <input id="staffIdLast4" inputmode="numeric" maxlength="4" placeholder="1234">
+              </div>
+            </div>
+            <label class="lab bi" for="staffAddress"><span class="ta">முகவரி</span><span class="en">Address</span></label>
+            <input id="staffAddress" class="full" maxlength="120" placeholder="தெரு, ஊர் / Street, area">
+            <label class="lab bi" for="staffEmergency"><span class="ta">அவசர தொடர்பு</span><span class="en">Emergency contact</span></label>
+            <input id="staffEmergency" class="full" maxlength="60" placeholder="பெயர் &amp; போன் / Name &amp; phone">
+            <div class="staff-safe-note bi"><span class="ta">⚠️ பாதுகாப்பு: முழு ஆதார் எண் / போட்டோவை இங்கு அல்லது WhatsApp காப்பில் சேமிக்க வேண்டாம். கடைசி 4 இலக்கம் மட்டும்.</span><span class="en">Safety: Do not store full Aadhaar numbers or ID photos here or in plain WhatsApp backups. Last 4 digits only.</span></div>
             <div class="shop-actions">
               <button type="submit" class="save" style="width:auto;padding:0 16px"><span class="bi"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
               <button type="button" class="ghost" id="staffFormCancel" style="width:auto"><span class="bi"><span class="ta">வேண்டாம்</span><span class="en">Cancel</span></span></button>
@@ -3517,6 +3565,48 @@
     <div class="wf-list" id="wfList"></div>
   </div>
   <button type="button" class="ok ios-ok" id="netDone" style="margin-top:10px"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="staffCalSheet" hidden role="dialog" aria-modal="true" aria-label="வருகை பதிவேடு / Attendance calendar" data-i18n-aria="வருகை பதிவேடு|Attendance calendar">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">📅</span><span class="bi"><span class="ta" id="staffCalTitle">வருகை பதிவேடு</span><span class="en">1-tap Attendance</span></span></h3>
+    <button type="button" class="x" id="closeStaffCal" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <p class="help" style="margin:0 0 6px"><span class="bi"><span class="ta">1 தட்டல்: ✓ முழு நாள் → ½ அரை நாள் → ✗ விடுமுறை → காலி</span><span class="en">1 tap cycles: ✓ Present → ½ Half day → ✗ Absent → Clear</span></span></p>
+  <div class="cal-head">
+    <button type="button" id="calPrev" aria-label="முந்தைய மாதம் / Previous month">‹</button>
+    <strong id="calMonthLabel"></strong>
+    <button type="button" id="calNext" aria-label="அடுத்த மாதம் / Next month">›</button>
+  </div>
+  <div class="cal-dow"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+  <div class="cal-grid" id="calGrid"></div>
+  <div class="cal-sum" id="calSum"></div>
+  <button type="button" class="ok ios-ok" id="staffCalDone" style="margin-top:12px"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="upiFolderSheet" hidden role="dialog" aria-modal="true" aria-label="UPI கோப்பு / UPI folder" data-i18n-aria="UPI கோப்பு|UPI folder">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">📂</span><span class="bi"><span class="ta">UPI கோப்பு</span><span class="en">UPI folder</span></span></h3>
+    <button type="button" class="x" id="closeUpiFolder" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <div class="upi-stat-pill" id="upiFolderStats"></div>
+  <p class="help" style="margin:0 0 6px"><span class="bi"><span class="ta">300/நாள் × 30 நாள் = 9,000 பதிவுகள் ≈ 1.35 MB. Chrome தானாக PhonePe/GPay SMS படிக்காது — கீழே ஒட்டி (Paste) சேமிக்கலாம்.</span><span class="en">300/day × 30 days = 9,000 rows ≈ 1.35 MB. Chrome cannot auto-read UPI SMS — paste below to log fast.</span></span></p>
+  <div class="upi-paste-box">
+    <div class="cu-label bi" style="margin-top:0"><span class="ta">UPI SMS / அறிவிப்பு ஒட்டு</span><span class="en">Paste UPI SMS / alert</span></div>
+    <textarea id="upiPasteInput" placeholder="e.g. Received Rs.250 from Suresh via PhonePe"></textarea>
+    <div class="modal-actions" style="margin-top:6px">
+      <button type="button" class="ghost" id="upiPasteRead"><span class="bi" style="align-items:center"><span class="ta">படி</span><span class="en">Read SMS</span></span></button>
+      <button type="button" class="ok" id="upiPasteSave" hidden><span class="bi" style="align-items:center"><span class="ta">UPI சேமி</span><span class="en">Save UPI</span></span></button>
+    </div>
+    <div class="upi-prev" id="upiPastePreview" hidden></div>
+  </div>
+  <input class="search-inp" id="upiFolderSearch" autocomplete="off" placeholder="பெயர் / தொகை தேடு / Filter name or ₹" style="margin-bottom:6px">
+  <div class="upi-f-list" id="upiFolderList"></div>
+  <div class="modal-actions" style="margin-top:10px">
+    <button type="button" class="danger" id="upiClear30"><span class="bi" style="align-items:center"><span class="ta">30+ நாள் நீக்கு</span><span class="en">Clear 30+ days</span></span></button>
+    <button type="button" class="ok" id="upiFolderDone"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
+  </div>
+  <div class="help" id="upiDailyArchiveInfo" style="margin-top:6px"></div>
 </div>
 
 <div id="toast" role="status">
