@@ -2815,12 +2815,54 @@
 
   function normalizeStaffMember(s, i) {
     s = s || {};
+    const phone = String(s.phone || "").replace(/[^\d+\-\s]/g, "").trim().slice(0, 18);
+    const idLast4 = String(s.idLast4 || "").replace(/\D/g, "").slice(-4);
     return {
       id: String(s.id || "staff-" + i),
       name: String(s.name || s.nameTa || "").trim(),
       dailyWage: s.dailyWage == null || s.dailyWage === "" || Number.isNaN(Number(s.dailyWage)) ? 0 : Number(s.dailyWage),
-      weeklyWage: s.weeklyWage == null || s.weeklyWage === "" || Number.isNaN(Number(s.weeklyWage)) ? 0 : Number(s.weeklyWage)
+      weeklyWage: s.weeklyWage == null || s.weeklyWage === "" || Number.isNaN(Number(s.weeklyWage)) ? 0 : Number(s.weeklyWage),
+      phone,
+      address: String(s.address || "").trim().slice(0, 120),
+      emergency: String(s.emergency || "").trim().slice(0, 60),
+      idLast4
     };
+  }
+
+  function normalizeAttendance(obj) {
+    const out = {};
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return out;
+    for (const sid of Object.keys(obj)) {
+      const m = obj[sid];
+      if (!m || typeof m !== "object" || Array.isArray(m)) continue;
+      const clean = {};
+      for (const d of Object.keys(m)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(d) && /^[PHA]$/.test(String(m[d]))) clean[d] = String(m[d]);
+      }
+      if (Object.keys(clean).length) out[sid] = clean;
+    }
+    return out;
+  }
+
+  function nextAttendanceMark(cur) {
+    if (cur === "P") return "H";
+    if (cur === "H") return "A";
+    if (cur === "A") return "";
+    return "P";
+  }
+
+  function attendanceMonthStats(attMap, staffId, ym, dailyWage) {
+    const m = (attMap && attMap[staffId]) || {};
+    const pref = String(ym || "").slice(0, 7) + "-";
+    let present = 0, half = 0, absent = 0;
+    for (const d of Object.keys(m)) {
+      if (!d.startsWith(pref)) continue;
+      if (m[d] === "P") present++;
+      else if (m[d] === "H") half++;
+      else if (m[d] === "A") absent++;
+    }
+    const payableDays = present + half * 0.5;
+    return { present, half, absent, payableDays, payableAmount: roundMoney(payableDays * (Number(dailyWage) || 0)) };
   }
 
   function normalizeStaffList(list) {
@@ -2833,7 +2875,11 @@
       id: (input && input.id) || newId(),
       name: input && input.name,
       dailyWage: input && input.dailyWage,
-      weeklyWage: input && input.weeklyWage
+      weeklyWage: input && input.weeklyWage,
+      phone: input && input.phone,
+      address: input && input.address,
+      emergency: input && input.emergency,
+      idLast4: input && input.idLast4
     }, (staff || []).length);
     if (!member.name) return { ok: false, errors: ["name"] };
     const same = (staff || []).find((x) => nameKey(x.name) === nameKey(member.name));
@@ -2847,6 +2893,8 @@
     if (idx === -1) return { ok: false, errors: ["not-found"] };
     const merged = normalizeStaffMember({ ...items[idx], ...(patch || {}), id }, idx);
     if (!merged.name) return { ok: false, errors: ["name"] };
+    const same = items.find((x) => x.id !== id && nameKey(x.name) === nameKey(merged.name));
+    if (same) return { ok: false, errors: ["dupe"], existing: same };
     items[idx] = merged;
     return { ok: true, staff: items, member: merged };
   }
@@ -5680,7 +5728,8 @@
         if (l && ids.has(l.menuId)) lines.push({ menuId: l.menuId, qty: Math.min(99, q) });
       }
       if (!lines.length) continue;
-      out.push({ id: String(c.id || newId()), name: String(c.name || "").trim(), lines });
+      const disc = c.discount == null || c.discount === "" || Number.isNaN(Number(c.discount)) ? 0 : Math.max(0, Math.min(99999, roundMoney(Number(c.discount))));
+      out.push({ id: String(c.id || newId()), name: String(c.name || "").trim(), lines, discount: disc });
       if (out.length >= COMBO_MAX) break;
     }
     return out;
@@ -5691,7 +5740,68 @@
       const m = (menu || []).find((x) => x.id === l.menuId);
       if (m) sum += Number(m.price || 0) * l.qty;
     }
-    return roundMoney(sum);
+    const disc = Math.max(0, Number(combo && combo.discount) || 0);
+    return Math.max(0, roundMoney(sum - disc));
+  }
+
+  /** Parse common Indian PhonePe / GPay / Paytm / BHIM / Bank credit SMS or notification text (offline).
+   *  Rejects outgoing/debit/failed/pending SMS so expenses are never logged as income. */
+  function parseUpiSms(text) {
+    const s = String(text || "").replace(/\s+/g, " ").trim();
+    if (!s) return { ok: false, reason: "empty" };
+    const isOutgoingWord = /\b(debited|debit|withdrawn|failed|declined|unsuccessful|pending|reversed|cancelled|canceled)\b/i.test(s)
+      || /\byou\s+(?:have\s+)?(?:paid|sent)\b/i.test(s)
+      || /\b(?:paid|sent)\s+from\s+(?:your\s+)?(?:account|a\/?c|bank|wallet)\b/i.test(s);
+    const toMatch = /\b(?:paid|sent)\b[^;]{0,40}\bto\b\s+([A-Za-z0-9./' ]{1,25})/i.exec(s);
+    const toIsIncoming = toMatch ? /^(?:you\b|your\b|me\b|my\b)/i.test(toMatch[1].trim()) : false;
+    if (isOutgoingWord || (toMatch && !toIsIncoming)) {
+      return { ok: false, reason: "outgoing-or-failed" };
+    }
+    const amtM = /(?:₹|rs\.?|inr|credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s);
+    if (!amtM) return { ok: false, reason: "no-amount" };
+    const cleanNum = amtM[1].replace(/,/g, "");
+    const amount = roundMoney(Number(cleanNum));
+    if (!amount || amount <= 0 || Number.isNaN(amount)) return { ok: false, reason: "bad-amount" };
+    let who = "";
+    const whoM = /(?:from|by)\s+(?:vpa\s+)?([A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F ]{2,42}?)(?:\s+(?:via|on|to|at|ref|upi|utr|txn|using|in\s+your|into|avbl|bal)\b|[.,;]|$)/i.exec(s);
+    if (whoM) who = whoM[1].replace(/@[A-Za-z0-9]+$/, "").replace(/[.\-_]+/g, " ").trim();
+    if (!who) {
+      const vpaM = /([A-Za-z0-9._\-]+)@[A-Za-z0-9]+/.exec(s);
+      if (vpaM) who = vpaM[1].replace(/[.\-_]+/g, " ").trim();
+    }
+    const timeM = /\b(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)\b/.exec(s);
+    return { ok: true, amount, who: who.slice(0, 48), time: timeM ? timeM[1].toUpperCase() : "" };
+  }
+
+  /** Safely plan rolling up UPI entries older than keepDays (default 30) into 1 rollup income entry per day + tombstones. */
+  function planUpiClear30(entries, dailyTotals, todayStr, keepDays) {
+    const days = Math.max(1, Number(keepDays) || 30);
+    const todayMs = Date.parse((todayStr || todayISO()) + "T00:00:00Z");
+    const cutoffMs = todayMs - days * 86400000;
+    const cutoffDate = new Date(cutoffMs).toISOString().slice(0, 10);
+    const nextDaily = {};
+    if (dailyTotals && typeof dailyTotals === "object") {
+      for (const k of Object.keys(dailyTotals)) {
+        const v = dailyTotals[k];
+        if (v && typeof v === "object") nextDaily[k] = { count: Number(v.count) || 0, total: roundMoney(Number(v.total) || 0) };
+      }
+    }
+    const removeIds = [];
+    const byDate = {};
+    let freedBytes = 0;
+    for (const e of entries || []) {
+      if (!e || e.deleted || e.type !== "income" || e.isUpiRollup || payModeOf(e) !== "upi") continue;
+      const d = String(e.date || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= cutoffDate) continue;
+      removeIds.push(e.id);
+      freedBytes += JSON.stringify(e).length;
+      const prev = nextDaily[d] || { count: 0, total: 0 };
+      nextDaily[d] = { count: prev.count + 1, total: roundMoney(prev.total + (Number(e.amount) || 0)) };
+      if (!byDate[d]) byDate[d] = { count: 0, total: 0 };
+      byDate[d].count += 1;
+      byDate[d].total = roundMoney(byDate[d].total + (Number(e.amount) || 0));
+    }
+    return { cutoffDate, removeIds, olderCount: removeIds.length, nextDailyTotals: nextDaily, byDate, freedBytes };
   }
 
   /** Fill in the v11 settings fields (migration). Never touches entries. */
@@ -6502,7 +6612,67 @@
       else kept += 1;
     }
     // v18: a newer delete (tombstone) beats an older live copy and the other way round; on a tie the delete wins
-    const entries = mergeEntryLists(lEnt, iEnt);
+    const rawEntries = mergeEntryLists(lEnt, iEnt);
+    // Deduplicate same-date live UPI rollups so two devices archiving the same day never double-count on merge.
+    const rollupByDate = new Map();
+    const entries = [];
+    for (const e of rawEntries) {
+      if (e && !e.deleted && e.isUpiRollup && e.date) {
+        if (!rollupByDate.has(e.date)) rollupByDate.set(e.date, []);
+        rollupByDate.get(e.date).push(e);
+      } else {
+        entries.push(e);
+      }
+    }
+    for (const [, list] of rollupByDate.entries()) {
+      if (list.length === 1) { entries.push(list[0]); continue; }
+      list.sort((a, b) => entryStamp(b) - entryStamp(a) || String(a.id).localeCompare(String(b.id)));
+      const maxStamp = Math.max(Date.now(), ...list.map((x) => entryStamp(x) || 0));
+      const winIso = new Date(maxStamp + 1).toISOString();
+      let winner = { ...list[0] };
+      let winMap = (winner.coverMap && typeof winner.coverMap === "object") ? { ...winner.coverMap } : null;
+      let winCovers = Array.isArray(winner.covers) ? new Set(winner.covers.filter(Boolean)) : null;
+      let changed = false;
+      for (let idx = 1; idx < list.length; idx++) {
+        const other = list[idx];
+        const othMap = (other.coverMap && typeof other.coverMap === "object") ? other.coverMap : null;
+        const othCovers = Array.isArray(other.covers) ? other.covers.filter(Boolean) : null;
+        if (winMap && othMap) {
+          // Exact union of { entryId: amount } — handles full overlap, partial overlap & disjoint cleanly!
+          const mergedMap = { ...winMap };
+          for (const k of Object.keys(othMap)) {
+            if (!(k in mergedMap)) mergedMap[k] = roundMoney(Number(othMap[k]) || 0);
+          }
+          const exactSum = roundMoney(Object.values(mergedMap).reduce((s, v) => s + (Number(v) || 0), 0));
+          winMap = mergedMap;
+          winner.coverMap = mergedMap;
+          winner.covers = Object.keys(mergedMap);
+          winCovers = new Set(winner.covers);
+          winner.amount = exactSum;
+          changed = true;
+        } else if (winCovers && othCovers && winCovers.size > 0 && othCovers.length > 0) {
+          const overlaps = othCovers.some((id) => winCovers.has(id));
+          if (!overlaps) {
+            winner.amount = roundMoney((Number(winner.amount) || 0) + (Number(other.amount) || 0));
+          } else if ((Number(other.amount) || 0) > (Number(winner.amount) || 0)) {
+            winner.amount = roundMoney(Number(other.amount) || 0);
+          }
+          for (const id of othCovers) winCovers.add(id);
+          winner.covers = Array.from(winCovers);
+          changed = true;
+        } else if ((Number(other.amount) || 0) > (Number(winner.amount) || 0)) {
+          winner.amount = roundMoney(Number(other.amount) || 0);
+          if (othMap) { winMap = { ...othMap }; winner.coverMap = winMap; winner.covers = Object.keys(winMap); winCovers = new Set(winner.covers); }
+          else if (othCovers && othCovers.length > 0) { winCovers = new Set(othCovers); winner.covers = Array.from(winCovers); }
+          changed = true;
+        }
+        // Write a strictly-newer tombstone for every superseded rollup ID so re-merging on the other phone stays exact!
+        entries.push({ ...other, deleted: true, deletedAt: winIso, updatedAt: winIso });
+        changed = true;
+      }
+      if (changed) winner.updatedAt = winIso;
+      entries.push(winner);
+    }
     const s = { ...lSet };
     // v19.5: shop profile — this phone's values first, fill what is missing from the file
     for (const k of ["ownerName", "shopPlace"]) if (!cleanProfileText(s[k]) && cleanProfileText(iSet[k])) s[k] = cleanProfileText(iSet[k]);
@@ -6531,6 +6701,24 @@
       }
     }
     s.galla = gal;
+    // staffAttendance: merge per staffId + date (this phone wins on conflict)
+    const lAtt = normalizeAttendance(lSet.staffAttendance);
+    const iAtt = normalizeAttendance(iSet.staffAttendance);
+    for (const sid of Object.keys(iAtt)) {
+      if (!lAtt[sid]) lAtt[sid] = {};
+      for (const dt of Object.keys(iAtt[sid])) {
+        if (!lAtt[sid][dt]) lAtt[sid][dt] = iAtt[sid][dt];
+      }
+    }
+    s.staffAttendance = lAtt;
+    // upiDailyTotals: merge rolled-up totals safely (keep higher count/total if both exist)
+    const lUt = lSet.upiDailyTotals && typeof lSet.upiDailyTotals === "object" ? { ...lSet.upiDailyTotals } : {};
+    const iUt = iSet.upiDailyTotals && typeof iSet.upiDailyTotals === "object" ? iSet.upiDailyTotals : {};
+    for (const d of Object.keys(iUt)) {
+      if (!lUt[d]) lUt[d] = iUt[d];
+      else if ((Number(iUt[d].count) || 0) > (Number(lUt[d].count) || 0)) lUt[d] = iUt[d];
+    }
+    s.upiDailyTotals = lUt;
     // stock: counts + other phone's manual moves
     const stock = (Array.isArray(lSet.stock) ? lSet.stock : []).map((x) => ({ ...x }));
     const lMoveIds = new Set((Array.isArray(lSet.stockMoves) ? lSet.stockMoves : []).map((m) => m.id));
@@ -6769,7 +6957,9 @@
     AUDIT_MAX, auditDiff, makeAuditRecord, addAudit, gallaFigures, gallaDifference, gallaGet, gallaSet, gallaSummaryLines, GALLA_TEXT,
     rollingSummary, normalizeSuppliers, normalizeSupplierTx, addSupplier, addSupplierTx, removeSupplierTx, removeSupplier, supplierBalances,
     supplierTotalDue, supplierPaymentExpense, setMinAlert, isLowStock, estimateUnitCost, wasteStock, wasteMoves, removeWasteMove,
-    COMBO_MAX, normalizeCombos, comboTotal, migrateV11,
+    COMBO_MAX, normalizeCombos, comboTotal,
+    normalizeAttendance, nextAttendanceMark, attendanceMonthStats,
+    parseUpiSms, planUpiClear30, migrateV11,
     parseTamilNumber,
     VOICE_CONFIRM_ABOVE,
     parseUtterance,
