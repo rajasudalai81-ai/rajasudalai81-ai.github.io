@@ -2378,6 +2378,21 @@ html[data-theme="dark"] .pay-split-bar .ps-all.on { border-color: var(--ink); bo
 .wa-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--surface, #fff); color: #15803D; border: 1.5px solid rgba(22,163,74,.45); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .wa-chip:active { transform: scale(.96); }
 html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128,.45); }
+/* Prevent right-edge clipping at 320px and keep Type/Fast/Size visible above bottom nav at 640px height */
+.head-row2 { flex-wrap: wrap !important; row-gap: 6px; }
+@media (max-width: 345px) {
+  .head-row2 { gap: 4px !important; }
+  .head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 4px 7px !important; font-size: 10px !important; }
+}
+@media (max-height: 700px) {
+  .pay-split-bar { margin: 4px 0 2px !important; gap: 5px !important; }
+  .pay-split-bar .ps-btn { padding: 5px 4px !important; gap: 1px !important; border-radius: 12px !important; }
+  .pay-split-bar .ps-val { font-size: 13.5px !important; }
+  .totals.p6 .hero { padding: 10px 12px !important; }
+  .totals.p6 .hero .v { font-size: 28px !important; }
+  body.simple .voice-zone { gap: 6px !important; }
+  body.simple .mic-btn { width: 104px !important; height: 104px !important; }
+}
 </style>
 </head>
 <body>
