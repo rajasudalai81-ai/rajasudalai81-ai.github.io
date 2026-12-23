@@ -3453,8 +3453,8 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(dockCssMatch && Number(dockCssMatch[1]) < 20, "custom-mic-ux dock z-index sits below backdrop (20) and sheets (25)");
   assert(!/layout-dock #todayTop #btnCustomize \{[^}]*position:\s*fixed/.test(srcC), "custom-mic-ux #btnCustomize is inside dock row, not fixed");
   assert(!/layout-dock #todayTop \.mic-giant \.en \{[^}]*display:\s*none/.test(srcC), "custom-mic-ux dock mode keeps English sub-label under mic");
-  const cuSlice = srcC.slice(srcC.indexOf('id="customSheet"'), srcC.indexOf('id="toast"'));
-  assert(!/class="cu-label">(?!.*bi)/.test(cuSlice) && (cuSlice.match(/class="cu-label bi"/g) || []).length === 4, "custom-mic-ux all 4 #customSheet labels carry .bi wrapper");
+  const cuSlice = srcC.slice(srcC.indexOf('id="customSheet"'), srcC.indexOf('id="netSheet"'));
+  assert(!/class="cu-label">(?!.*bi)/.test(cuSlice) && (cuSlice.match(/class="cu-label bi"/g) || []).length === 5, "custom-mic-ux all 5 #customSheet labels carry .bi wrapper");
   assert((cuSlice.match(/data-(micsize|layout|txtsize|defpay)="[^"]+"><span class="bi"/g) || []).length === 9, "custom-mic-ux all 9 #customSheet option buttons carry .bi wrapper");
 }
 
@@ -3509,6 +3509,39 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(L.isDailyBackupRemindDue(s0_0030, 1, istMs(2026, 12, 23, 2, 0)) === true, "cutoff 0, remind 00:30 @02:00 -> true");
   assert(L.isDailyBackupRemindDue(s0_0030, 0, istMs(2026, 12, 23, 2, 0)) === false, "empty entries -> never reminds");
   assert(L.minutesSinceCutoff("00:30", 3) === 1290 && L.minutesSinceCutoff("00:30", 0) === 30, "minutesSinceCutoff math exact");
+}
+
+// ================= agy/offline-guide-wordfix: Offline chip, word fixes, Vivid colour mode, tap animations =================
+{
+  const fsO = require("fs");
+  const pathO = require("path");
+  const rootO = pathO.join(__dirname, "..");
+  const srcO = fsO.readFileSync(pathO.join(rootO, "index.src.html"), "utf8");
+  const appO = fsO.readFileSync(pathO.join(rootO, "app.js"), "utf8");
+  const i18nO = fsO.readFileSync(pathO.join(rootO, "i18n.js"), "utf8");
+  const LO = require("../logic.js");
+
+  for (const id of ["netChip", "netSheet", "netStatusBar", "wordFixBox", "wfWrong", "wfRight", "wfAdd", "wfList", "cuVivid"])
+    assert(srcO.includes('id="' + id + '"'), "offline-guide-wordfix markup has #" + id);
+  assert(srcO.includes("@keyframes tapPop") && srcO.includes("@keyframes netPulse"), "offline-guide-wordfix defines tap & pulse animations");
+  assert(srcO.includes('html[data-vivid="on"]'), "offline-guide-wordfix defines vibrant colour mode styles");
+  assert(/vividMode:\s*!!\(/.test(appO) && /wordFixes:\s*L\.normalizeWordFixes/.test(appO), "offline-guide-wordfix persists vividMode and wordFixes in loadStore");
+  // Pure word-fix behaviour tests (Tamil, English, Hindi, token boundary safety, deduplication)
+  const fixes = LO.normalizeWordFixes([
+    { from: "தி", to: "டீ" },
+    { from: "chai", to: "tea" },
+    { from: "CHAI", to: "coffee" },
+    { from: "same", to: "SAME" },
+    { from: "चाय", to: "कॉफी" },
+    { from: "", to: "x" }
+  ]);
+  assertEqual(fixes.length, 3, "normalizeWordFixes dedupes & ignores blank/self pairs");
+  assertEqual(LO.applyWordFixes("2 தி 40", fixes), "2 டீ 40", "applyWordFixes fixes Tamil token");
+  assertEqual(LO.applyWordFixes("chai 30 teacher 50", fixes), "tea 30 teacher 50", "applyWordFixes respects word boundaries");
+  assertEqual(LO.applyWordFixes("चाय, 20", fixes), "कॉफी, 20", "applyWordFixes fixes Devanagari token with punctuation");
+  assertEqual(LO.applyWordFixes("2 idli 30", []), "2 idli 30", "applyWordFixes no-op when empty");
+  for (const k of ["Offline status", "Online", "Offline", "Offline & word fixes", "Needs internet (only 3 things)", "Works 100% offline", "Word fixes (offline)", "Colour style", "Calm", "Vibrant"])
+    assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nO), "offline-guide-wordfix i18n hi/mr for: " + k);
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
