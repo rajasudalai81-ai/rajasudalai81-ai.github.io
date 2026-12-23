@@ -5753,7 +5753,7 @@
       || /\byou\s+(?:have\s+)?(?:paid|sent)\b/i.test(s)
       || /\b(?:paid|sent)\s+from\s+(?:your\s+)?(?:account|a\/?c|bank|wallet)\b/i.test(s);
     const toMatch = /\b(?:paid|sent)\b[^;]{0,40}\bto\b\s+([A-Za-z0-9./' ]{1,25})/i.exec(s);
-    const toIsIncoming = toMatch ? /^(?:you|your\b|me|my\b)/i.test(toMatch[1].trim()) : false;
+    const toIsIncoming = toMatch ? /^(?:you\b|your\b|me\b|my\b)/i.test(toMatch[1].trim()) : false;
     if (isOutgoingWord || (toMatch && !toIsIncoming)) {
       return { ok: false, reason: "outgoing-or-failed" };
     }
@@ -6612,7 +6612,42 @@
       else kept += 1;
     }
     // v18: a newer delete (tombstone) beats an older live copy and the other way round; on a tie the delete wins
-    const entries = mergeEntryLists(lEnt, iEnt);
+    const rawEntries = mergeEntryLists(lEnt, iEnt);
+    // Deduplicate same-date live UPI rollups so two devices archiving the same day never double-count on merge.
+    const rollupByDate = new Map();
+    const entries = [];
+    for (const e of rawEntries) {
+      if (e && !e.deleted && e.isUpiRollup && e.date) {
+        if (!rollupByDate.has(e.date)) rollupByDate.set(e.date, []);
+        rollupByDate.get(e.date).push(e);
+      } else {
+        entries.push(e);
+      }
+    }
+    for (const [, list] of rollupByDate.entries()) {
+      if (list.length === 1) { entries.push(list[0]); continue; }
+      list.sort((a, b) => entryStamp(b) - entryStamp(a) || String(a.id).localeCompare(String(b.id)));
+      let winner = { ...list[0] };
+      let winCovers = Array.isArray(winner.covers) ? new Set(winner.covers.filter(Boolean)) : null;
+      for (let idx = 1; idx < list.length; idx++) {
+        const other = list[idx];
+        const othCovers = Array.isArray(other.covers) ? other.covers.filter(Boolean) : null;
+        if (winCovers && othCovers && winCovers.size > 0 && othCovers.length > 0) {
+          const overlaps = othCovers.some((id) => winCovers.has(id));
+          if (!overlaps) {
+            winner.amount = roundMoney((Number(winner.amount) || 0) + (Number(other.amount) || 0));
+          } else if ((Number(other.amount) || 0) > (Number(winner.amount) || 0)) {
+            winner.amount = roundMoney(Number(other.amount) || 0);
+          }
+          for (const id of othCovers) winCovers.add(id);
+          winner.covers = Array.from(winCovers);
+        } else if ((Number(other.amount) || 0) > (Number(winner.amount) || 0)) {
+          winner.amount = roundMoney(Number(other.amount) || 0);
+          if (othCovers && othCovers.length > 0) { winCovers = new Set(othCovers); winner.covers = Array.from(winCovers); }
+        }
+      }
+      entries.push(winner);
+    }
     const s = { ...lSet };
     // v19.5: shop profile — this phone's values first, fill what is missing from the file
     for (const k of ["ownerName", "shopPlace"]) if (!cleanProfileText(s[k]) && cleanProfileText(iSet[k])) s[k] = cleanProfileText(iSet[k]);

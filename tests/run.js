@@ -3596,6 +3596,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(LS.parseUpiSms("Sent Rs.99 to Suresh").ok === false, "parseUpiSms rejects sent-to SMS");
   assert(LS.parseUpiSms("You paid Rs 100 to Ravi").ok === false, "parseUpiSms rejects 'you paid' SMS");
   assert(LS.parseUpiSms("Rs 200 sent from your account to Ravi").ok === false, "parseUpiSms rejects 'sent from your account' SMS");
+  assert(LS.parseUpiSms("Rs 80 sent to Meena").ok === false, "parseUpiSms rejects 'Rs 80 sent to Meena' (outgoing, not 'me')");
   // Legitimate incoming SMS with "to you" / "to your account" MUST be accepted
   const pInc1 = LS.parseUpiSms("Priya paid Rs 100 to you");
   assert(pInc1.ok && pInc1.amount === 100, "parseUpiSms accepts 'Priya paid Rs 100 to you'");
@@ -3633,6 +3634,51 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   const liveAfterDel = mergedRevived.entries.filter((e) => e && !e.deleted && e.date === "2026-11-10" && e.isUpiRollup);
   assertEqual(liveAfterDel.length, 1, "deleted old rollup tombstone does not drop new unique rollup");
   assertEqual(liveAfterDel[0].amount, 200, "unique rollup retains ₹200 after merging deleted old rollup");
+
+  // Two devices archiving the same day's UPI separately then merging: NO double-count!
+  const devA = {
+    entries: [
+      { id: "upi-rollup-2026-11-10-devA", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["e1", "e2"], createdAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const devB = {
+    entries: [
+      { id: "upi-rollup-2026-11-10-devB", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["e1", "e2"], createdAt: "2026-12-23T10:05:00.000Z", updatedAt: "2026-12-23T10:05:00.000Z" }
+    ],
+    settings: {}
+  };
+  const merged2Dev = LS.mergeBackups(devA, devB);
+  const live2Dev = merged2Dev.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-10");
+  assertEqual(live2Dev.length, 1, "two devices archiving same day merge to 1 rollup");
+  assertEqual(live2Dev[0].amount, 200, "two devices archiving same ₹200 day do NOT double-count to ₹400");
+
+  // Disjoint rollups from two devices combine cleanly (₹120 + ₹80 = ₹200)
+  const devADis = {
+    entries: [
+      { id: "upi-rollup-2026-11-11-a", type: "income", date: "2026-11-11", amount: 120, payMode: "upi", isUpiRollup: true, covers: ["x1"], updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const devBDis = {
+    entries: [
+      { id: "upi-rollup-2026-11-11-b", type: "income", date: "2026-11-11", amount: 80, payMode: "upi", isUpiRollup: true, covers: ["x2"], updatedAt: "2026-12-23T10:05:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedDis = LS.mergeBackups(devADis, devBDis);
+  const liveDis = mergedDis.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-11");
+  assertEqual(liveDis.length, 1, "disjoint same-day rollups merge to 1 rollup");
+  assertEqual(liveDis[0].amount, 200, "disjoint rollups sum cleanly (120 + 80 = 200)");
+
+  // Legacy rollups without covers keep single highest amount (never double-count)
+  const mergedLeg = LS.mergeBackups(
+    { entries: [{ id: "r1", type: "income", date: "2026-11-12", amount: 150, payMode: "upi", isUpiRollup: true, updatedAt: "2026-12-23T10:00:00.000Z" }], settings: {} },
+    { entries: [{ id: "r2", type: "income", date: "2026-11-12", amount: 200, payMode: "upi", isUpiRollup: true, updatedAt: "2026-12-23T10:05:00.000Z" }], settings: {} }
+  );
+  const liveLeg = mergedLeg.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-12");
+  assertEqual(liveLeg.length, 1, "legacy rollups without covers merge to 1 rollup");
+  assertEqual(liveLeg[0].amount, 200, "legacy rollups keep single highest amount (200)");
 
   // addCombo blocks discount >= combo gross total
   assert(/if\s*\(netTotal\s*<=\s*0\)/.test(appS), "addCombo blocks zero or negative discounted combo total");

@@ -6940,18 +6940,29 @@
           // Keep full tombstones (including updatedAt) so backup merges never resurrect cleared entries,
           // and add/update a live rollup entry per day (unique id for new rollups so deleted old rollups never drop newer ones!).
           const keptEntries = [];
+          const coveredByDate = {};
           for (const e of state.entries || []) {
-            if (drop.has(e.id)) state.tombs = (state.tombs || []).concat([{ ...e, deleted: true, deletedAt: nowIso, updatedAt: nowIso }]);
-            else keptEntries.push(e);
+            if (drop.has(e.id)) {
+              state.tombs = (state.tombs || []).concat([{ ...e, deleted: true, deletedAt: nowIso, updatedAt: nowIso }]);
+              if (e.date) {
+                if (!coveredByDate[e.date]) coveredByDate[e.date] = [];
+                coveredByDate[e.date].push(e.id);
+              }
+            } else {
+              keptEntries.push(e);
+            }
           }
           for (const d of Object.keys(plan.byDate || {})) {
             const info = plan.byDate[d];
+            const addedIds = coveredByDate[d] || [];
             const prevIdx = keptEntries.findIndex((x) => x && !x.deleted && x.isUpiRollup && x.date === d);
             if (prevIdx >= 0) {
-              keptEntries[prevIdx] = { ...keptEntries[prevIdx], amount: L.roundMoney((Number(keptEntries[prevIdx].amount) || 0) + info.total), updatedAt: nowIso };
+              const prev = keptEntries[prevIdx];
+              const mergedCovers = Array.from(new Set([].concat(Array.isArray(prev.covers) ? prev.covers : [], addedIds)));
+              keptEntries[prevIdx] = { ...prev, amount: L.roundMoney((Number(prev.amount) || 0) + info.total), covers: mergedCovers, updatedAt: nowIso };
             } else {
               const rid = "upi-rollup-" + d + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
+              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, covers: addedIds, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
             }
           }
           state.entries = keptEntries;
