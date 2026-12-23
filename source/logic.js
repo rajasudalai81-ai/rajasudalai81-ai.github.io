@@ -2893,6 +2893,8 @@
     if (idx === -1) return { ok: false, errors: ["not-found"] };
     const merged = normalizeStaffMember({ ...items[idx], ...(patch || {}), id }, idx);
     if (!merged.name) return { ok: false, errors: ["name"] };
+    const same = items.find((x) => x.id !== id && nameKey(x.name) === nameKey(merged.name));
+    if (same) return { ok: false, errors: ["dupe"], existing: same };
     items[idx] = merged;
     return { ok: true, staff: items, member: merged };
   }
@@ -5742,15 +5744,19 @@
     return Math.max(0, roundMoney(sum - disc));
   }
 
-  /** Parse common Indian PhonePe / GPay / Paytm / BHIM / Bank credit SMS or notification text (offline). */
+  /** Parse common Indian PhonePe / GPay / Paytm / BHIM / Bank credit SMS or notification text (offline).
+   *  Rejects outgoing/debit/failed/pending SMS so expenses are never logged as income. */
   function parseUpiSms(text) {
     const s = String(text || "").replace(/\s+/g, " ").trim();
-    if (!s) return { ok: false };
+    if (!s) return { ok: false, reason: "empty" };
+    if (/\b(debited|debit|withdrawn|failed|declined|unsuccessful|pending|reversed|cancelled|canceled)\b/i.test(s) || /\b(paid|sent)\b[^;]{0,40}\bto\b/i.test(s)) {
+      return { ok: false, reason: "outgoing-or-failed" };
+    }
     const amtM = /(?:₹|rs\.?|inr|credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s);
-    if (!amtM) return { ok: false };
+    if (!amtM) return { ok: false, reason: "no-amount" };
     const cleanNum = amtM[1].replace(/,/g, "");
     const amount = roundMoney(Number(cleanNum));
-    if (!amount || amount <= 0 || Number.isNaN(amount)) return { ok: false };
+    if (!amount || amount <= 0 || Number.isNaN(amount)) return { ok: false, reason: "bad-amount" };
     let who = "";
     const whoM = /(?:from|by)\s+(?:vpa\s+)?([A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F ]{2,42}?)(?:\s+(?:via|on|to|at|ref|upi|utr|txn|using|in\s+your|into|avbl|bal)\b|[.,;]|$)/i.exec(s);
     if (whoM) who = whoM[1].replace(/@[A-Za-z0-9]+$/, "").replace(/[.\-_]+/g, " ").trim();
@@ -5762,7 +5768,7 @@
     return { ok: true, amount, who: who.slice(0, 48), time: timeM ? timeM[1].toUpperCase() : "" };
   }
 
-  /** Safely plan rolling up UPI entries older than keepDays (default 30) into dailyTotals before clearing raw rows. */
+  /** Safely plan rolling up UPI entries older than keepDays (default 30) into 1 rollup income entry per day + tombstones. */
   function planUpiClear30(entries, dailyTotals, todayStr, keepDays) {
     const days = Math.max(1, Number(keepDays) || 30);
     const todayMs = Date.parse((todayStr || todayISO()) + "T00:00:00Z");
@@ -5776,17 +5782,21 @@
       }
     }
     const removeIds = [];
+    const byDate = {};
     let freedBytes = 0;
     for (const e of entries || []) {
-      if (!e || e.deleted || e.type !== "income" || payModeOf(e) !== "upi") continue;
+      if (!e || e.deleted || e.type !== "income" || e.isUpiRollup || payModeOf(e) !== "upi") continue;
       const d = String(e.date || "").slice(0, 10);
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= cutoffDate) continue;
       removeIds.push(e.id);
       freedBytes += JSON.stringify(e).length;
       const prev = nextDaily[d] || { count: 0, total: 0 };
       nextDaily[d] = { count: prev.count + 1, total: roundMoney(prev.total + (Number(e.amount) || 0)) };
+      if (!byDate[d]) byDate[d] = { count: 0, total: 0 };
+      byDate[d].count += 1;
+      byDate[d].total = roundMoney(byDate[d].total + (Number(e.amount) || 0));
     }
-    return { cutoffDate, removeIds, olderCount: removeIds.length, nextDailyTotals: nextDaily, freedBytes };
+    return { cutoffDate, removeIds, olderCount: removeIds.length, nextDailyTotals: nextDaily, byDate, freedBytes };
   }
 
   /** Fill in the v11 settings fields (migration). Never touches entries. */
@@ -6626,6 +6636,24 @@
       }
     }
     s.galla = gal;
+    // staffAttendance: merge per staffId + date (this phone wins on conflict)
+    const lAtt = normalizeAttendance(lSet.staffAttendance);
+    const iAtt = normalizeAttendance(iSet.staffAttendance);
+    for (const sid of Object.keys(iAtt)) {
+      if (!lAtt[sid]) lAtt[sid] = {};
+      for (const dt of Object.keys(iAtt[sid])) {
+        if (!lAtt[sid][dt]) lAtt[sid][dt] = iAtt[sid][dt];
+      }
+    }
+    s.staffAttendance = lAtt;
+    // upiDailyTotals: merge rolled-up totals safely (keep higher count/total if both exist)
+    const lUt = lSet.upiDailyTotals && typeof lSet.upiDailyTotals === "object" ? { ...lSet.upiDailyTotals } : {};
+    const iUt = iSet.upiDailyTotals && typeof iSet.upiDailyTotals === "object" ? iSet.upiDailyTotals : {};
+    for (const d of Object.keys(iUt)) {
+      if (!lUt[d]) lUt[d] = iUt[d];
+      else if ((Number(iUt[d].count) || 0) > (Number(lUt[d].count) || 0)) lUt[d] = iUt[d];
+    }
+    s.upiDailyTotals = lUt;
     // stock: counts + other phone's manual moves
     const stock = (Array.isArray(lSet.stock) ? lSet.stock : []).map((x) => ({ ...x }));
     const lMoveIds = new Set((Array.isArray(lSet.stockMoves) ? lSet.stockMoves : []).map((m) => m.id));

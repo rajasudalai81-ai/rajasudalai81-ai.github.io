@@ -2249,7 +2249,7 @@
     document.getElementById("setDevice").value = state.settings.deviceName || "";
     fillCutoffSelect();
     renderStorage();
-    state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
+    state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", discount: c.discount || 0, lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
     renderComboEditor();
     renderPeopleSettings();
     document.getElementById("auditList").hidden = true;
@@ -3633,33 +3633,37 @@
       return { line, m, price, gross };
     }).filter(Boolean);
     if (!lineItems.length) { toast(S("முதலில் விலையை அமைப்புகளில் போடவும்", "Set a price in Settings first")); return; }
-    // Apply combo discount cleanly to the largest line item so totals & undo stay exact without negative entries.
-    let discIdx = -1;
+    // If combo has a discount, save ONE atomic net-priced entry so saved total always equals comboTotal (zero ₹0 lines, +/− preserves discount!).
     if (remainingDisc > 0) {
-      let best = -1;
-      lineItems.forEach((it, idx) => { if (it.gross > best) { best = it.gross; discIdx = idx; } });
-    }
-    for (let idx = 0; idx < lineItems.length; idx++) {
-      const { line, m, price, gross } = lineItems[idx];
-      const name = m.nameTa || m.nameEn;
-      const cut = idx === discIdx ? Math.min(gross, remainingDisc) : 0;
-      const finalAmt = L.roundMoney(gross - cut);
-      if (cut > 0) {
-        const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: finalAmt, payMode: pm, note: comboName(c) + " (−₹" + cut + ")" });
-        if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
-        continue;
-      }
-      const existing = led.all().find((e) =>
-        e.date === state.date && e.type === "income" && e.item === name && e.unitPrice === price &&
-        L.payModeOf(e) === pm && !e.creditPaid && Number(e.amount) >= 0 && !e.note);
-      if (existing) {
-        const prev = { qty: existing.qty, amount: existing.amount, unitPrice: existing.unitPrice, unit: existing.unit };
-        const qty = (existing.qty || 1) + line.qty;
-        const res = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
-        if (res.ok) { actions.push({ kind: "revert", id: existing.id, prev }); ids.push(existing.id); }
-      } else {
-        const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: finalAmt, payMode: pm });
-        if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+      const netTotal = L.comboTotal(c, state.settings.menu);
+      const res = led.add({
+        type: "income",
+        date: state.date,
+        item: comboName(c),
+        qty: 1,
+        unit: "எண்ணிக்கை",
+        unitPrice: netTotal,
+        amount: netTotal,
+        payMode: pm,
+        comboDiscount: remainingDisc,
+        note: lineItems.map((it) => (it.line.qty > 1 ? it.line.qty + " " : "") + (it.m.nameTa || it.m.nameEn)).join(" + ") + " (−₹" + remainingDisc + ")"
+      });
+      if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+    } else {
+      for (const { line, m, price, gross } of lineItems) {
+        const name = m.nameTa || m.nameEn;
+        const existing = led.all().find((e) =>
+          e.date === state.date && e.type === "income" && e.item === name && e.unitPrice === price &&
+          L.payModeOf(e) === pm && !e.creditPaid && Number(e.amount) >= 0 && !e.note);
+        if (existing) {
+          const prev = { qty: existing.qty, amount: existing.amount, unitPrice: existing.unitPrice, unit: existing.unit };
+          const qty = (existing.qty || 1) + line.qty;
+          const res = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
+          if (res.ok) { actions.push({ kind: "revert", id: existing.id, prev }); ids.push(existing.id); }
+        } else {
+          const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: gross, payMode: pm });
+          if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+        }
       }
     }
     if (!actions.length) { toast(S("முதலில் விலையை அமைப்புகளில் போடவும்", "Set a price in Settings first")); return; }
@@ -6863,6 +6867,7 @@
       const btn = e.target.closest("[data-caldate]");
       if (!btn || !state.calStaffId) return;
       const iso = btn.getAttribute("data-caldate");
+      if (iso > L.todayISO()) { toast(S("எதிர்கால தேதியில் குறிக்க முடியாது", "Cannot mark future dates")); return; }
       const all = L.normalizeAttendance(state.settings.staffAttendance);
       if (!all[state.calStaffId]) all[state.calStaffId] = {};
       const next = L.nextAttendanceMark(all[state.calStaffId][iso] || "");
@@ -6885,12 +6890,22 @@
       const saveBtn = document.getElementById("upiPasteSave");
       if (!parsed.ok) {
         state.upiParsedDraft = null;
-        if (prev) { prev.hidden = false; prev.textContent = S("தொகை புரியவில்லை — SMS-ஐச் சரிபார்க்கவும்", "Could not read amount — check the pasted SMS"); }
+        if (prev) {
+          prev.hidden = false;
+          prev.textContent = parsed.reason === "outgoing-or-failed"
+            ? S("இது செலவு / தோல்வியுற்ற SMS — வரவாக சேமிக்கப்படவில்லை", "Outgoing or failed payment SMS — not logged as income")
+            : S("தொகை புரியவில்லை — SMS-ஐச் சரிபார்க்கவும்", "Could not read amount — check the pasted SMS");
+        }
         if (saveBtn) saveBtn.hidden = true;
         return;
       }
       state.upiParsedDraft = parsed;
-      if (prev) { prev.hidden = false; prev.textContent = `₹${parsed.amount} · ${parsed.who || "UPI"}${parsed.time ? " · " + parsed.time : ""}`; }
+      const targetDate = state.date || L.todayISO();
+      const dupe = (state.entries || []).find((e) => e && !e.deleted && e.type === "income" && L.payModeOf(e) === "upi" && e.date === targetDate && Number(e.amount) === Number(parsed.amount));
+      if (prev) {
+        prev.hidden = false;
+        prev.textContent = `₹${parsed.amount} · ${parsed.who || "UPI"}${parsed.time ? " · " + parsed.time : ""}` + (dupe ? " — ⚠️ " + S("இதே தொகையில் ஏற்கெனவே UPI பதிவு உள்ளது", "Possible duplicate: same ₹ UPI entry exists today") : "");
+      }
       if (saveBtn) saveBtn.hidden = false;
     });
     on("upiPasteSave", () => {
@@ -6918,12 +6933,29 @@
         { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
         { html: H("ஆம், நீக்கு", "Yes, clear"), cls: "danger", fn: () => {
           const drop = new Set(plan.removeIds);
-          state.entries = (state.entries || []).filter((e) => !drop.has(e.id));
+          const nowIso = new Date().toISOString();
+          // Keep tombstones so backup merges never resurrect cleared entries, and add 1 rollup entry per day so reports/totals stay exact!
+          const keptEntries = [];
+          for (const e of state.entries || []) {
+            if (drop.has(e.id)) state.tombs = (state.tombs || []).concat([{ id: e.id, deleted: true, deletedAt: nowIso }]);
+            else keptEntries.push(e);
+          }
+          for (const d of Object.keys(plan.byDate || {})) {
+            const info = plan.byDate[d];
+            const rid = "upi-rollup-" + d;
+            const prevIdx = keptEntries.findIndex((x) => x.id === rid);
+            if (prevIdx >= 0) {
+              keptEntries[prevIdx] = { ...keptEntries[prevIdx], amount: L.roundMoney((Number(keptEntries[prevIdx].amount) || 0) + info.total), updatedAt: nowIso };
+            } else {
+              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, createdAt: nowIso, note: info.count + " entries" });
+            }
+          }
+          state.entries = keptEntries;
           state.settings.upiDailyTotals = plan.nextDailyTotals;
           saveStore();
           render();
           renderUpiFolder();
-          toast(S("பழைய UPI பதிவுகள் நீக்கப்பட்டன ✓", "Old UPI entries cleared ✓"));
+          toast(S("பழைய UPI பதிவுகள் சுருக்கப்பட்டன ✓", "Old UPI entries archived into daily totals ✓"));
         } }
       ], { stack: true });
     });

@@ -3590,6 +3590,30 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   const p3 = LS.parseUpiSms("Paid ₹80 by Karthik");
   assert(p3.ok && p3.amount === 80 && p3.who === "Karthik", "parseUpiSms ₹ symbol");
   assert(LS.parseUpiSms("hello world no money").ok === false, "parseUpiSms rejects junk");
+  assert(LS.parseUpiSms("Rs.250 debited from your account to Ravi").ok === false, "parseUpiSms rejects debited SMS");
+  assert(LS.parseUpiSms("Paid ₹120 to Tea Shop via PhonePe").ok === false, "parseUpiSms rejects outgoing paid-to SMS");
+  assert(LS.parseUpiSms("Payment of Rs.500 failed due to bank error").ok === false, "parseUpiSms rejects failed SMS");
+  assert(LS.parseUpiSms("Sent Rs.99 to Suresh").ok === false, "parseUpiSms rejects sent-to SMS");
+
+  // editStaff duplicate check
+  const st2 = LS.addStaff(stRes.staff, { name: "Kumar", dailyWage: 400 });
+  const badEdit = LS.editStaff(st2.staff, st2.member.id, { name: "Ravi" });
+  assert(!badEdit.ok && badEdit.errors[0] === "dupe", "editStaff rejects renaming to duplicate staff name");
+
+  // mergeBackups preserves staffAttendance & upiDailyTotals
+  const mgAtt = LS.mergeBackups(
+    { entries: [], settings: { staffAttendance: { s1: { "2026-12-01": "P" } }, upiDailyTotals: { "2026-11-01": { count: 2, total: 100 } } } },
+    { entries: [], settings: { staffAttendance: { s1: { "2026-12-02": "H" }, s2: { "2026-12-01": "A" } }, upiDailyTotals: { "2026-11-01": { count: 5, total: 250 }, "2026-11-02": { count: 1, total: 50 } } } }
+  );
+  assertEqual(mgAtt.settings.staffAttendance.s1["2026-12-01"], "P", "mergeBackups keeps local attendance");
+  assertEqual(mgAtt.settings.staffAttendance.s1["2026-12-02"], "H", "mergeBackups adds incoming attendance");
+  assertEqual(mgAtt.settings.staffAttendance.s2["2026-12-01"], "A", "mergeBackups adds other staff attendance");
+  assertEqual(mgAtt.settings.upiDailyTotals["2026-11-01"].total, 250, "mergeBackups keeps higher upiDailyTotals");
+  assertEqual(mgAtt.settings.upiDailyTotals["2026-11-02"].total, 50, "mergeBackups adds incoming upiDailyTotals");
+
+  // openSettings preserves comboDraft discount & #staffIdLast4 allows pasting >4 chars
+  assert(/state\.comboDraft = .*discount:\s*c\.discount \|\| 0/.test(appS), "openSettings preserves discount in comboDraft");
+  assert(srcS.includes('id="staffIdLast4" inputmode="numeric" maxlength="20"'), "staffIdLast4 allows pasting full ID to slice last 4");
 
   // Safe 30-day UPI clear rollup
   const mix = [
