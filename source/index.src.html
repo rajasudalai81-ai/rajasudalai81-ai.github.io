@@ -2393,16 +2393,20 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
 #filterBar button, #clearPayFilter, #clearFilter { display: inline-flex !important; flex-direction: row !important; align-items: center !important; gap: 5px !important; padding: 6px 11px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 700 !important; line-height: 1.2 !important; color: #FFFFFF !important; }
 #filterBar button .en, #clearPayFilter .en, #clearFilter .en { color: rgba(255,255,255,0.92) !important; font-size: 10px !important; display: inline !important; margin-left: 3px !important; }
 @media (max-height: 700px) {
+  .head { padding-top: 6px !important; padding-bottom: 4px !important; }
   .head-row2 { margin-top: 2px !important; }
-  .totals.p6 .hero { padding: 9px 12px !important; }
-  .totals.p6 .hero .v { font-size: 26px !important; }
-  .totals.p6 .hero .stats { margin-top: 6px !important; padding: 6px 4px !important; }
-  .pay-split-bar { margin: 4px 0 2px !important; gap: 5px !important; }
-  .pay-split-bar .ps-btn { padding: 4px 4px !important; gap: 1px !important; border-radius: 12px !important; }
-  .pay-split-bar .ps-val { font-size: 13px !important; }
-  body.simple .voice-zone { gap: 5px !important; padding-top: 2px !important; }
-  body.simple #micBig, body.simple #micBig.mic-giant { width: 102px !important; height: 102px !important; min-height: 102px !important; }
-  body.simple .quick-row { margin-top: 2px !important; }
+  .totals.p6 .hero { padding: 7px 11px !important; }
+  .totals.p6 .hero .v { font-size: 24px !important; margin: 1px 0 !important; }
+  .totals.p6 .hero .stats { margin-top: 4px !important; padding: 5px 4px !important; }
+  .pay-split-bar { margin: 3px 0 1px !important; gap: 5px !important; }
+  .pay-split-bar .ps-btn { padding: 3px 4px !important; gap: 1px !important; border-radius: 11px !important; }
+  .pay-split-bar .ps-val { font-size: 12.5px !important; }
+  body.simple .voice-zone { gap: 3px !important; padding-top: 0 !important; margin-top: 2px !important; }
+  body.simple:not(.lay-dock) #micBig.mic-lg, body.simple:not(.lay-dock) #micBig.mic-giant { width: 100px !important; height: 100px !important; min-height: 0 !important; aspect-ratio: 1 / 1; }
+  body.simple #micBig { aspect-ratio: 1 / 1; }
+  body.simple .say-hint { margin: 0 !important; line-height: 1.15 !important; }
+  body.simple .quick-row { margin-top: 2px !important; gap: 6px !important; }
+  body.simple .quick-row .qbtn, body.simple .quick-row button { padding-top: 4px !important; padding-bottom: 4px !important; }
 }
 </style>
 </head>
