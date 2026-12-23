@@ -261,6 +261,8 @@
       textSize: parsed && parsed.textSize === "big" ? "big" : "normal",
       vividMode: !!(parsed && parsed.vividMode === true),
       wordFixes: L.normalizeWordFixes(parsed && parsed.wordFixes),
+      staffAttendance: L.normalizeAttendance(parsed && parsed.staffAttendance),
+      upiDailyTotals: parsed && parsed.upiDailyTotals && typeof parsed.upiDailyTotals === "object" ? parsed.upiDailyTotals : {},
       suppliers: parsed && parsed.suppliers,
       supplierTx: parsed && parsed.supplierTx,
       combos: parsed && parsed.combos,
@@ -2247,7 +2249,7 @@
     document.getElementById("setDevice").value = state.settings.deviceName || "";
     fillCutoffSelect();
     renderStorage();
-    state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
+    state.comboDraft = L.normalizeCombos(state.settings.combos, state.settings.menu).map((c) => ({ id: c.id, name: c.name || "", discount: c.discount || 0, lines: c.lines.map((l) => ({ menuId: l.menuId, qty: l.qty })) }));
     renderComboEditor();
     renderPeopleSettings();
     document.getElementById("auditList").hidden = true;
@@ -2512,13 +2514,25 @@
       const unpaidBtns = (state.settings.wages || []).filter((r) => (w.ids || [w.id]).indexOf(r.staffId) !== -1 && !r.paid && r.kind !== "advance").map((r) =>
         `<button type="button" data-payunpaid="${escapeHtml(r.id)}">${H("பாக்கி செலுத்து", "Pay due")} ${formatMoney(r.amount)}</button>`
       ).join("");
+      const bioParts = [];
+      if (w.phone) bioParts.push("📞 " + escapeHtml(w.phone));
+      if (w.idLast4) bioParts.push("ID ••••" + escapeHtml(w.idLast4));
+      if (w.address) bioParts.push("📍 " + escapeHtml(w.address));
+      if (w.emergency) bioParts.push("🆘 " + escapeHtml(w.emergency));
+      const ym = String(state.date || L.todayISO()).slice(0, 7);
+      const att = L.attendanceMonthStats(state.settings.staffAttendance, w.id, ym, w.dailyWage);
+      const attLine = att.payableDays > 0 ? `<div class="staff-bio">${escapeHtml(S("இந்த மாதம்", "This month"))}: <b>${att.payableDays}</b> ${escapeHtml(S("நாட்கள்", "days"))} (${att.present}✓ · ${att.half}½ · ${att.absent}✗)${w.dailyWage ? " · " + formatMoney(att.payableAmount) : ""}</div>` : "";
       return `<div class="staff-item">
         <div style="flex:1">
           <strong>${escapeHtml(w.name)}</strong>
+          ${bioParts.length ? `<div class="staff-bio">${bioParts.join(" · ")}</div>` : ""}
           <div class="help">${escapeHtml(S("தினம்", "Daily"))} ${formatMoney(w.dailyWage)} · ${escapeHtml(S("வாரம்", "Weekly"))} ${formatMoney(w.weeklyWage || 0)}</div>
+          ${attLine}
           <div class="help">${escapeHtml(S("செலுத்திய கூலி", "Wages paid"))} ${formatMoney(w.wagesPaid)} · ${escapeHtml(S("முன்பணம்", "Advance"))} ${formatMoney(w.advances)}</div>
           <div style="font-weight:700;margin-top:4px">${escapeHtml(balLabel)}</div>
           <div class="shop-actions">
+            <button type="button" data-staff-att="${escapeHtml(w.id)}">${H("📅 வருகை", "Attendance")}</button>
+            <button type="button" data-staff-edit="${escapeHtml(w.id)}">${H("✏️ விவரம்", "Edit info")}</button>
             <button type="button" data-wage="daily" data-staff="${escapeHtml(w.id)}">${H("இன்றைய கூலி", "Daily wage")}</button>
             <button type="button" data-wage="weekly" data-staff="${escapeHtml(w.id)}">${H("வாரக் கூலி", "Weekly wage")}</button>
             <button type="button" data-wage="advance" data-staff="${escapeHtml(w.id)}">${H("முன்பணம்", "Advance")}</button>
@@ -2612,11 +2626,17 @@
   function submitStaffForm() {
     const err = document.getElementById("staffFormError");
     err.textContent = "";
-    const res = L.addStaff(state.settings.staff, {
+    const editId = String((document.getElementById("staffEditId") && document.getElementById("staffEditId").value) || "").trim();
+    const payload = {
       name: document.getElementById("staffName").value,
       dailyWage: L.parseTamilNumber(document.getElementById("staffDaily").value) || 0,
-      weeklyWage: L.parseTamilNumber(document.getElementById("staffWeekly").value) || 0
-    });
+      weeklyWage: L.parseTamilNumber(document.getElementById("staffWeekly").value) || 0,
+      phone: (document.getElementById("staffPhone") || {}).value || "",
+      idLast4: (document.getElementById("staffIdLast4") || {}).value || "",
+      address: (document.getElementById("staffAddress") || {}).value || "",
+      emergency: (document.getElementById("staffEmergency") || {}).value || ""
+    };
+    const res = editId ? L.editStaff(state.settings.staff, editId, payload) : L.addStaff(state.settings.staff, payload);
     if (!res.ok) {
       setMsg(err, res.errors && res.errors[0] === "dupe" ? S("இந்த நபர் ஏற்கெனவே பட்டியலில் உள்ளார்", "This person is already in the staff list") + ": " + res.existing.name : S("பெயரைப் போடவும்", "Enter a name"));
       return;
@@ -2624,9 +2644,9 @@
     state.settings.staff = res.staff;
     saveStore();
     document.getElementById("staffForm").hidden = true;
-    document.getElementById("staffName").value = "";
-    document.getElementById("staffDaily").value = "";
-    document.getElementById("staffWeekly").value = "";
+    for (const id of ["staffEditId", "staffName", "staffDaily", "staffWeekly", "staffPhone", "staffIdLast4", "staffAddress", "staffEmergency"]) {
+      const el = document.getElementById(id); if (el) el.value = "";
+    }
     render();
     toast(savedToast());
   }
@@ -3604,22 +3624,47 @@
     const actions = [];
     const ids = [];
     const pm = curPay();
-    for (const line of c.lines) {
+    let remainingDisc = Math.max(0, Number(c.discount) || 0);
+    const lineItems = c.lines.map((line) => {
       const m = (state.settings.menu || []).find((x) => x.id === line.menuId);
-      if (!m || !Number(m.price)) continue;
+      if (!m || !Number(m.price)) return null;
       const price = Number(m.price);
-      const name = m.nameTa || m.nameEn;
-      const existing = led.all().find((e) =>
-        e.date === state.date && e.type === "income" && e.item === name && e.unitPrice === price &&
-        L.payModeOf(e) === pm && !e.creditPaid && Number(e.amount) >= 0);
-      if (existing) {
-        const prev = { qty: existing.qty, amount: existing.amount, unitPrice: existing.unitPrice, unit: existing.unit };
-        const qty = (existing.qty || 1) + line.qty;
-        const res = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
-        if (res.ok) { actions.push({ kind: "revert", id: existing.id, prev }); ids.push(existing.id); }
-      } else {
-        const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: L.roundMoney(line.qty * price), payMode: pm });
-        if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+      const gross = L.roundMoney(line.qty * price);
+      return { line, m, price, gross };
+    }).filter(Boolean);
+    if (!lineItems.length) { toast(S("முதலில் விலையை அமைப்புகளில் போடவும்", "Set a price in Settings first")); return; }
+    // If combo has a discount, save ONE atomic net-priced entry so saved total always equals comboTotal (zero ₹0 lines, +/− preserves discount!).
+    if (remainingDisc > 0) {
+      const netTotal = L.comboTotal(c, state.settings.menu);
+      if (netTotal <= 0) { toast(S("தள்ளுபடி காம்போ தொகையை விட அதிகம்", "Discount cannot equal or exceed combo total")); return; }
+      const res = led.add({
+        type: "income",
+        date: state.date,
+        item: comboName(c),
+        qty: 1,
+        unit: "எண்ணிக்கை",
+        unitPrice: netTotal,
+        amount: netTotal,
+        payMode: pm,
+        comboDiscount: remainingDisc,
+        note: lineItems.map((it) => (it.line.qty > 1 ? it.line.qty + " " : "") + (it.m.nameTa || it.m.nameEn)).join(" + ") + " (−₹" + remainingDisc + ")"
+      });
+      if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+    } else {
+      for (const { line, m, price, gross } of lineItems) {
+        const name = m.nameTa || m.nameEn;
+        const existing = led.all().find((e) =>
+          e.date === state.date && e.type === "income" && e.item === name && e.unitPrice === price &&
+          L.payModeOf(e) === pm && !e.creditPaid && Number(e.amount) >= 0 && !e.note);
+        if (existing) {
+          const prev = { qty: existing.qty, amount: existing.amount, unitPrice: existing.unitPrice, unit: existing.unit };
+          const qty = (existing.qty || 1) + line.qty;
+          const res = led.edit(existing.id, { qty, amount: L.roundMoney(qty * price), unitPrice: price, unit: m.unit });
+          if (res.ok) { actions.push({ kind: "revert", id: existing.id, prev }); ids.push(existing.id); }
+        } else {
+          const res = led.add({ type: "income", date: state.date, item: name, qty: line.qty, unit: m.unit || "எண்ணிக்கை", unitPrice: price, amount: gross, payMode: pm });
+          if (res.ok) { actions.push({ kind: "remove", id: res.entry.id }); ids.push(res.entry.id); }
+        }
       }
     }
     if (!actions.length) { toast(S("முதலில் விலையை அமைப்புகளில் போடவும்", "Set a price in Settings first")); return; }
@@ -3638,7 +3683,9 @@
       box.querySelectorAll(".cl-row").forEach((row) => {
         lines.push({ menuId: row.querySelector('[data-k="menu"]').value, qty: Number(row.querySelector('[data-k="qty"]').value) || 1 });
       });
-      out.push({ id: box.getAttribute("data-id"), name: box.querySelector(".cname").value.trim(), lines });
+      const discEl = box.querySelector(".cdisc");
+      const discount = discEl ? Math.max(0, Number(discEl.value) || 0) : 0;
+      out.push({ id: box.getAttribute("data-id"), name: box.querySelector(".cname").value.trim(), lines, discount });
     });
     return out;
   }
@@ -3653,6 +3700,7 @@
         <input data-k="qty" inputmode="numeric" value="${escapeHtml(String(l.qty || 1))}" aria-label="${escapeHtml(S("எண்ணிக்கை", "Count"))}">
         <button type="button" class="btn-del" data-clrm="${i}:${j}" aria-label="${escapeHtml(S("நீக்கு", "Remove"))}">🗑️</button>
       </div>`).join("")}
+      <div class="combo-disc-row"><span>${H("தள்ளுபடி (₹ குறை)", "Discount (₹ off)")}</span><input class="cdisc" inputmode="decimal" value="${escapeHtml(String(c.discount || 0))}" aria-label="${escapeHtml(S("காம்போ தள்ளுபடி", "Combo discount"))}"></div>
       <div class="modal-actions">
         <button type="button" class="ghost" data-cladd="${i}">${H("+ பொருள்", "+ Item")}</button>
         <button type="button" class="ghost" style="color:var(--t-9B1C1C;font-weight:700" data-cldel="${i}">${H("காம்போவை நீக்கு", "Remove combo")}</button>
@@ -6117,7 +6165,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["staffCalSheet", () => closeStaffCal()], ["upiFolderSheet", () => closeUpiFolder()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -6687,6 +6735,250 @@
     bindCustomSheet();
     bindFreeBackupFeedback();
     bindOfflineAndWordFixes();
+    bindStaffComboUpi();
+  }
+
+  /* ---------- v20.3 staff-combo-upi: 1-tap calendar attendance, staff biodata edit, UPI folder + SMS paste + safe 30-day clear ---------- */
+  function openStaffCal(staffId) {
+    const member = (state.settings.staff || []).find((s) => s.id === staffId);
+    if (!member) return;
+    state.calStaffId = staffId;
+    state.calYM = String(state.date || L.todayISO()).slice(0, 7);
+    renderStaffCal();
+    document.getElementById("staffCalSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeStaffCal() {
+    const el = document.getElementById("staffCalSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function shiftCalMonth(delta) {
+    const [y, m] = String(state.calYM || L.todayISO().slice(0, 7)).split("-").map(Number);
+    const d = new Date(y, (m - 1) + delta, 1);
+    state.calYM = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+    renderStaffCal();
+  }
+  function renderStaffCal() {
+    const member = (state.settings.staff || []).find((s) => s.id === state.calStaffId);
+    if (!member) return;
+    const ym = state.calYM || L.todayISO().slice(0, 7);
+    const [y, m] = ym.split("-").map(Number);
+    const titleEl = document.getElementById("staffCalTitle");
+    if (titleEl) titleEl.textContent = member.name + " — " + P("வருகை", "Attendance");
+    const mLabel = document.getElementById("calMonthLabel");
+    if (mLabel) mLabel.textContent = new Date(y, m - 1, 1).toLocaleString(curLang() === "ta" ? "ta-IN" : "en-IN", { month: "long", year: "numeric" });
+    const firstDow = new Date(y, m - 1, 1).getDay();
+    const daysInMonth = new Date(y, m, 0).getDate();
+    const map = (state.settings.staffAttendance && state.settings.staffAttendance[member.id]) || {};
+    const today = L.todayISO();
+    const markSym = { P: "✓", H: "½", A: "✗" };
+    let html = "";
+    for (let i = 0; i < firstDow; i++) html += `<span class="cal-day empty"></span>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = ym + "-" + String(d).padStart(2, "0");
+      const mk = map[iso] || "";
+      html += `<button type="button" class="cal-day${mk ? " m-" + mk : ""}${iso === today ? " today" : ""}" data-caldate="${iso}" aria-label="${iso} ${mk || "clear"}"><span>${d}</span><span class="cd-mark">${markSym[mk] || ""}</span></button>`;
+    }
+    document.getElementById("calGrid").innerHTML = html;
+    const st = L.attendanceMonthStats(state.settings.staffAttendance, member.id, ym, member.dailyWage);
+    document.getElementById("calSum").innerHTML = `
+      <div>${escapeHtml(S("முழு", "Present"))}<b>${st.present}</b></div>
+      <div>${escapeHtml(S("அரை", "Half"))}<b>${st.half}</b></div>
+      <div>${escapeHtml(S("இல்லை", "Absent"))}<b>${st.absent}</b></div>
+      <div>${escapeHtml(S("கூலி", "Pay"))}<b>${escapeHtml(formatMoney(st.payableAmount))}</b></div>`;
+  }
+  function openStaffEdit(staffId) {
+    const m = (state.settings.staff || []).find((s) => s.id === staffId);
+    if (!m) return;
+    document.getElementById("wageForm").hidden = true;
+    document.getElementById("staffForm").hidden = false;
+    document.getElementById("staffFormError").textContent = "";
+    document.getElementById("staffEditId").value = m.id;
+    document.getElementById("staffName").value = m.name || "";
+    document.getElementById("staffDaily").value = m.dailyWage ? String(m.dailyWage) : "";
+    document.getElementById("staffWeekly").value = m.weeklyWage ? String(m.weeklyWage) : "";
+    document.getElementById("staffPhone").value = m.phone || "";
+    document.getElementById("staffIdLast4").value = m.idLast4 || "";
+    document.getElementById("staffAddress").value = m.address || "";
+    document.getElementById("staffEmergency").value = m.emergency || "";
+    document.getElementById("staffName").focus();
+  }
+
+  function openUpiFolder() {
+    state.upiParsedDraft = null;
+    const p = document.getElementById("upiPastePreview"); if (p) { p.hidden = true; p.textContent = ""; }
+    const sb = document.getElementById("upiPasteSave"); if (sb) sb.hidden = true;
+    renderUpiFolder();
+    document.getElementById("upiFolderSheet").hidden = false;
+    document.getElementById("backdrop").hidden = false;
+  }
+  function closeUpiFolder() {
+    const el = document.getElementById("upiFolderSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function renderUpiFolder() {
+    const q = String((document.getElementById("upiFolderSearch") || {}).value || "").trim().toLowerCase();
+    const allUpi = (state.entries || []).filter((e) => e && !e.deleted && e.type === "income" && L.payModeOf(e) === "upi");
+    const bytes = allUpi.reduce((s, e) => s + JSON.stringify(e).length, 0);
+    const plan = L.planUpiClear30(state.entries, state.settings.upiDailyTotals, L.todayISO(), 30);
+    const statEl = document.getElementById("upiFolderStats");
+    if (statEl) statEl.textContent = `${allUpi.length} ${S("UPI பதிவுகள்", "UPI entries")} · ~${(bytes / 1024).toFixed(1)} KB · ${plan.olderCount} ${S("30+ நாள் பழையது", "older than 30 days")}`;
+    const shown = allUpi
+      .filter((e) => !q || String(e.item || "").toLowerCase().includes(q) || String(e.note || "").toLowerCase().includes(q) || String(e.amount || "").includes(q) || String(e.date || "").includes(q))
+      .slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+      .slice(0, 120);
+    const listEl = document.getElementById("upiFolderList");
+    if (listEl) {
+      listEl.innerHTML = shown.length ? shown.map((e) => {
+        const who = e.item || e.note || "UPI";
+        let tStr = "";
+        if (e.createdAt) { try { tStr = new Date(e.createdAt).toLocaleTimeString("en-IN", { timeZone: "Asia/Calcutta", hour: "2-digit", minute: "2-digit" }); } catch (err) { tStr = ""; } }
+        const when = [e.date, tStr].filter(Boolean).join(" · ");
+        return `<div class="search-row" data-sdate="${escapeHtml(e.date || "")}"><div class="sr-main"><div class="sr-t">${escapeHtml(who)}</div><div class="sr-m">${escapeHtml(when)}</div></div><div class="sr-a in">+${escapeHtml(formatMoney(e.amount))}</div></div>`;
+      }).join("") : `<div class="help" style="padding:10px 2px">${escapeHtml(S("UPI பதிவு இல்லை.", "No UPI entries yet."))}</div>`;
+    }
+    const archKeys = Object.keys(state.settings.upiDailyTotals || {}).sort();
+    const archEl = document.getElementById("upiDailyArchiveInfo");
+    if (archEl) archEl.textContent = archKeys.length ? `${S("பாதுகாக்கப்பட்ட தினசரி UPI மொத்தம்", "Saved daily UPI totals")}: ${archKeys.length} ${S("நாட்கள்", "days")}` : "";
+    const clrBtn = document.getElementById("upiClear30");
+    if (clrBtn) clrBtn.disabled = plan.olderCount === 0;
+  }
+  function bindStaffComboUpi() {
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    const sl = document.getElementById("staffList");
+    if (sl) sl.addEventListener("click", (e) => {
+      const att = e.target.closest("[data-staff-att]");
+      if (att) { openStaffCal(att.getAttribute("data-staff-att")); return; }
+      const ed = e.target.closest("[data-staff-edit]");
+      if (ed) { openStaffEdit(ed.getAttribute("data-staff-edit")); }
+    });
+    const addBtn = document.getElementById("btnAddStaff");
+    if (addBtn) addBtn.addEventListener("click", () => {
+      for (const id of ["staffEditId", "staffPhone", "staffIdLast4", "staffAddress", "staffEmergency"]) {
+        const el = document.getElementById(id); if (el) el.value = "";
+      }
+    });
+    on("closeStaffCal", closeStaffCal);
+    on("staffCalDone", closeStaffCal);
+    on("calPrev", () => shiftCalMonth(-1));
+    on("calNext", () => shiftCalMonth(1));
+    on("calGrid", (e) => {
+      const btn = e.target.closest("[data-caldate]");
+      if (!btn || !state.calStaffId) return;
+      const iso = btn.getAttribute("data-caldate");
+      if (iso > L.todayISO()) { toast(S("எதிர்கால தேதியில் குறிக்க முடியாது", "Cannot mark future dates")); return; }
+      const all = L.normalizeAttendance(state.settings.staffAttendance);
+      if (!all[state.calStaffId]) all[state.calStaffId] = {};
+      const next = L.nextAttendanceMark(all[state.calStaffId][iso] || "");
+      if (next) all[state.calStaffId][iso] = next;
+      else delete all[state.calStaffId][iso];
+      state.settings.staffAttendance = all;
+      saveStore();
+      renderStaffCal();
+      renderStaff();
+    });
+    on("btnUpiFolder", openUpiFolder);
+    on("closeUpiFolder", closeUpiFolder);
+    on("upiFolderDone", closeUpiFolder);
+    const uiSearch = document.getElementById("upiFolderSearch");
+    if (uiSearch) uiSearch.addEventListener("input", renderUpiFolder);
+    on("upiPasteRead", () => {
+      const raw = String((document.getElementById("upiPasteInput") || {}).value || "").trim();
+      const parsed = L.parseUpiSms(raw);
+      const prev = document.getElementById("upiPastePreview");
+      const saveBtn = document.getElementById("upiPasteSave");
+      if (!parsed.ok) {
+        state.upiParsedDraft = null;
+        if (prev) {
+          prev.hidden = false;
+          prev.textContent = parsed.reason === "outgoing-or-failed"
+            ? S("இது செலவு / தோல்வியுற்ற SMS — வரவாக சேமிக்கப்படவில்லை", "Outgoing or failed payment SMS — not logged as income")
+            : S("தொகை புரியவில்லை — SMS-ஐச் சரிபார்க்கவும்", "Could not read amount — check the pasted SMS");
+        }
+        if (saveBtn) saveBtn.hidden = true;
+        return;
+      }
+      state.upiParsedDraft = parsed;
+      const targetDate = state.date || L.todayISO();
+      const dupe = (state.entries || []).find((e) => e && !e.deleted && e.type === "income" && L.payModeOf(e) === "upi" && e.date === targetDate && Number(e.amount) === Number(parsed.amount));
+      if (prev) {
+        prev.hidden = false;
+        prev.textContent = `₹${parsed.amount} · ${parsed.who || "UPI"}${parsed.time ? " · " + parsed.time : ""}` + (dupe ? " — ⚠️ " + S("இதே தொகையில் ஏற்கெனவே UPI பதிவு உள்ளது", "Possible duplicate: same ₹ UPI entry exists today") : "");
+      }
+      if (saveBtn) saveBtn.hidden = false;
+    });
+    on("upiPasteSave", () => {
+      const d = state.upiParsedDraft;
+      if (!d || !d.ok) return;
+      const targetDate = state.date || L.todayISO();
+      const dupe = (state.entries || []).find((e) => e && !e.deleted && e.type === "income" && L.payModeOf(e) === "upi" && e.date === targetDate && Number(e.amount) === Number(d.amount));
+      const led = ledger();
+      const res = led.add({ type: "income", date: targetDate, item: d.who || "UPI", qty: 1, unit: "எண்ணிக்கை", amount: d.amount, payMode: "upi", note: d.time ? "UPI " + d.time : "UPI SMS" });
+      if (!res.ok) { toast(S("சேமிக்க முடியவில்லை", "Could not save")); return; }
+      state.entries = led.all();
+      state.upiParsedDraft = null;
+      const inp = document.getElementById("upiPasteInput"); if (inp) inp.value = "";
+      const prev = document.getElementById("upiPastePreview"); if (prev) prev.hidden = true;
+      const saveBtn = document.getElementById("upiPasteSave"); if (saveBtn) saveBtn.hidden = true;
+      saveStore();
+      render();
+      renderUpiFolder();
+      toast(dupe ? S("சேமிக்கப்பட்டது (ஒரே தொகை மீண்டும் உள்ளதா?) ✓", "Saved — same ₹ entry already existed today ✓") : savedToast("UPI"));
+    });
+    on("upiClear30", () => {
+      const plan = L.planUpiClear30(state.entries, state.settings.upiDailyTotals, L.todayISO(), 30);
+      if (!plan.olderCount) return;
+      const body = `<div class="modal-q">${H("30 நாளுக்கு முந்தைய UPI பதிவுகளை சுருக்கவா?", "Archive UPI entries older than 30 days?")}</div>
+        <div class="modal-warn">${escapeHtml(plan.olderCount + " " + S("பதிவுகள் தினசரி மொத்தமாகச் சுருக்கப்படும்", "entries archived into daily totals") + " (~" + (plan.freedBytes / 1024).toFixed(1) + " KB). " + S("தினசரி மொத்தம் பாதுகாக்கப்படும். முதலில் காப்பு எடுக்கவும்!", "Daily totals stay saved. Back up first!"))}</div>`;
+      openDlg(body, [
+        { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
+        { html: H("ஆம், சுருக்கு", "Yes, archive"), cls: "danger", fn: () => {
+          const drop = new Set(plan.removeIds);
+          const nowIso = new Date().toISOString();
+          // Keep full tombstones (including updatedAt) so backup merges never resurrect cleared entries,
+          // and add/update a live rollup entry per day (unique id for new rollups so deleted old rollups never drop newer ones!).
+          const keptEntries = [];
+          const coveredByDate = {};
+          const coverMapByDate = {};
+          for (const e of state.entries || []) {
+            if (drop.has(e.id)) {
+              state.tombs = (state.tombs || []).concat([{ ...e, deleted: true, deletedAt: nowIso, updatedAt: nowIso }]);
+              if (e.date) {
+                if (!coveredByDate[e.date]) coveredByDate[e.date] = [];
+                if (!coverMapByDate[e.date]) coverMapByDate[e.date] = {};
+                coveredByDate[e.date].push(e.id);
+                coverMapByDate[e.date][e.id] = L.roundMoney(Number(e.amount) || 0);
+              }
+            } else {
+              keptEntries.push(e);
+            }
+          }
+          for (const d of Object.keys(plan.byDate || {})) {
+            const info = plan.byDate[d];
+            const addedIds = coveredByDate[d] || [];
+            const addedMap = coverMapByDate[d] || {};
+            const prevIdx = keptEntries.findIndex((x) => x && !x.deleted && x.isUpiRollup && x.date === d);
+            if (prevIdx >= 0) {
+              const prev = keptEntries[prevIdx];
+              const mergedCovers = Array.from(new Set([].concat(Array.isArray(prev.covers) ? prev.covers : [], addedIds)));
+              const mergedMap = { ...(prev.coverMap && typeof prev.coverMap === "object" ? prev.coverMap : {}), ...addedMap };
+              keptEntries[prevIdx] = { ...prev, amount: L.roundMoney((Number(prev.amount) || 0) + info.total), covers: mergedCovers, coverMap: mergedMap, updatedAt: nowIso };
+            } else {
+              const rid = "upi-rollup-" + d + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, covers: addedIds, coverMap: addedMap, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
+            }
+          }
+          state.entries = keptEntries;
+          state.settings.upiDailyTotals = plan.nextDailyTotals;
+          saveStore();
+          render();
+          renderUpiFolder();
+          toast(S("பழைய UPI பதிவுகள் சுருக்கப்பட்டன ✓", "Old UPI entries archived into daily totals ✓"));
+        } }
+      ], { stack: true });
+    });
   }
 
   /* ---------- v20.2 offline-guide-wordfix: Live Online/Offline chip, info sheet, custom offline word fixes & Vivid colour mode ---------- */

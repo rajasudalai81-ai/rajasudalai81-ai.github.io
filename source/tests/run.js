@@ -2133,7 +2133,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(acc({ [K]: JSON.stringify({ mode: "light", accent: "maroon" }) }), "teal", "sun-night: saved maroon auto-migrates to teal");
   assertEqual(acc({ [K]: JSON.stringify({ mode: "dark", accent: "maroon", mig: 1 }) }), "teal", "sun-night: saved maroon (mig:1) auto-migrates to teal");
   assertEqual(runTheme({}).T.clean({ mode: "dark", accent: "brown" }).accent, "saffron", "sun-night: KadaiTheme.clean maps brown -> saffron");
-  assertEqual(runTheme({}).T.clean({ mode: "dark", accent: "maroon" }).accent, "teal", "sun-night: KadaiTheme.clean maps maroon -> teal");
+  assertEqual(runTheme({}).T.clean({ mode: "light", accent: "maroon" }).accent, "teal", "sun-night: KadaiTheme.clean maps maroon -> teal");
   assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: "mono", mig: 1 }) }), "mono", "v19.8 new user who got mono stays mono after saving settings");
   assertEqual(acc({ [E]: "[]", [S]: "{}", [K]: JSON.stringify({ mode: "dark", accent: "mono", mig: 1 }) }), "mono", "v19.8 mono stays mono after Day/Night and entries");
   assertEqual(acc({ [S]: "{}", [K]: "{bad json" }), "green", "v19.8 corrupt saved theme on an existing phone = green");
@@ -3548,6 +3548,205 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(LO.applyWordFixes("2 idli 30", []), "2 idli 30", "applyWordFixes no-op when empty");
   for (const k of ["Offline status", "Online", "Offline", "Offline & word fixes", "Needs internet (only 3 things)", "Works 100% offline", "Word fixes (offline)", "Colour style", "Calm", "Vibrant"])
     assert(new RegExp('"' + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + '":\\s*T\\(').test(i18nO), "offline-guide-wordfix i18n hi/mr for: " + k);
+}
+
+// ================= agy/staff-combo-upi: Combo discount, safe Staff biodata + calendar attendance, UPI folder + SMS paste + 30-day clear =================
+{
+  const fsS = require("fs");
+  const pathS = require("path");
+  const rootS = pathS.join(__dirname, "..");
+  const srcS = fsS.readFileSync(pathS.join(rootS, "index.src.html"), "utf8");
+  const appS = fsS.readFileSync(pathS.join(rootS, "app.js"), "utf8");
+  const LS = require("../logic.js");
+
+  for (const id of ["staffEditId", "staffPhone", "staffIdLast4", "staffAddress", "staffEmergency", "staffCalSheet", "calGrid", "calSum", "btnUpiFolder", "upiFolderSheet", "upiPasteInput", "upiPasteRead", "upiPasteSave", "upiFolderList", "upiClear30"])
+    assert(srcS.includes('id="' + id + '"'), "staff-combo-upi markup has #" + id);
+  assert(/staffAttendance:\s*L\.normalizeAttendance/.test(appS) && /upiDailyTotals:\s*parsed/.test(appS), "staff-combo-upi persists staffAttendance & upiDailyTotals in loadStore");
+
+  // Combo discount math
+  const menuS = [{ id: "m1", nameTa: "இட்லி", price: 30 }, { id: "m2", nameTa: "டீ", price: 15 }];
+  const combosS = LS.normalizeCombos([{ id: "c1", name: "Morning", lines: [{ menuId: "m1", qty: 2 }, { menuId: "m2", qty: 1 }], discount: 10 }], menuS);
+  assertEqual(combosS[0].discount, 10, "normalizeCombos keeps discount");
+  assertEqual(LS.comboTotal(combosS[0], menuS), 65, "comboTotal subtracts ₹10 discount (75 - 10 = 65)");
+  assertEqual(LS.comboTotal({ lines: [{ menuId: "m2", qty: 1 }], discount: 50 }, menuS), 0, "comboTotal clamps discount at 0");
+
+  // Staff safe biodata: idLast4 keeps ONLY last 4 digits (never stores full Aadhaar!)
+  const stRes = LS.addStaff([], { name: "Ravi", dailyWage: 400, phone: "9876543210", address: "Main Rd", emergency: "Kumar", idLast4: "1234 5678 9012" });
+  assertEqual(stRes.member.idLast4, "9012", "addStaff truncates idLast4 to last 4 digits only");
+  assertEqual(stRes.member.phone, "9876543210", "addStaff stores phone");
+
+  // Attendance cycle & monthly pay calculation
+  assertEqual(LS.nextAttendanceMark(""), "P", "att cycle '' -> P");
+  assertEqual(LS.nextAttendanceMark("P"), "H", "att cycle P -> H");
+  assertEqual(LS.nextAttendanceMark("H"), "A", "att cycle H -> A");
+  assertEqual(LS.nextAttendanceMark("A"), "", "att cycle A -> ''");
+  const attMap = LS.normalizeAttendance({ s1: { "2026-12-01": "P", "2026-12-02": "H", "2026-12-03": "A", "2026-11-30": "P", bad: "X" } });
+  const stats = LS.attendanceMonthStats(attMap, "s1", "2026-12", 500);
+  assertEqual(stats.present, 1, "att stats present=1");
+  assertEqual(stats.half, 1, "att stats half=1");
+  assertEqual(stats.absent, 1, "att stats absent=1");
+  assertEqual(stats.payableDays, 1.5, "att stats payableDays=1.5");
+  assertEqual(stats.payableAmount, 750, "att stats payableAmount=750");
+
+  // UPI SMS paste parser
+  const p1 = LS.parseUpiSms("Received Rs.250 from Suresh Kumar via PhonePe at 10:35 AM");
+  assert(p1.ok && p1.amount === 250 && p1.who === "Suresh Kumar" && p1.time === "10:35 AM", "parseUpiSms PhonePe");
+  const p2 = LS.parseUpiSms("A/c credited INR 1,250.50 from VPA ravi@okaxis on 22-Dec");
+  assert(p2.ok && p2.amount === 1250.5 && p2.who.toLowerCase().includes("ravi"), "parseUpiSms bank INR + VPA");
+  const p3 = LS.parseUpiSms("Paid ₹80 by Karthik");
+  assert(p3.ok && p3.amount === 80 && p3.who === "Karthik", "parseUpiSms ₹ symbol");
+  assert(LS.parseUpiSms("hello world no money").ok === false, "parseUpiSms rejects junk");
+  assert(LS.parseUpiSms("Rs.250 debited from your account to Ravi").ok === false, "parseUpiSms rejects debited SMS");
+  assert(LS.parseUpiSms("Paid ₹120 to Tea Shop via PhonePe").ok === false, "parseUpiSms rejects outgoing paid-to SMS");
+  assert(LS.parseUpiSms("Payment of Rs.500 failed due to bank error").ok === false, "parseUpiSms rejects failed SMS");
+  assert(LS.parseUpiSms("Sent Rs.99 to Suresh").ok === false, "parseUpiSms rejects sent-to SMS");
+  assert(LS.parseUpiSms("You paid Rs 100 to Ravi").ok === false, "parseUpiSms rejects 'you paid' SMS");
+  assert(LS.parseUpiSms("Rs 200 sent from your account to Ravi").ok === false, "parseUpiSms rejects 'sent from your account' SMS");
+  assert(LS.parseUpiSms("Rs 80 sent to Meena").ok === false, "parseUpiSms rejects 'Rs 80 sent to Meena' (outgoing, not 'me')");
+  // Legitimate incoming SMS with "to you" / "to your account" MUST be accepted
+  const pInc1 = LS.parseUpiSms("Priya paid Rs 100 to you");
+  assert(pInc1.ok && pInc1.amount === 100, "parseUpiSms accepts 'Priya paid Rs 100 to you'");
+  const pInc2 = LS.parseUpiSms("Rs 200 sent to your account by Mani");
+  assert(pInc2.ok && pInc2.amount === 200 && pInc2.who === "Mani", "parseUpiSms accepts 'Rs 200 sent to your account by Mani'");
+  const pInc3 = LS.parseUpiSms("Money sent to you: Rs 60 from Ravi");
+  assert(pInc3.ok && pInc3.amount === 60 && pInc3.who === "Ravi", "parseUpiSms accepts 'Money sent to you: Rs 60 from Ravi'");
+
+  // Backup merge after 30-day UPI clear keeps cleared rows deleted (no double-count) and preserves newer unique rollup ID
+  const oldBackup = {
+    entries: [
+      { id: "oldU1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", createdAt: "2026-11-10T10:00:00.000Z", updatedAt: "2026-11-10T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const clearedNow = {
+    entries: [
+      { id: "oldU1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", deleted: true, deletedAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" },
+      { id: "upi-rollup-2026-11-10-uniq1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, createdAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedCleared = LS.mergeBackups(clearedNow, oldBackup);
+  const liveUpiNov10 = mergedCleared.entries.filter((e) => e && !e.deleted && e.date === "2026-11-10" && LS.payModeOf(e) === "upi");
+  assertEqual(liveUpiNov10.length, 1, "merge after clear keeps 1 live rollup (no double-count)");
+  assertEqual(liveUpiNov10.reduce((s, e) => s + e.amount, 0), 200, "merge after clear keeps exact ₹200 total");
+  // Deleting an old rollup then creating a newer unique rollup stays intact after merging older deleted rollup
+  const delRollupBackup = {
+    entries: [
+      { id: "upi-rollup-2026-11-10", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, deleted: true, deletedAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedRevived = LS.mergeBackups(clearedNow, delRollupBackup);
+  const liveAfterDel = mergedRevived.entries.filter((e) => e && !e.deleted && e.date === "2026-11-10" && e.isUpiRollup);
+  assertEqual(liveAfterDel.length, 1, "deleted old rollup tombstone does not drop new unique rollup");
+  assertEqual(liveAfterDel[0].amount, 200, "unique rollup retains ₹200 after merging deleted old rollup");
+
+  // Two devices archiving the same day's UPI separately then merging: NO double-count!
+  const devA = {
+    entries: [
+      { id: "upi-rollup-2026-11-10-devA", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["e1", "e2"], createdAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const devB = {
+    entries: [
+      { id: "upi-rollup-2026-11-10-devB", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["e1", "e2"], createdAt: "2026-12-23T10:05:00.000Z", updatedAt: "2026-12-23T10:05:00.000Z" }
+    ],
+    settings: {}
+  };
+  const merged2Dev = LS.mergeBackups(devA, devB);
+  const live2Dev = merged2Dev.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-10");
+  assertEqual(live2Dev.length, 1, "two devices archiving same day merge to 1 rollup");
+  assertEqual(live2Dev[0].amount, 200, "two devices archiving same ₹200 day do NOT double-count to ₹400");
+
+  // Disjoint rollups from two devices combine cleanly (₹120 + ₹80 = ₹200)
+  const devADis = {
+    entries: [
+      { id: "upi-rollup-2026-11-11-a", type: "income", date: "2026-11-11", amount: 120, payMode: "upi", isUpiRollup: true, covers: ["x1"], updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const devBDis = {
+    entries: [
+      { id: "upi-rollup-2026-11-11-b", type: "income", date: "2026-11-11", amount: 80, payMode: "upi", isUpiRollup: true, covers: ["x2"], updatedAt: "2026-12-23T10:05:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedDis = LS.mergeBackups(devADis, devBDis);
+  const liveDis = mergedDis.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-11");
+  assertEqual(liveDis.length, 1, "disjoint same-day rollups merge to 1 rollup");
+  assertEqual(liveDis[0].amount, 200, "disjoint rollups sum cleanly (120 + 80 = 200)");
+
+  // Legacy rollups without covers keep single highest amount (never double-count)
+  const mergedLeg = LS.mergeBackups(
+    { entries: [{ id: "r1", type: "income", date: "2026-11-12", amount: 150, payMode: "upi", isUpiRollup: true, updatedAt: "2026-12-23T10:00:00.000Z" }], settings: {} },
+    { entries: [{ id: "r2", type: "income", date: "2026-11-12", amount: 200, payMode: "upi", isUpiRollup: true, updatedAt: "2026-12-23T10:05:00.000Z" }], settings: {} }
+  );
+  const liveLeg = mergedLeg.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-12");
+  assertEqual(liveLeg.length, 1, "legacy rollups without covers merge to 1 rollup");
+  assertEqual(liveLeg[0].amount, 200, "legacy rollups keep single highest amount (200)");
+
+  // Exact partial overlap using coverMap: A [u1:120, u2:80]=200 + B [u1:120, u3:50]=170 => true total ₹250!
+  const pA = {
+    entries: [{ id: "r-pA", type: "income", date: "2026-11-13", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["u1", "u2"], coverMap: { u1: 120, u2: 80 }, updatedAt: "2026-12-23T10:00:00.000Z" }],
+    settings: {}
+  };
+  const pB = {
+    entries: [{ id: "r-pB", type: "income", date: "2026-11-13", amount: 170, payMode: "upi", isUpiRollup: true, covers: ["u1", "u3"], coverMap: { u1: 120, u3: 50 }, updatedAt: "2026-12-23T10:05:00.000Z" }],
+    settings: {}
+  };
+  const mergedPart = LS.mergeBackups(pA, pB);
+  const livePart = mergedPart.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-13");
+  assertEqual(livePart.length, 1, "partial overlap rollups merge to 1 rollup");
+  assertEqual(livePart[0].amount, 250, "partial overlap coverMap gives exact ₹250 (120+80+50)");
+  assert(Date.parse(livePart[0].updatedAt) > Date.parse("2026-12-23T10:05:00.000Z"), "merged rollup updatedAt is strictly newer than both inputs");
+  assert(mergedPart.entries.some((e) => e.id === "r-pA" && e.deleted === true), "superseded rollup r-pA gets tombstone");
+  // Re-merging merged result back onto losing phone B stays exact ₹250!
+  const reMergedPart = LS.mergeBackups(pB, mergedPart);
+  const liveRePart = reMergedPart.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-13");
+  assertEqual(liveRePart.length, 1, "re-merge on phone B keeps 1 live rollup");
+  assertEqual(liveRePart[0].amount, 250, "re-merge on phone B stays exact ₹250 (does not drop to ₹170)");
+  // Re-merging disjoint result back onto losing phone B stays exact ₹200!
+  const reMergedDis = LS.mergeBackups(devBDis, mergedDis);
+  const liveReDis = reMergedDis.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-11");
+  assertEqual(liveReDis.length, 1, "disjoint re-merge on phone B keeps 1 live rollup");
+  assertEqual(liveReDis[0].amount, 200, "disjoint re-merge on phone B stays exact ₹200 (does not drop to ₹80)");
+
+  // addCombo blocks discount >= combo gross total
+  assert(/if\s*\(netTotal\s*<=\s*0\)/.test(appS), "addCombo blocks zero or negative discounted combo total");
+  assert(appS.includes("deleted: true, deletedAt: nowIso, updatedAt: nowIso"), "upiClear30 writes full tombstones with updatedAt");
+
+  // editStaff duplicate check
+  const st2 = LS.addStaff(stRes.staff, { name: "Kumar", dailyWage: 400 });
+  const badEdit = LS.editStaff(st2.staff, st2.member.id, { name: "Ravi" });
+  assert(!badEdit.ok && badEdit.errors[0] === "dupe", "editStaff rejects renaming to duplicate staff name");
+
+  // mergeBackups preserves staffAttendance & upiDailyTotals
+  const mgAtt = LS.mergeBackups(
+    { entries: [], settings: { staffAttendance: { s1: { "2026-12-01": "P" } }, upiDailyTotals: { "2026-11-01": { count: 2, total: 100 } } } },
+    { entries: [], settings: { staffAttendance: { s1: { "2026-12-02": "H" }, s2: { "2026-12-01": "A" } }, upiDailyTotals: { "2026-11-01": { count: 5, total: 250 }, "2026-11-02": { count: 1, total: 50 } } } }
+  );
+  assertEqual(mgAtt.settings.staffAttendance.s1["2026-12-01"], "P", "mergeBackups keeps local attendance");
+  assertEqual(mgAtt.settings.staffAttendance.s1["2026-12-02"], "H", "mergeBackups adds incoming attendance");
+  assertEqual(mgAtt.settings.staffAttendance.s2["2026-12-01"], "A", "mergeBackups adds other staff attendance");
+  assertEqual(mgAtt.settings.upiDailyTotals["2026-11-01"].total, 250, "mergeBackups keeps higher upiDailyTotals");
+  assertEqual(mgAtt.settings.upiDailyTotals["2026-11-02"].total, 50, "mergeBackups adds incoming upiDailyTotals");
+
+  // openSettings preserves comboDraft discount & #staffIdLast4 allows pasting >4 chars
+  assert(/state\.comboDraft = .*discount:\s*c\.discount \|\| 0/.test(appS), "openSettings preserves discount in comboDraft");
+  assert(srcS.includes('id="staffIdLast4" inputmode="numeric" maxlength="20"'), "staffIdLast4 allows pasting full ID to slice last 4");
+
+  // Safe 30-day UPI clear rollup
+  const mix = [
+    { id: "old1", type: "income", date: "2026-11-10", amount: 150, payMode: "upi" },
+    { id: "old2", type: "income", date: "2026-11-10", amount: 50, payMode: "upi" },
+    { id: "oldCash", type: "income", date: "2026-11-10", amount: 90, payMode: "cash" },
+    { id: "new1", type: "income", date: "2026-12-20", amount: 300, payMode: "upi" }
+  ];
+  const plan = LS.planUpiClear30(mix, {}, "2026-12-23", 30);
+  assertEqual(plan.olderCount, 2, "planUpiClear30 flags only 2 old UPI entries (keeps cash & recent)");
+  assertEqual(plan.nextDailyTotals["2026-11-10"].total, 200, "planUpiClear30 rolls old daily UPI total to 200");
+  assertEqual(plan.nextDailyTotals["2026-11-10"].count, 2, "planUpiClear30 rolls old daily UPI count to 2");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
