@@ -5976,6 +5976,15 @@
     document.getElementById("filterBar").addEventListener("click", (e) => {
       if (e.target.closest("#clearFilter")) { state.personFilter = ""; render(); }
       if (e.target.closest("#clearPayFilter")) { state.payFilter = "all"; render(); }
+      if (e.target.closest("#waChip")) {
+        const body = `<div class="modal-q">${H("WhatsApp-ல் பகிர்", "Share on WhatsApp")}</div>`
+          + `<div class="modal-warn">${escapeHtml(S("இன்றைய சுருக்கத்தை அனுப்பலாம் அல்லது முழு காப்பு கோப்பைப் பகிரலாம்.", "Send today's summary or share the full backup file."))}</div>`;
+        openDlg(body, [
+          { html: "📊 " + H("இன்றைய சுருக்கம்", "Today's summary"), cls: "ok", fn: () => shareWhatsApp() },
+          { html: "💾 " + H("முழு காப்பு கோப்பு", "Full backup file"), cls: "ghost", fn: () => backupNow("share") },
+          { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true }
+        ], { stack: true });
+      }
       const psb = e.target.closest("#paySplitBar [data-pfilter]");
       if (psb) {
         const next = psb.getAttribute("data-pfilter") || "all";
