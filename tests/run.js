@@ -3750,6 +3750,15 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(plan.nextDailyTotals["2026-11-10"].count, 2, "planUpiClear30 rolls old daily UPI count to 2");
   assert(/id="paySplitBar"/.test(srcS) && /data-pfilter="cash"/.test(srcS) && /data-pfilter="upi"/.test(srcS) && /data-pfilter="all"/.test(srcS), "paySplitBar renders separate Cash, UPI, and Total buttons");
   assert(/state\.payFilter/.test(appS) && /clearPayFilter/.test(appS), "payFilter wired to filter Today entries by Cash / UPI / All");
+
+  // PR #11: Shop UPI QR + Hook animations + Daily streak + Target bar
+  assertEqual(LS.buildUpiUri("murugan@okaxis", "Tea Shop", 120), "upi://pay?pa=murugan%40okaxis&pn=Tea%20Shop&am=120&cu=INR", "buildUpiUri builds valid NPCI UPI URI");
+  assertEqual(LS.buildUpiUri("bad-id", "Shop", 50), "", "buildUpiUri rejects invalid UPI ID without @");
+  const svg = LS.qrSvg("upi://pay?pa=murugan@okaxis&pn=Tea%20Shop&am=120&cu=INR");
+  assert(svg.startsWith("<svg ") && svg.includes("<rect ") && svg.includes("viewBox="), "qrSvg generates deterministic offline SVG QR");
+  assertEqual(LS.dailyStreak([{ date: "2026-12-23" }, { date: "2026-12-22" }, { date: "2026-12-21" }, { date: "2026-12-19" }], "2026-12-23"), 3, "dailyStreak counts 3 consecutive days");
+  assertEqual(LS.dailyStreak([{ date: "2026-12-22" }, { date: "2026-12-21" }], "2026-12-23"), 2, "dailyStreak counts streak ending yesterday");
+  assert(srcS.includes('id="upiQrSheet"') && srcS.includes('id="streakChip"') && srcS.includes('id="targetBarWrap"') && srcS.includes("@keyframes micBreathe"), "PR #11 markup & hook animations present");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

@@ -282,7 +282,9 @@
       shopPhoto: L.cleanShopPhoto(parsed && parsed.shopPhoto),
       profileAsked: !!(parsed && parsed.profileAsked === true),
       wizardDone: parsed && parsed.wizardDone,
-      shopTemplate: parsed && parsed.shopTemplate
+      shopTemplate: parsed && parsed.shopTemplate,
+      shopUpiId: parsed && typeof parsed.shopUpiId === "string" ? parsed.shopUpiId.trim().slice(0, 80) : "",
+      dailyTarget: Math.max(0, Number(parsed && parsed.dailyTarget) || 0)
     };
     if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
     if (!parsed || !parsed.galla || !parsed.suppliers) state.settingsMigrated = true;
@@ -887,6 +889,23 @@
     if (suVal) suVal.textContent = formatMoney(pay.upi);
     const saVal = document.getElementById("splitAllVal");
     if (saVal) saVal.textContent = formatMoney(L.roundMoney ? L.roundMoney((Number(pay.cash) || 0) + (Number(pay.upi) || 0)) : (Number(pay.cash) || 0) + (Number(pay.upi) || 0));
+    const streakEl = document.getElementById("streakChip");
+    if (streakEl && L.dailyStreak) {
+      const sk = L.dailyStreak(state.entries, L.todayISO());
+      streakEl.hidden = sk < 2;
+      if (sk >= 2) streakEl.textContent = "🔥 " + sk;
+    }
+    const tw = document.getElementById("targetBarWrap");
+    if (tw) {
+      const tgt = Number(state.settings && state.settings.dailyTarget) || 0;
+      tw.hidden = !(tgt > 0);
+      if (tgt > 0) {
+        const pct = Math.min(100, Math.round((t.income / tgt) * 100));
+        const tl = document.getElementById("targetLbl"); if (tl) tl.textContent = TL("இலக்கு", "Target") + " " + formatMoney(tgt);
+        const tp = document.getElementById("targetPct"); if (tp) tp.textContent = pct + "%";
+        const tf = document.getElementById("targetFill"); if (tf) tf.style.width = pct + "%";
+      }
+    }
     const pfMode = state.payFilter || "all";
     document.querySelectorAll("#paySplitBar .ps-btn").forEach((b) => {
       const on = b.getAttribute("data-pfilter") === pfMode;
@@ -1007,6 +1026,8 @@
       return;
     }
     const fxMap = L.stockEffectsByEntry(state.settings.stockMoves);
+    const justId = state.lastSavedEntryId || "";
+    state.lastSavedEntryId = "";
     box.innerHTML = list.map((e) => {
       const signClass = e.type === "income" ? "in" : "ex";
       const fx = (fxMap.get(e.id) || []).map((m) => {
@@ -1036,7 +1057,7 @@
         ? `<button type="button" class="qty-btn" data-act="qty" data-delta="-1" data-id="${escapeHtml(e.id)}">−</button><button type="button" class="qty-btn" data-act="qty" data-delta="1" data-id="${escapeHtml(e.id)}">+</button>`
         : "";
       const isOpen = state.openRow === e.id;
-      return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}${state.justSaved && state.justSaved.has(e.id) ? " saved-ok" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
+      return `<article class="row ${signClass}${Number(e.amount) < 0 ? " neg" : ""}${e.date !== L.todayISO() ? " past" : ""}${isOpen ? " open" : ""}${(state.justSaved && state.justSaved.has(e.id)) || e.id === justId ? " saved-ok just-saved" : ""}" data-id="${escapeHtml(e.id)}" tabindex="0" aria-expanded="${isOpen ? "true" : "false"}">
         <div class="row-main">
           <div class="item has-ico"><span class="it-ico" aria-hidden="true">${foodIcon(e.item, e.itemEn, e.type)}</span><span class="it-txt"${sub ? "" : " data-user"}>${escapeHtml(itemName(e.item) || "—")}${sub ? `<span class="en-sub">${escapeHtml(sub)}</span>` : ""}</span></div>
           <div class="row-sub">
@@ -1142,9 +1163,50 @@
     render();
   }
 
+  function celebrateSave(amount, payMode, entryId) {
+    if (entryId) state.lastSavedEntryId = entryId;
+    const hero = document.getElementById("heroCard");
+    if (hero) {
+      hero.classList.remove("bump");
+      void hero.offsetWidth;
+      hero.classList.add("bump");
+      setTimeout(() => hero.classList.remove("bump"), 300);
+    }
+    if (amount > 0 && typeof document !== "undefined" && document.body) {
+      const pop = document.createElement("div");
+      pop.className = "float-pop" + (payMode === "upi" ? " upi" : "");
+      pop.textContent = "+" + formatMoney(amount) + " ✓";
+      document.body.appendChild(pop);
+      setTimeout(() => pop.remove(), 800);
+    }
+    const today = L.todayISO();
+    if (state.date === today) {
+      const tot = L.computeTotals(state.entries, today).income;
+      const msKey = "kadai-ms-" + today;
+      let hit = 0;
+      try { hit = Number(sessionStorage.getItem(msKey) || 0); } catch {}
+      const tier = tot >= 10000 ? 10000 : tot >= 5000 ? 5000 : tot >= 1000 ? 1000 : 0;
+      if (tier > hit) {
+        try { sessionStorage.setItem(msKey, String(tier)); } catch {}
+        const cols = ["#22C55E", "#3B82F6", "#F59E0B", "#EC4899"];
+        for (let i = 0; i < 14; i++) {
+          const d = document.createElement("div");
+          d.className = "confetti-dot";
+          d.style.left = (15 + Math.random() * 70) + "%";
+          d.style.top = "140px";
+          d.style.background = cols[i % cols.length];
+          d.style.animationDelay = (Math.random() * 0.2) + "s";
+          document.body.appendChild(d);
+          setTimeout(() => d.remove(), 1200);
+        }
+      }
+    }
+  }
+
   function applyLedger(result, okMsg, opts) {
     if (!result.ok) return false;
     state.entries = result.entries;
+    if (result.entry && result.entry.type === "income") celebrateSave(result.entry.amount, L.payModeOf(result.entry), result.entry.id);
     saveStore();
     render();
     if (okMsg && !(opts && opts.skipToast)) toast(okMsg);
@@ -7023,6 +7085,63 @@
           toast(S("பழைய UPI பதிவுகள் சுருக்கப்பட்டன ✓", "Old UPI entries archived into daily totals ✓"));
         } }
       ], { stack: true });
+    });
+
+    const renderUpiQr = () => {
+      const idEl = document.getElementById("upiQrId");
+      const amtEl = document.getElementById("upiQrAmt");
+      const svgEl = document.getElementById("upiQrSvg");
+      const uriEl = document.getElementById("upiQrUri");
+      const pa = idEl ? idEl.value.trim() : "";
+      const am = amtEl ? (Number(amtEl.value) || 0) : 0;
+      const uri = L.buildUpiUri ? L.buildUpiUri(pa, shopTitle(), am) : "";
+      if (svgEl) svgEl.innerHTML = uri && L.qrSvg ? L.qrSvg(uri) : "";
+      if (uriEl) uriEl.textContent = uri || S("சரியான UPI ID போடவும் (உதா. name@okaxis)", "Enter a valid UPI ID (e.g. name@okaxis)");
+      document.querySelectorAll("#upiQrChips [data-qramt]").forEach((b) => {
+        b.classList.toggle("on", Number(b.getAttribute("data-qramt") || 0) === am);
+      });
+    };
+    const openUpiQr = () => {
+      const uf = document.getElementById("upiFolderSheet");
+      if (uf) uf.hidden = true;
+      const qr = document.getElementById("upiQrSheet");
+      if (!qr) return;
+      const idEl = document.getElementById("upiQrId");
+      if (idEl) idEl.value = state.settings.shopUpiId || "";
+      qr.hidden = false;
+      renderUpiQr();
+    };
+    const closeUpiQr = () => {
+      const qr = document.getElementById("upiQrSheet");
+      if (qr) qr.hidden = true;
+    };
+    on("btnShopQr", openUpiQr);
+    on("closeUpiQr", closeUpiQr);
+    on("upiQrDone", closeUpiQr);
+    const idInp = document.getElementById("upiQrId");
+    if (idInp) idInp.addEventListener("input", () => {
+      state.settings.shopUpiId = idInp.value.trim().slice(0, 80);
+      saveStore();
+      renderUpiQr();
+    });
+    const amtInp = document.getElementById("upiQrAmt");
+    if (amtInp) amtInp.addEventListener("input", renderUpiQr);
+    const qrChips = document.getElementById("upiQrChips");
+    if (qrChips) qrChips.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-qramt]");
+      if (!b || !amtInp) return;
+      amtInp.value = b.getAttribute("data-qramt") || "";
+      renderUpiQr();
+    });
+    on("upiQrPaid", () => {
+      const am = L.roundMoney(Number(amtInp && amtInp.value) || 0);
+      if (!am || am <= 0) { toast(S("தொகை போடவும் (எ.கா. 120)", "Enter an amount (e.g. 120)")); return; }
+      const led = ledger();
+      const res = led.add({ type: "income", date: state.date || L.todayISO(), item: S("UPI QR", "UPI QR"), qty: 1, unit: "எண்ணிக்கை", amount: am, payMode: "upi" });
+      if (applyLedger(res, savedToast("UPI QR"))) {
+        if (amtInp) amtInp.value = "";
+        closeUpiQr();
+      }
     });
   }
 

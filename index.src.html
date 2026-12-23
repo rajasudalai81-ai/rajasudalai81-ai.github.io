@@ -2408,6 +2408,30 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
   body.simple .quick-row { margin-top: 2px !important; gap: 6px !important; }
   body.simple .quick-row .qbtn, body.simple .quick-row button { padding-top: 4px !important; padding-bottom: 4px !important; }
 }
+/* v20.4 Hook Animations + Shop UPI QR + Streak + Target Bar */
+.streak-chip { display: inline-flex; align-items: center; gap: 3px; background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 900; white-space: nowrap; }
+html[data-theme="dark"] .streak-chip { background: rgba(245,158,11,.18); color: #FBBF24; border-color: rgba(245,158,11,.35); }
+.target-wrap { margin-top: 8px; }
+.target-top { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; opacity: .9; margin-bottom: 4px; }
+.target-track { height: 5px; background: rgba(255,255,255,.22); border-radius: 999px; overflow: hidden; }
+.target-fill { height: 100%; background: #4ADE80; width: 0%; transition: width .45s cubic-bezier(.22,1,.36,1); border-radius: 999px; }
+.qr-box { background: var(--surface, #fff); border: 2px solid var(--m-blue, #1D4ED8); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: center; }
+.qr-svg svg { width: 168px; height: 168px; display: block; border-radius: 6px; }
+body.simple #micBig { position: relative; overflow: visible; }
+body.simple #micBig::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--coffee); opacity: 0; pointer-events: none; animation: micBreathe 2.4s ease-out infinite; }
+body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s ease-out infinite; }
+@keyframes micBreathe { 0% { transform: scale(.96); opacity: .55; } 100% { transform: scale(1.18); opacity: 0; } }
+@keyframes micWave { 0% { transform: scale(1); opacity: .85; } 100% { transform: scale(1.32); opacity: 0; } }
+.tot.hero.bump { animation: heroBump .28s cubic-bezier(.34,1.56,.64,1); }
+@keyframes heroBump { 0% { transform: scale(1); } 45% { transform: scale(1.022); } 100% { transform: scale(1); } }
+.float-pop { position: fixed; left: 50%; top: 185px; transform: translateX(-50%); background: #16A34A; color: #fff; font-weight: 900; font-size: 14px; padding: 5px 13px; border-radius: 999px; z-index: 95; pointer-events: none; box-shadow: 0 8px 22px rgba(22,163,74,.38); animation: floatPop .75s cubic-bezier(.22,1,.36,1) forwards; }
+.float-pop.upi { background: #1D4ED8; box-shadow: 0 8px 22px rgba(29,78,216,.38); }
+@keyframes floatPop { 0% { opacity: 0; transform: translate(-50%, 10px) scale(.8); } 25% { opacity: 1; transform: translate(-50%, -14px) scale(1.08); } 100% { opacity: 0; transform: translate(-50%, -68px) scale(.92); } }
+.entry-row.just-saved, .row.just-saved { animation: rowGlow .6s cubic-bezier(.22,1,.36,1); }
+@keyframes rowGlow { 0% { opacity: 0; transform: translateY(-8px) scale(.98); box-shadow: 0 0 0 3px rgba(22,163,74,.35); } 100% { opacity: 1; transform: translateY(0) scale(1); box-shadow: none; } }
+.confetti-dot { position: fixed; width: 8px; height: 8px; border-radius: 2px; z-index: 96; pointer-events: none; animation: confettiFall 1.05s ease-out forwards; }
+@keyframes confettiFall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: 0; transform: translateY(150px) rotate(320deg); } }
+@media (prefers-reduced-motion: reduce) { body.simple #micBig::after, .tot.hero.bump, .float-pop, .entry-row.just-saved, .confetti-dot { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -2423,6 +2447,7 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
           <div class="sub">இட்லி • தோசை • டீ — Mumbai</div>
         </div>
         <div class="head-btns">
+          <span class="streak-chip" id="streakChip" hidden title="Daily streak"></span>
           <button type="button" class="icon-btn simple-only lang-quick" id="btnLangQuick" aria-label="மொழி / Language" data-i18n-aria="மொழி|Language" aria-haspopup="dialog"><span class="lq-stack" aria-hidden="true"><span id="langQuickGlyph">அ</span><span class="en-sub lq-en">Lang</span></span></button>
           <button type="button" class="icon-btn simple-only" id="btnBackupQuick" aria-label="காப்பு / Backup" data-i18n-aria="காப்பு|Backup">💾</button>
           <button type="button" class="icon-btn" id="btnHelp" aria-label="உதவி / Help" data-i18n-aria="உதவி|Help">?</button>
@@ -2487,6 +2512,10 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
         <div class="tot income stat"><div class="k bi"><span class="ta">வரவு</span><span class="en">Sales</span></div><div class="v" id="totIncome">₹0</div></div>
         <div class="tot upi stat"><div class="k bi"><span class="ta">UPI</span><span class="en">UPI</span></div><div class="v" id="totUpi">₹0</div></div>
         <div class="tot expense stat"><div class="k bi"><span class="ta">செலவு</span><span class="en">Expense</span></div><div class="v" id="totExpense">₹0</div></div>
+      </div>
+      <div class="target-wrap" id="targetBarWrap" hidden>
+        <div class="target-top"><span id="targetLbl"></span><span id="targetPct"></span></div>
+        <div class="target-track"><div class="target-fill" id="targetFill"></div></div>
       </div>
       </div>
     </section>
@@ -3674,10 +3703,37 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
   <input class="search-inp" id="upiFolderSearch" autocomplete="off" placeholder="பெயர் / தொகை தேடு / Filter name or ₹" style="margin-bottom:6px">
   <div class="upi-f-list" id="upiFolderList"></div>
   <div class="modal-actions" style="margin-top:10px">
+    <button type="button" class="ghost" id="btnShopQr"><span class="bi" style="align-items:center"><span class="ta">📱 கடை UPI QR</span><span class="en">Shop UPI QR</span></span></button>
     <button type="button" class="danger" id="upiClear30"><span class="bi" style="align-items:center"><span class="ta">30+ நாள் நீக்கு</span><span class="en">Clear 30+ days</span></span></button>
     <button type="button" class="ok" id="upiFolderDone"><span class="bi" style="align-items:center"><span class="ta">சரி</span><span class="en">Done</span></span></button>
   </div>
   <div class="help" id="upiDailyArchiveInfo" style="margin-top:6px"></div>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="upiQrSheet" hidden role="dialog" aria-modal="true" aria-label="கடை UPI QR / Shop UPI QR" data-i18n-aria="கடை UPI QR|Shop UPI QR">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">📱</span><span class="bi"><span class="ta">கடை UPI QR</span><span class="en">Shop UPI QR</span></span></h3>
+    <button type="button" class="x" id="closeUpiQr" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
+  </div>
+  <label class="cu-label bi" for="upiQrId"><span class="ta">உங்கள் UPI ID (ஒரு முறை சேமித்தால் போதும்)</span><span class="en">Your Shop UPI ID (save once)</span></label>
+  <input id="upiQrId" class="full" autocomplete="off" placeholder="e.g. murugan@okaxis" style="margin-bottom:8px">
+  <label class="cu-label bi" for="upiQrAmt"><span class="ta">தொகை ₹ (விரும்பினால்)</span><span class="en">Amount ₹ (optional)</span></label>
+  <input id="upiQrAmt" class="full" type="number" inputmode="decimal" min="0" step="any" placeholder="₹" style="margin-bottom:8px">
+  <div class="qty-chips" id="upiQrChips" style="margin-bottom:10px;justify-content:center">
+    <button type="button" data-qramt="">Any ₹</button>
+    <button type="button" data-qramt="50">₹50</button>
+    <button type="button" data-qramt="100">₹100</button>
+    <button type="button" data-qramt="200">₹200</button>
+    <button type="button" data-qramt="500">₹500</button>
+  </div>
+  <div class="qr-box" id="upiQrBox">
+    <div class="qr-svg" id="upiQrSvg"></div>
+    <div class="help" id="upiQrUri" style="word-break:break-all;text-align:center;margin-top:6px"></div>
+  </div>
+  <div class="modal-actions" style="margin-top:10px">
+    <button type="button" class="ok" id="upiQrPaid" style="flex:1"><span class="bi" style="align-items:center"><span class="ta">✓ பணம் வந்தாச்சு</span><span class="en">Paid (UPI)</span></span></button>
+    <button type="button" class="ghost" id="upiQrDone"><span class="bi" style="align-items:center"><span class="ta">மூடு</span><span class="en">Close</span></span></button>
+  </div>
 </div>
 
 <div id="toast" role="status">
