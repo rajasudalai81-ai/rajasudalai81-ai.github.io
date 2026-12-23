@@ -3594,6 +3594,49 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(LS.parseUpiSms("Paid ₹120 to Tea Shop via PhonePe").ok === false, "parseUpiSms rejects outgoing paid-to SMS");
   assert(LS.parseUpiSms("Payment of Rs.500 failed due to bank error").ok === false, "parseUpiSms rejects failed SMS");
   assert(LS.parseUpiSms("Sent Rs.99 to Suresh").ok === false, "parseUpiSms rejects sent-to SMS");
+  assert(LS.parseUpiSms("You paid Rs 100 to Ravi").ok === false, "parseUpiSms rejects 'you paid' SMS");
+  assert(LS.parseUpiSms("Rs 200 sent from your account to Ravi").ok === false, "parseUpiSms rejects 'sent from your account' SMS");
+  // Legitimate incoming SMS with "to you" / "to your account" MUST be accepted
+  const pInc1 = LS.parseUpiSms("Priya paid Rs 100 to you");
+  assert(pInc1.ok && pInc1.amount === 100, "parseUpiSms accepts 'Priya paid Rs 100 to you'");
+  const pInc2 = LS.parseUpiSms("Rs 200 sent to your account by Mani");
+  assert(pInc2.ok && pInc2.amount === 200 && pInc2.who === "Mani", "parseUpiSms accepts 'Rs 200 sent to your account by Mani'");
+  const pInc3 = LS.parseUpiSms("Money sent to you: Rs 60 from Ravi");
+  assert(pInc3.ok && pInc3.amount === 60 && pInc3.who === "Ravi", "parseUpiSms accepts 'Money sent to you: Rs 60 from Ravi'");
+
+  // Backup merge after 30-day UPI clear keeps cleared rows deleted (no double-count) and preserves newer unique rollup ID
+  const oldBackup = {
+    entries: [
+      { id: "oldU1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", createdAt: "2026-11-10T10:00:00.000Z", updatedAt: "2026-11-10T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const clearedNow = {
+    entries: [
+      { id: "oldU1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", deleted: true, deletedAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" },
+      { id: "upi-rollup-2026-11-10-uniq1", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, createdAt: "2026-12-23T10:00:00.000Z", updatedAt: "2026-12-23T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedCleared = LS.mergeBackups(clearedNow, oldBackup);
+  const liveUpiNov10 = mergedCleared.entries.filter((e) => e && !e.deleted && e.date === "2026-11-10" && LS.payModeOf(e) === "upi");
+  assertEqual(liveUpiNov10.length, 1, "merge after clear keeps 1 live rollup (no double-count)");
+  assertEqual(liveUpiNov10.reduce((s, e) => s + e.amount, 0), 200, "merge after clear keeps exact ₹200 total");
+  // Deleting an old rollup then creating a newer unique rollup stays intact after merging older deleted rollup
+  const delRollupBackup = {
+    entries: [
+      { id: "upi-rollup-2026-11-10", type: "income", date: "2026-11-10", amount: 200, payMode: "upi", isUpiRollup: true, deleted: true, deletedAt: "2026-12-20T10:00:00.000Z", updatedAt: "2026-12-20T10:00:00.000Z" }
+    ],
+    settings: {}
+  };
+  const mergedRevived = LS.mergeBackups(clearedNow, delRollupBackup);
+  const liveAfterDel = mergedRevived.entries.filter((e) => e && !e.deleted && e.date === "2026-11-10" && e.isUpiRollup);
+  assertEqual(liveAfterDel.length, 1, "deleted old rollup tombstone does not drop new unique rollup");
+  assertEqual(liveAfterDel[0].amount, 200, "unique rollup retains ₹200 after merging deleted old rollup");
+
+  // addCombo blocks discount >= combo gross total
+  assert(/if\s*\(netTotal\s*<=\s*0\)/.test(appS), "addCombo blocks zero or negative discounted combo total");
+  assert(appS.includes("deleted: true, deletedAt: nowIso, updatedAt: nowIso"), "upiClear30 writes full tombstones with updatedAt");
 
   // editStaff duplicate check
   const st2 = LS.addStaff(stRes.staff, { name: "Kumar", dailyWage: 400 });

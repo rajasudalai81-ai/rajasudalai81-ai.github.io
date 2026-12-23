@@ -5749,7 +5749,12 @@
   function parseUpiSms(text) {
     const s = String(text || "").replace(/\s+/g, " ").trim();
     if (!s) return { ok: false, reason: "empty" };
-    if (/\b(debited|debit|withdrawn|failed|declined|unsuccessful|pending|reversed|cancelled|canceled)\b/i.test(s) || /\b(paid|sent)\b[^;]{0,40}\bto\b/i.test(s)) {
+    const isOutgoingWord = /\b(debited|debit|withdrawn|failed|declined|unsuccessful|pending|reversed|cancelled|canceled)\b/i.test(s)
+      || /\byou\s+(?:have\s+)?(?:paid|sent)\b/i.test(s)
+      || /\b(?:paid|sent)\s+from\s+(?:your\s+)?(?:account|a\/?c|bank|wallet)\b/i.test(s);
+    const toMatch = /\b(?:paid|sent)\b[^;]{0,40}\bto\b\s+([A-Za-z0-9./' ]{1,25})/i.exec(s);
+    const toIsIncoming = toMatch ? /^(?:you|your\b|me|my\b)/i.test(toMatch[1].trim()) : false;
+    if (isOutgoingWord || (toMatch && !toIsIncoming)) {
       return { ok: false, reason: "outgoing-or-failed" };
     }
     const amtM = /(?:₹|rs\.?|inr|credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s);

@@ -3636,6 +3636,7 @@
     // If combo has a discount, save ONE atomic net-priced entry so saved total always equals comboTotal (zero ₹0 lines, +/− preserves discount!).
     if (remainingDisc > 0) {
       const netTotal = L.comboTotal(c, state.settings.menu);
+      if (netTotal <= 0) { toast(S("தள்ளுபடி காம்போ தொகையை விட அதிகம்", "Discount cannot equal or exceed combo total")); return; }
       const res = led.add({
         type: "income",
         date: state.date,
@@ -6911,8 +6912,10 @@
     on("upiPasteSave", () => {
       const d = state.upiParsedDraft;
       if (!d || !d.ok) return;
+      const targetDate = state.date || L.todayISO();
+      const dupe = (state.entries || []).find((e) => e && !e.deleted && e.type === "income" && L.payModeOf(e) === "upi" && e.date === targetDate && Number(e.amount) === Number(d.amount));
       const led = ledger();
-      const res = led.add({ type: "income", date: state.date || L.todayISO(), item: d.who || "UPI", qty: 1, unit: "எண்ணிக்கை", amount: d.amount, payMode: "upi", note: d.time ? "UPI " + d.time : "UPI SMS" });
+      const res = led.add({ type: "income", date: targetDate, item: d.who || "UPI", qty: 1, unit: "எண்ணிக்கை", amount: d.amount, payMode: "upi", note: d.time ? "UPI " + d.time : "UPI SMS" });
       if (!res.ok) { toast(S("சேமிக்க முடியவில்லை", "Could not save")); return; }
       state.entries = led.all();
       state.upiParsedDraft = null;
@@ -6922,32 +6925,33 @@
       saveStore();
       render();
       renderUpiFolder();
-      toast(savedToast("UPI"));
+      toast(dupe ? S("சேமிக்கப்பட்டது (ஒரே தொகை மீண்டும் உள்ளதா?) ✓", "Saved — same ₹ entry already existed today ✓") : savedToast("UPI"));
     });
     on("upiClear30", () => {
       const plan = L.planUpiClear30(state.entries, state.settings.upiDailyTotals, L.todayISO(), 30);
       if (!plan.olderCount) return;
-      const body = `<div class="modal-q">${H("30 நாளுக்கு முந்தைய UPI பதிவுகளை நீக்கவா?", "Clear UPI entries older than 30 days?")}</div>
-        <div class="modal-warn">${escapeHtml(plan.olderCount + " " + S("பதிவுகள் நீக்கப்படும்", "entries removed") + " (~" + (plan.freedBytes / 1024).toFixed(1) + " KB). " + S("தினசரி மொத்தம் பாதுகாக்கப்படும். முதலில் காப்பு எடுக்கவும்!", "Daily totals stay saved. Back up first!"))}</div>`;
+      const body = `<div class="modal-q">${H("30 நாளுக்கு முந்தைய UPI பதிவுகளை சுருக்கவா?", "Archive UPI entries older than 30 days?")}</div>
+        <div class="modal-warn">${escapeHtml(plan.olderCount + " " + S("பதிவுகள் தினசரி மொத்தமாகச் சுருக்கப்படும்", "entries archived into daily totals") + " (~" + (plan.freedBytes / 1024).toFixed(1) + " KB). " + S("தினசரி மொத்தம் பாதுகாக்கப்படும். முதலில் காப்பு எடுக்கவும்!", "Daily totals stay saved. Back up first!"))}</div>`;
       openDlg(body, [
         { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true },
-        { html: H("ஆம், நீக்கு", "Yes, clear"), cls: "danger", fn: () => {
+        { html: H("ஆம், சுருக்கு", "Yes, archive"), cls: "danger", fn: () => {
           const drop = new Set(plan.removeIds);
           const nowIso = new Date().toISOString();
-          // Keep tombstones so backup merges never resurrect cleared entries, and add 1 rollup entry per day so reports/totals stay exact!
+          // Keep full tombstones (including updatedAt) so backup merges never resurrect cleared entries,
+          // and add/update a live rollup entry per day (unique id for new rollups so deleted old rollups never drop newer ones!).
           const keptEntries = [];
           for (const e of state.entries || []) {
-            if (drop.has(e.id)) state.tombs = (state.tombs || []).concat([{ id: e.id, deleted: true, deletedAt: nowIso }]);
+            if (drop.has(e.id)) state.tombs = (state.tombs || []).concat([{ ...e, deleted: true, deletedAt: nowIso, updatedAt: nowIso }]);
             else keptEntries.push(e);
           }
           for (const d of Object.keys(plan.byDate || {})) {
             const info = plan.byDate[d];
-            const rid = "upi-rollup-" + d;
-            const prevIdx = keptEntries.findIndex((x) => x.id === rid);
+            const prevIdx = keptEntries.findIndex((x) => x && !x.deleted && x.isUpiRollup && x.date === d);
             if (prevIdx >= 0) {
               keptEntries[prevIdx] = { ...keptEntries[prevIdx], amount: L.roundMoney((Number(keptEntries[prevIdx].amount) || 0) + info.total), updatedAt: nowIso };
             } else {
-              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, createdAt: nowIso, note: info.count + " entries" });
+              const rid = "upi-rollup-" + d + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
+              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
             }
           }
           state.entries = keptEntries;
