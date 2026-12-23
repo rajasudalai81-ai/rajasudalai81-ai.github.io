@@ -2372,6 +2372,9 @@
 .pay-split-bar .ps-all.on { border-color: var(--coffee); box-shadow: 0 0 0 2px rgba(0,0,0,.10); }
 html[data-theme="dark"] .pay-split-bar .ps-all.on { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(255,255,255,.16); }
 .pay-line { display: none; }
+/* Grok-style ultra-simple hero card: Income | Expense only (no duplicate UPI — clickable Cash / UPI / Total bar sits right below) */
+.totals.p6 .hero .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.totals.p6 .hero .stats .tot.upi { display: none !important; }
 </style>
 </head>
 <body>
