@@ -2063,13 +2063,13 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(r.attrs["data-theme"], "light", "v14 theme: Auto follows a light phone");
   assertEqual(r.listeners.length, 1, "v14 theme: Auto listens for the phone changing its setting");
   r = runTheme({});
-  r.T.set({ mode: "dark", accent: "maroon" });
-  assertEqual(JSON.parse(r.store["kadai-theme-v1"]).accent, "maroon", "v14 theme: choice is remembered in localStorage");
+  r.T.set({ mode: "dark", accent: "teal" });
+  assertEqual(JSON.parse(r.store["kadai-theme-v1"]).accent, "teal", "v14 theme: choice is remembered in localStorage");
   assertEqual(r.attrs["data-theme"], "dark", "v14 theme: set() applies at once");
   assert(!("kadai-tracker-settings-v3" in r.store) && !("kadai-tracker-v3" in r.store), "v14 theme: never touches entries or settings (not part of backups)");
   r = runTheme({}, { demo: true, search: "?demo=1&theme=dark.blue" });
   assertEqual(r.attrs["data-theme"] + "/" + r.attrs["data-accent"], "dark/blue", "v14 theme: practice shop takes the theme from the URL");
-  r.T.set({ mode: "light", accent: "brown" });
+  r.T.set({ mode: "light", accent: "saffron" });
   assert(!("kadai-theme-v1" in r.store), "v14 theme: practice shop never saves the theme");
   // 2. every variable the stylesheet uses is defined for light and for dark
   const css = src.slice(src.indexOf("<style>"), src.indexOf("</style>"));
@@ -2102,7 +2102,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     assert(ratio("#1C120C", A.l[2]) >= 12, "v14 colour " + a + " light: dark text on the page colour");
     assert(ratio(A.d[1], D("bg")) >= 1.4, "v14 colour " + a + " dark: header stands out from the dark page");
   }
-  assertEqual(Object.keys(T0.ACC).join(","), "brown,mono,green,blue,purple,maroon", "v19.8 colours: Brown, Mono (B&W), Green, Blue, Purple, Maroon");
+  assertEqual(Object.keys(T0.ACC).join(","), "saffron,mono,green,blue,purple,teal", "sun-night colours: Saffron, Mono (B&W), Green, Blue, Purple, Teal");
   assert(src.indexOf('id="btnTheme"') > src.indexOf('id="btnHelp"') && src.indexOf('id="btnTheme"') < src.indexOf('id="btnLock"'), "v14: 🌙/☀️ button sits next to the ? help button");
   assert(/id="themeBox"/.test(src) && /id="themeModes"/.test(src) && /id="themeSwatches"/.test(src) && (src.match(/class="swatch" data-accent="/g) || []).length === 6 && (src.match(/data-theme-mode="/g) || []).length === 3, "v19.8: Settings has the Theme row (3 modes + 6 colours incl. B&W)");
   // 4. food pictures
@@ -2127,7 +2127,13 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "dark" }) }), "green", "v19.8 existing phone, saved theme with only day/night = green");
   assertEqual(acc({ [K]: JSON.stringify({ mode: "dark", mig: 1 }) }), "green", "v19.8 saved theme with only day/night (mig) = green");
   assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: "pink" }) }), "green", "v19.8 saved unknown colour = green");
-  for (const a of ["green", "blue", "purple", "brown", "maroon", "mono"]) assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: a, mig: 1 }) }), a, "v19.8 saved colour " + a + " stays " + a);
+  for (const a of ["green", "blue", "purple", "saffron", "teal", "mono"]) assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: a, mig: 1 }) }), a, "v19.8 saved colour " + a + " stays " + a);
+  assertEqual(acc({ [K]: JSON.stringify({ mode: "light", accent: "brown" }) }), "saffron", "sun-night: saved brown auto-migrates to saffron");
+  assertEqual(acc({ [K]: JSON.stringify({ mode: "dark", accent: "brown", mig: 1 }) }), "saffron", "sun-night: saved brown (mig:1) auto-migrates to saffron");
+  assertEqual(acc({ [K]: JSON.stringify({ mode: "light", accent: "maroon" }) }), "teal", "sun-night: saved maroon auto-migrates to teal");
+  assertEqual(acc({ [K]: JSON.stringify({ mode: "dark", accent: "maroon", mig: 1 }) }), "teal", "sun-night: saved maroon (mig:1) auto-migrates to teal");
+  assertEqual(runTheme({}).T.clean({ mode: "dark", accent: "brown" }).accent, "saffron", "sun-night: KadaiTheme.clean maps brown -> saffron");
+  assertEqual(runTheme({}).T.clean({ mode: "dark", accent: "maroon" }).accent, "teal", "sun-night: KadaiTheme.clean maps maroon -> teal");
   assertEqual(acc({ [S]: "{}", [K]: JSON.stringify({ mode: "light", accent: "mono", mig: 1 }) }), "mono", "v19.8 new user who got mono stays mono after saving settings");
   assertEqual(acc({ [E]: "[]", [S]: "{}", [K]: JSON.stringify({ mode: "dark", accent: "mono", mig: 1 }) }), "mono", "v19.8 mono stays mono after Day/Night and entries");
   assertEqual(acc({ [S]: "{}", [K]: "{bad json" }), "green", "v19.8 corrupt saved theme on an existing phone = green");
@@ -3237,7 +3243,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/beforeinstallprompt/.test(app5) && /appinstalled/.test(app5) && /\.prompt\(\)/.test(app5), "v19.5 install: prompt + appinstalled wired");
   assert(/art: ?"shop"/.test(app5), "v19.5 first-run guide has the shop step");
   // hi + mr for every new English line
-  for (const k of ["Shop profile", "Colour", "More colours", "Black & White", "Green", "Purple", "Blue", "Brown", "Maroon", "Day", "Night", "Auto", "Install app", "In Safari, tap Share ⬆️ at the bottom", "Choose \"Add to Home Screen\" ➕", "Tap \"Add\" at the top", "OK", "Add photo", "Remove photo", "Shop name", "Owner name", "Location (optional)", "A street or landmark is enough — no full address needed", "Save", "Say it", "Add your shop name", "Hello", "Say your shop name and your name", "You can change it later — tap the shop name at the top", "Shop profile saved ✓", "Photo too big — try another", "Could not open that photo", "Voice is not available here — please type"])
+  for (const k of ["Shop profile", "Colour", "More colours", "Black & White", "Green", "Purple", "Blue", "Saffron", "Teal", "Day", "Night", "Auto", "Install app", "In Safari, tap Share ⬆️ at the bottom", "Choose \"Add to Home Screen\" ➕", "Tap \"Add\" at the top", "OK", "Add photo", "Remove photo", "Shop name", "Owner name", "Location (optional)", "A street or landmark is enough — no full address needed", "Save", "Say it", "Add your shop name", "Hello", "Say your shop name and your name", "You can change it later — tap the shop name at the top", "Shop profile saved ✓", "Photo too big — try another", "Could not open that photo", "Voice is not available here — please type"])
     assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19.5 hi/mr for: " + k);
   assert(/require\("\.\/ui-v195"\)/.test(fs195.readFileSync(path195.join(__dirname, "ui-smoke.js"), "utf8")), "v19.5: ui-smoke runs the v19.5 checks");
 }

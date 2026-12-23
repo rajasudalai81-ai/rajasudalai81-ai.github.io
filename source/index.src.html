@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#3A2416">
+  <meta name="theme-color" content="#111111">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="__ICON192__">
   <link rel="apple-touch-icon" href="__ICON192__">
@@ -40,17 +40,18 @@
   })();
   </script>
   <script>
-/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"green|blue|purple|brown|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
+/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"mono|green|blue|purple|saffron|teal"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
 (function () {
   var KEY = "kadai-theme-v1", D = document.documentElement;
+  var MIG = { brown: "saffron", maroon: "teal" };
   var ACC = {
-    brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
+    saffron: { l: ["#C2410C", "#B83D0B", "#FFF4ED", "#F5D5C0", "#FDE8D8"], d: ["#9A3412", "#C2410C"], p: ["#2A1105", "#6B4532", "rgba(194,65,12,0.35)"], n: ["#0D0704", "#180E08", "#22140C", "#EA580C", "#FFF7ED", "#D6B8A3", "#261206"] },
     /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. v19.5: green / purple / blue from Raja's mockups, near-black glowing night. */
     mono:   { l: ["#111111", "#262626", "#F5F5F7", "#E4E4E7", "#EAEAEF"], d: ["#141416", "#303036"], p: ["#0A0A0A", "#52525B", "rgba(0,0,0,0.10)"], n: ["#000000", "#111113", "#18181B", "#27272A", "#FAFAFA", "#A1A1AA", "#000000"] },
     green:  { l: ["#1A7F4B", "#188550", "#EAF5EF", "#D1E7DA", "#DAF0E3"], d: ["#13653E", "#18784A"], p: ["#0E2418", "#4A6B5A", "rgba(26,127,75,0.35)"], n: ["#050A07", "#0B1410", "#101C16", "#1E5A3C", "#EEF7F2", "#9DB8AA", "#0C2016"] },
     blue:   { l: ["#1F5FD6", "#2A6BE3", "#EEF3FC", "#D3DEF4", "#DCE6F9"], d: ["#1A50B8", "#2D6EE8"], p: ["#0F172A", "#475569", "rgba(31,95,214,0.35)"], n: ["#05080F", "#0C1322", "#111B30", "#1E3D75", "#F1F5FB", "#9BAAC2", "#0B1731"] },
     purple: { l: ["#6D3FD6", "#7C4DE6", "#F3F0FC", "#DDD5F4", "#E7E0FA"], d: ["#6338C4", "#7F52EA"], p: ["#160F2E", "#5A5078", "rgba(109,63,214,0.35)"], n: ["#07050D", "#100C1C", "#171127", "#3E2C78", "#F5F2FF", "#AFA6CC", "#150F2B"] },
-    maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
+    teal:   { l: ["#0F766E", "#0B7D73", "#F0FDFA", "#CCFBF1", "#D8F7F2"], d: ["#115E59", "#0F766E"], p: ["#042F2E", "#3F6B68", "rgba(15,118,110,0.35)"], n: ["#040A0A", "#091414", "#0E1D1C", "#0D9488", "#F0FDFA", "#94BDBD", "#0B2120"] }
   };
   var DEF = { mode: "light", accent: "mono" }; /* v19.8: black & white default for brand-new installs only */
   /* v19.8: a phone that already has app data (entries or settings) and never saved a colour keeps the old default, green. */
@@ -59,7 +60,8 @@
   }
   function clean(o, fb) {
     o = o && typeof o === "object" ? o : {};
-    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : (fb || DEF.accent), mig: 1 };
+    var ac = MIG[o.accent] || o.accent;
+    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[ac] ? ac : (fb || DEF.accent), mig: 1 };
   }
   function read() {
     try {
@@ -73,9 +75,10 @@
         return n;
       }
       var raw = JSON.parse(txt);
-      /* v19.4: one-time move from the old brown default to the fresh green (picking brown again later is kept: mig=1 is saved then) */
+      /* v19.4 / sun-night: auto-migrate saved brown -> saffron and maroon -> teal; unknown accents keep green */
       if (raw && typeof raw === "object" && !raw.mig) {
-        var m = clean({ mode: raw.mode, accent: ACC[raw.accent] ? (raw.accent === "brown" ? "green" : raw.accent) : "green" });
+        var ra = MIG[raw.accent] || raw.accent;
+        var m = clean({ mode: raw.mode, accent: ACC[ra] ? ra : "green" });
         try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e2) { /* ignore */ }
         return m;
       }
@@ -112,7 +115,7 @@
   var cur = read();
   apply(cur);
   try { var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)"); var ch = function () { if (cur.mode === "auto") apply(cur); window.dispatchEvent(new Event("kadai-theme")); }; if (mq) { if (mq.addEventListener) mq.addEventListener("change", ch); else if (mq.addListener) mq.addListener(ch); } } catch (e) { /* ignore */ }
-  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["mono", "green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
+  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["mono", "green", "blue", "purple", "saffron", "teal"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
 })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1763,7 +1766,7 @@
     .pl-who small .bi .en, .tw-sub .bi .en, .mode-badge .tl .en, #backupNow .bi .en, .g-toast .bi .en, .g-bubble .bi .en, .g-card .bi .en { color: inherit !important; opacity: 1 !important; }
     .tw-sub .bi { align-items: flex-end; }
     /* ================= v19.5 PREVIEW: Raja's colours + glowing night, shop profile header, colour dots, install strip ================= */
-    :root { --m-orange: #C2410C; --dot-green: #1A7F4B; --dot-purple: #6D3FD6; --dot-blue: #1F5FD6; --dot-brown: #5A3822; --dot-maroon: #8C2F3E;
+    :root { --m-orange: #C2410C; --dot-green: #1A7F4B; --dot-purple: #6D3FD6; --dot-blue: #1F5FD6; --dot-saffron: #C2410C; --dot-teal: #0F766E;
       --ico-in: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 7 7 17M7 9v8h8'/%3E%3C/svg%3E");
       --ico-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M9 7h8v8'/%3E%3C/svg%3E");
       --ico-upi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='7' y='3' width='10' height='18' rx='2'/%3E%3Cpath d='M11 18h2'/%3E%3C/svg%3E");
@@ -1810,8 +1813,8 @@
     .cdot[data-accent="green"] i, .cs-sw[data-accent="green"] i { background: var(--dot-green); }
     .cdot[data-accent="purple"] i, .cs-sw[data-accent="purple"] i { background: var(--dot-purple); }
     .cdot[data-accent="blue"] i, .cs-sw[data-accent="blue"] i { background: var(--dot-blue); }
-    .cs-sw[data-accent="brown"] i { background: var(--dot-brown); }
-    .cs-sw[data-accent="maroon"] i { background: var(--dot-maroon); }
+    .cs-sw[data-accent="saffron"] i { background: var(--dot-saffron); }
+    .cs-sw[data-accent="teal"] i { background: var(--dot-teal); }
     .cdot.on i, .cs-sw.on i { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
     .cdot:active i { transform: scale(.85); }
     .cdot.more i { border: 1.5px solid var(--muted); color: var(--ink); font-size: 15px; font-weight: 800; line-height: 15px; text-align: center; background: none; }
@@ -2307,8 +2310,8 @@
     html[data-vivid="on"][data-accent="green"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #065F46 0%, #059669 55%, #0D9488 100%) !important; }
     html[data-vivid="on"][data-accent="blue"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 55%, #7C3AED 100%) !important; }
     html[data-vivid="on"][data-accent="purple"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #4C1D95 0%, #7C3AED 55%, #DB2777 100%) !important; }
-    html[data-vivid="on"][data-accent="maroon"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #881337 0%, #BE123C 55%, #C2410C 100%) !important; }
-    html[data-vivid="on"][data-accent="brown"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #7C2D12 0%, #C2410C 55%, #D97706 100%) !important; }
+    html[data-vivid="on"][data-accent="teal"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #115E59 0%, #0F766E 55%, #0D9488 100%) !important; }
+    html[data-vivid="on"][data-accent="saffron"] .totals.p6 .tot.hero { background: linear-gradient(135deg, #7C2D12 0%, #C2410C 55%, #D97706 100%) !important; }
     html[data-vivid="on"] body.simple #todayTop .mic-giant { background: linear-gradient(135deg, var(--coffee), var(--coffee-2)) !important; box-shadow: 0 10px 26px var(--pglow) !important; }
     html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant { background: linear-gradient(135deg, #0F766E 0%, #1D4ED8 100%) !important; color: #FFFFFF !important; }
     html[data-vivid="on"][data-accent="mono"] body.simple #todayTop .mic-giant .mic-ico svg,
@@ -3123,8 +3126,8 @@
       <button type="button" class="cs-sw" data-accent="green"><i></i><span class="bi" style="align-items:center"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
       <button type="button" class="cs-sw" data-accent="purple"><i></i><span class="bi" style="align-items:center"><span class="ta">ஊதா</span><span class="en">Purple</span></span></button>
       <button type="button" class="cs-sw" data-accent="blue"><i></i><span class="bi" style="align-items:center"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
-      <button type="button" class="cs-sw" data-accent="brown"><i></i><span class="bi" style="align-items:center"><span class="ta">பழுப்பு</span><span class="en">Brown</span></span></button>
-      <button type="button" class="cs-sw" data-accent="maroon"><i></i><span class="bi" style="align-items:center"><span class="ta">மெரூன்</span><span class="en">Maroon</span></span></button>
+      <button type="button" class="cs-sw" data-accent="saffron"><i></i><span class="bi" style="align-items:center"><span class="ta">குங்குமம்</span><span class="en">Saffron</span></span></button>
+      <button type="button" class="cs-sw" data-accent="teal"><i></i><span class="bi" style="align-items:center"><span class="ta">மயில் நீலம்</span><span class="en">Teal</span></span></button>
     </div>
     <div class="cs-modes" id="colorSheetModes">
       <button type="button" data-cs-mode="light"><span class="bi" style="align-items:center"><span class="ta">☀️ பகல்</span><span class="en">Day</span></span></button>
@@ -3213,8 +3216,8 @@
         <button type="button" class="swatch" data-accent="green" style="--sw1:#126B4A;--sw2:#1B8A60"><i><b>✓</b></i><span class="bi"><span class="ta">பச்சை</span><span class="en">Green</span></span></button>
         <button type="button" class="swatch" data-accent="blue" style="--sw1:#1D56D8;--sw2:#2563EB"><i><b>✓</b></i><span class="bi"><span class="ta">நீலம்</span><span class="en">Blue</span></span></button>
         <button type="button" class="swatch" data-accent="purple" style="--sw1:#5B3FD9;--sw2:#7C3AED"><i><b>✓</b></i><span class="bi"><span class="ta">ஊதா</span><span class="en">Purple</span></span></button>
-        <button type="button" class="swatch" data-accent="brown" style="--sw1:#3A2416;--sw2:#7A4A2A"><i><b>✓</b></i><span class="bi"><span class="ta">பழுப்பு</span><span class="en">Brown</span></span></button>
-        <button type="button" class="swatch" data-accent="maroon" style="--sw1:#6B1D2A;--sw2:#B04458"><i><b>✓</b></i><span class="bi"><span class="ta">மெரூன்</span><span class="en">Maroon</span></span></button>
+        <button type="button" class="swatch" data-accent="saffron" style="--sw1:#C2410C;--sw2:#EA580C"><i><b>✓</b></i><span class="bi"><span class="ta">குங்குமம்</span><span class="en">Saffron</span></span></button>
+        <button type="button" class="swatch" data-accent="teal" style="--sw1:#0F766E;--sw2:#0D9488"><i><b>✓</b></i><span class="bi"><span class="ta">மயில் நீலம்</span><span class="en">Teal</span></span></button>
       </div>
       <p class="help"><span class="bi"><span class="ta">இந்த போனில் மட்டும் நினைவில் இருக்கும். 🌙 / ☀️ பொத்தான் மேலே உள்ளது.</span><span class="en">Remembered on this phone only. The 🌙 / ☀️ button is at the top.</span></span></p>
     </div>

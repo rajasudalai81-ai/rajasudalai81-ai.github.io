@@ -3,21 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#3A2416">
+  <meta name="theme-color" content="#111111">
   <title>கடை கணக்கு — Kadai Tracker · User manual</title>
   <link rel="icon" href="data:,">
   <script>
-/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"green|blue|purple|brown|maroon"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
+/* v14 theme (kadai-theme-v1 = {"mode":"light|dark|auto","accent":"mono|green|blue|purple|saffron|teal"}). Runs in <head> before first paint: no flash. Same code is inlined in help.html. */
 (function () {
   var KEY = "kadai-theme-v1", D = document.documentElement;
+  var MIG = { brown: "saffron", maroon: "teal" };
   var ACC = {
-    brown:  { l: ["#3A2416", "#5A3822", "#F3E6D0", "#E2CDB6", "#FBE3B8"], d: ["#5A3822", "#744A2E"] },
+    saffron: { l: ["#C2410C", "#B83D0B", "#FFF4ED", "#F5D5C0", "#FDE8D8"], d: ["#9A3412", "#C2410C"], p: ["#2A1105", "#6B4532", "rgba(194,65,12,0.35)"], n: ["#0D0704", "#180E08", "#22140C", "#EA580C", "#FFF7ED", "#D6B8A3", "#261206"] },
     /* v19.4 preview 3: p = light-mode paper/ink/muted + glow, n = night palette (bg, card, soft card, line, ink, muted, bg glow). Accents without p / n keep the classic look. v19.5: green / purple / blue from Raja's mockups, near-black glowing night. */
     mono:   { l: ["#111111", "#262626", "#F5F5F7", "#E4E4E7", "#EAEAEF"], d: ["#141416", "#303036"], p: ["#0A0A0A", "#52525B", "rgba(0,0,0,0.10)"], n: ["#000000", "#111113", "#18181B", "#27272A", "#FAFAFA", "#A1A1AA", "#000000"] },
     green:  { l: ["#1A7F4B", "#188550", "#EAF5EF", "#D1E7DA", "#DAF0E3"], d: ["#13653E", "#18784A"], p: ["#0E2418", "#4A6B5A", "rgba(26,127,75,0.35)"], n: ["#050A07", "#0B1410", "#101C16", "#1E5A3C", "#EEF7F2", "#9DB8AA", "#0C2016"] },
     blue:   { l: ["#1F5FD6", "#2A6BE3", "#EEF3FC", "#D3DEF4", "#DCE6F9"], d: ["#1A50B8", "#2D6EE8"], p: ["#0F172A", "#475569", "rgba(31,95,214,0.35)"], n: ["#05080F", "#0C1322", "#111B30", "#1E3D75", "#F1F5FB", "#9BAAC2", "#0B1731"] },
     purple: { l: ["#6D3FD6", "#7C4DE6", "#F3F0FC", "#DDD5F4", "#E7E0FA"], d: ["#6338C4", "#7F52EA"], p: ["#160F2E", "#5A5078", "rgba(109,63,214,0.35)"], n: ["#07050D", "#100C1C", "#171127", "#3E2C78", "#F5F2FF", "#AFA6CC", "#150F2B"] },
-    maroon: { l: ["#6B1D2A", "#8C2F3E", "#F6E6E4", "#E8CBC8", "#F3CFCB"], d: ["#8C2F3E", "#A64456"] }
+    teal:   { l: ["#0F766E", "#0B7D73", "#F0FDFA", "#CCFBF1", "#D8F7F2"], d: ["#115E59", "#0F766E"], p: ["#042F2E", "#3F6B68", "rgba(15,118,110,0.35)"], n: ["#040A0A", "#091414", "#0E1D1C", "#0D9488", "#F0FDFA", "#94BDBD", "#0B2120"] }
   };
   var DEF = { mode: "light", accent: "mono" }; /* v19.8: black & white default for brand-new installs only */
   /* v19.8: a phone that already has app data (entries or settings) and never saved a colour keeps the old default, green. */
@@ -26,7 +27,8 @@
   }
   function clean(o, fb) {
     o = o && typeof o === "object" ? o : {};
-    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[o.accent] ? o.accent : (fb || DEF.accent), mig: 1 };
+    var ac = MIG[o.accent] || o.accent;
+    return { mode: /^(light|dark|auto)$/.test(o.mode) ? o.mode : DEF.mode, accent: ACC[ac] ? ac : (fb || DEF.accent), mig: 1 };
   }
   function read() {
     try {
@@ -40,9 +42,10 @@
         return n;
       }
       var raw = JSON.parse(txt);
-      /* v19.4: one-time move from the old brown default to the fresh green (picking brown again later is kept: mig=1 is saved then) */
+      /* v19.4 / sun-night: auto-migrate saved brown -> saffron and maroon -> teal; unknown accents keep green */
       if (raw && typeof raw === "object" && !raw.mig) {
-        var m = clean({ mode: raw.mode, accent: ACC[raw.accent] ? (raw.accent === "brown" ? "green" : raw.accent) : "green" });
+        var ra = MIG[raw.accent] || raw.accent;
+        var m = clean({ mode: raw.mode, accent: ACC[ra] ? ra : "green" });
         try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e2) { /* ignore */ }
         return m;
       }
@@ -79,7 +82,7 @@
   var cur = read();
   apply(cur);
   try { var mq = window.matchMedia && matchMedia("(prefers-color-scheme: dark)"); var ch = function () { if (cur.mode === "auto") apply(cur); window.dispatchEvent(new Event("kadai-theme")); }; if (mq) { if (mq.addEventListener) mq.addEventListener("change", ch); else if (mq.addListener) mq.addListener(ch); } } catch (e) { /* ignore */ }
-  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["mono", "green", "blue", "purple", "brown", "maroon"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
+  window.KadaiTheme = { KEY: KEY, ACC: ACC, order: ["mono", "green", "blue", "purple", "saffron", "teal"], read: function () { return cur; }, set: set, apply: apply, resolve: resolve, clean: clean };
 })();
 </script>
   <style>html,body{margin:0;background:var(--kh-bg,#F3E6D0)}</style>
