@@ -2330,9 +2330,10 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/L\.splitUnknownItems\(result\.entries, state\.settings\.itemKinds\)/.test(app15), "v15 wiring: runCommand splits unknown items");
   assert(/id="kindCard"/.test(html15) && /id="kindRemember"/.test(html15) && /id="peopleSet"/.test(html15) && /id="mergeKeep"/.test(html15) && /id="mergeInto"/.test(html15) && /id="mergeList"/.test(html15), "v15 wiring: prompt + People tool exist in the page");
   assert(/withPin|gated\("merge-people"/.test(app15), "v15 wiring: merge / unmerge go through the PIN");
-  assert(/Income · Varavu/.test(app15) && /Expense · Selavu/.test(app15), "v15 wiring: the prompt says Varavu / Selavu");
+  assert(/"Income"/.test(app15) && /"Expense"/.test(app15), "v15 wiring: the prompt uses clean English Income / Expense");
   const D15 = require("../i18n.js").DICT;
-  for (const k of ["Income · Varavu", "Expense · Selavu"]) assert(D15[k] && D15[k].hi && D15[k].mr, "v15 i18n: " + k);
+  for (const k of ["Income", "Expense", "Gave credit"]) assert(D15[k] && D15[k].hi && D15[k].mr, "v15 i18n: " + k);
+  assert(!D15["Income · Varavu"] && !D15["Expense · Selavu"] && !D15["Gave · Kadan"], "clean i18n: zero Tanglish keys (Varavu/Selavu/Kadan) in English labels");
   // 9. the Help FAQ explains both (4 languages)
   {
     const H15 = require("../help-core.js");
@@ -2920,7 +2921,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   {
     const D = require("../i18n.js").DICT;
     const HC = require("../help-core.js");
-    for (const k of ["Income · Varavu", "Expense · Selavu"]) assert(D[k] === undefined || (D[k].hi && !/[A-Za-z]{4,}/.test(D[k].hi.replace(/Varavu|Selavu/g, ""))), "v18 wording: " + k);
+    for (const k of ["Income", "Expense"]) assert(D[k] && D[k].hi && D[k].mr && !/[A-Za-z]{4,}/.test(D[k].hi), "clean i18n wording: " + k);
     const all = JSON.stringify(D);
     assert(!/कड़ाई/.test(all) && !/कडई/.test(all), "v18 wording: no कड़ाई / कडई for Kadai in hi / mr");
     assert(!/Kadan/.test(JSON.stringify(Object.values(D).map((v) => [v.hi, v.mr]))), "v18 wording: no 'Kadan' left in hi / mr");
@@ -3131,7 +3132,7 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(/simpleUI: true/.test(app) && /shakeVoice: false/.test(app) && /simpleEnSub: true/.test(app), "v19 settings defaults (simple ON, shake OFF; v19.4.1: English lines ON on the simple screen)");
   assert(/shakeVoice: !!\(parsed && parsed\.shakeVoice === true\)/.test(app) && /simpleUI: !\(parsed && parsed\.simpleUI === false\)/.test(app), "v19 settings load");
   assert(/works only while|Works only while/.test(html) && /மட்டுமே வேலை செய்யும்/.test(html), "v19: honest 'only while the app is open' text");
-  for (const k of ["More", "Reports — week, month, cash box", "Another day", "Backup & restore", "Full screen — all buttons", "Simple screen — only the must-haves", "Shake the phone for voice entry", "Gave · Kadan", "Got money", "Install as an app"])
+  for (const k of ["More", "Reports — week, month, cash box", "Another day", "Backup & restore", "Full screen — all buttons", "Simple screen — only the must-haves", "Shake the phone for voice entry", "Gave credit", "Got money", "Install as an app"])
     assert(DICT[k] && DICT[k].hi && DICT[k].mr, "v19 hi/mr for: " + k);
   // help FAQ (en / hi / mr Tamil-free)
   const HC = require("../help-core.js");
@@ -3747,6 +3748,8 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(plan.olderCount, 2, "planUpiClear30 flags only 2 old UPI entries (keeps cash & recent)");
   assertEqual(plan.nextDailyTotals["2026-11-10"].total, 200, "planUpiClear30 rolls old daily UPI total to 200");
   assertEqual(plan.nextDailyTotals["2026-11-10"].count, 2, "planUpiClear30 rolls old daily UPI count to 2");
+  assert(/id="paySplitBar"/.test(srcS) && /data-pfilter="cash"/.test(srcS) && /data-pfilter="upi"/.test(srcS) && /data-pfilter="all"/.test(srcS), "paySplitBar renders separate Cash, UPI, and Total buttons");
+  assert(/state\.payFilter/.test(appS) && /clearPayFilter/.test(appS), "payFilter wired to filter Today entries by Cash / UPI / All");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

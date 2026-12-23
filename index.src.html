@@ -2358,6 +2358,56 @@
       }
       body.simple #todayTop .mic-giant, .cu-mic-dot { transition: none !important; }
     }
+.pay-split-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 8px 0 4px; }
+.pay-split-bar .ps-btn { background: var(--surface, #fff); color: var(--ink); border: 1.5px solid var(--line); border-radius: 14px; padding: 7px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; text-align: center; transition: transform .1s ease, border-color .15s ease, box-shadow .15s ease; }
+.pay-split-bar .ps-btn:active { transform: scale(.97); }
+.pay-split-bar .ps-top { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 800; line-height: 1.05; }
+.pay-split-bar .ps-top .bi { align-items: center; }
+.pay-split-bar .ps-top .en { font-size: 9px; font-weight: 600; color: var(--muted); }
+.pay-split-bar .ps-val { font-size: 15px; font-weight: 900; line-height: 1.1; }
+.pay-split-bar .ps-cash .ps-val { color: var(--m-green, #15803D); }
+.pay-split-bar .ps-upi .ps-val { color: var(--m-blue, #1D4ED8); }
+.pay-split-bar .ps-cash.on { border-color: var(--m-green, #15803D); box-shadow: 0 0 0 2px rgba(21,128,61,.18); }
+.pay-split-bar .ps-upi.on { border-color: var(--m-blue, #1D4ED8); box-shadow: 0 0 0 2px rgba(29,78,216,.18); }
+.pay-split-bar .ps-all.on { border-color: var(--coffee); box-shadow: 0 0 0 2px rgba(0,0,0,.10); }
+html[data-theme="dark"] .pay-split-bar .ps-all.on { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(255,255,255,.16); }
+.pay-line { display: none; }
+/* Grok-style ultra-simple hero card: Income | Expense only (no duplicate UPI — clickable Cash / UPI / Total bar sits right below) */
+.totals.p6 .hero .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.totals.p6 .hero .stats .tot.upi { display: none !important; }
+.wa-chip { display: inline-flex; align-items: center; gap: 5px; background: var(--surface, #fff); color: #15803D; border: 1.5px solid rgba(22,163,74,.45); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.wa-chip:active { transform: scale(.96); }
+html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128,.45); }
+/* Single-row header at 360px & 320px + comfortable 640px vertical fit */
+.head-row2 { flex-wrap: nowrap !important; gap: 5px !important; align-items: center !important; }
+.head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 4px 8px !important; font-size: 10.5px !important; flex-shrink: 1 !important; min-width: 0; white-space: nowrap; }
+.head-row2 .screen-chip .ta, .head-row2 .net-chip .ta { font-size: 10.5px !important; }
+.head-row2 .screen-chip .en, .head-row2 .net-chip .en { font-size: 8.5px !important; }
+@media (max-width: 345px) {
+  .head-row2 { gap: 4px !important; }
+  .head-row2 .screen-chip, .head-row2 .net-chip, .head-row2 .wa-chip { padding: 3px 6px !important; font-size: 9.5px !important; }
+  .head-row2 .screen-chip .ta, .head-row2 .net-chip .ta { font-size: 9.5px !important; }
+  .head-row2 .wa-chip span { font-size: 9.5px !important; }
+}
+/* High-contrast slim 1-line filter pill (#clearPayFilter / #clearFilter) */
+#filterBar button, #clearPayFilter, #clearFilter { display: inline-flex !important; flex-direction: row !important; align-items: center !important; gap: 5px !important; padding: 6px 11px !important; border-radius: 999px !important; font-size: 11.5px !important; font-weight: 700 !important; line-height: 1.2 !important; color: #FFFFFF !important; }
+#filterBar button .en, #clearPayFilter .en, #clearFilter .en { color: rgba(255,255,255,0.92) !important; font-size: 10px !important; display: inline !important; margin-left: 3px !important; }
+@media (max-height: 700px) {
+  .head { padding-top: 6px !important; padding-bottom: 4px !important; }
+  .head-row2 { margin-top: 2px !important; }
+  .totals.p6 .hero { padding: 7px 11px !important; }
+  .totals.p6 .hero .v { font-size: 24px !important; margin: 1px 0 !important; }
+  .totals.p6 .hero .stats { margin-top: 4px !important; padding: 5px 4px !important; }
+  .pay-split-bar { margin: 3px 0 1px !important; gap: 5px !important; }
+  .pay-split-bar .ps-btn { padding: 3px 4px !important; gap: 1px !important; border-radius: 11px !important; }
+  .pay-split-bar .ps-val { font-size: 12.5px !important; }
+  body.simple .voice-zone { gap: 3px !important; padding-top: 0 !important; margin-top: 2px !important; }
+  body.simple:not(.lay-dock) #micBig.mic-lg, body.simple:not(.lay-dock) #micBig.mic-giant { width: 100px !important; height: 100px !important; min-height: 0 !important; aspect-ratio: 1 / 1; }
+  body.simple #micBig { aspect-ratio: 1 / 1; }
+  body.simple .say-hint { margin: 0 !important; line-height: 1.15 !important; }
+  body.simple .quick-row { margin-top: 2px !important; gap: 6px !important; }
+  body.simple .quick-row .qbtn, body.simple .quick-row button { padding-top: 4px !important; padding-bottom: 4px !important; }
+}
 </style>
 </head>
 <body>
@@ -2384,6 +2434,10 @@
       <div class="head-row2 simple-only">
         <button type="button" class="screen-chip" id="chipFull" data-screen-to="full" aria-label="முழு திரை / Full screen" data-i18n-aria="முழு திரை|Full screen"><span class="sc-ico" aria-hidden="true">🧰</span><span class="bi"><span class="ta">முழு திரை</span><span class="en">Full screen</span></span></button>
         <button type="button" class="net-chip" id="netChip" aria-haspopup="dialog" aria-label="ஆஃப்லைன் நிலை / Offline status" data-i18n-aria="ஆஃப்லைன் நிலை|Offline status"><span class="nc-dot" aria-hidden="true"></span><svg class="nc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><span class="bi"><span class="ta" id="netChipTa">ஆன்லைன்</span><span class="en" id="netChipEn">Online</span></span></button>
+        <button type="button" class="wa-chip" id="waChip" aria-label="WhatsApp" title="WhatsApp">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="#16A34A" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1.1.1-1.7-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5-4.5-.1-.2-1.2-1.6-1.2-3s.8-2.1 1-2.4c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5.2.5.8 1.9.8 2s.1.3 0 .5c-.1.2-.2.3-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.8 1.8.3.2.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.3.7-.2.3.1 1.8.9 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/></svg>
+          <span>WhatsApp</span>
+        </button>
         <div class="color-dots" id="colorDots" role="group" aria-label="நிறம் / Colour" data-i18n-aria="நிறம்|Colour">
           <button type="button" class="cdot" data-accent="mono" aria-label="கருப்பு-வெள்ளை / Black &amp; White"><i></i></button>
           <button type="button" class="cdot" data-accent="green" aria-label="பச்சை / Green"><i></i></button>
@@ -2437,6 +2491,20 @@
       </div>
     </section>
     <div class="pay-line" id="payLine"></div>
+    <div class="pay-split-bar" id="paySplitBar" role="group" aria-label="Cash / UPI / Total">
+      <button type="button" class="ps-btn ps-cash" data-pfilter="cash" aria-pressed="false">
+        <span class="ps-top">💵 <span class="bi"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></span></span>
+        <span class="ps-val" id="splitCashVal">₹0</span>
+      </button>
+      <button type="button" class="ps-btn ps-upi" data-pfilter="upi" aria-pressed="false">
+        <span class="ps-top">📱 <span class="bi"><span class="ta">UPI</span><span class="en">UPI</span></span></span>
+        <span class="ps-val" id="splitUpiVal">₹0</span>
+      </button>
+      <button type="button" class="ps-btn ps-all on" data-pfilter="all" aria-pressed="true">
+        <span class="ps-top">💰 <span class="bi"><span class="ta">பெற்றது</span><span class="en">Received</span></span></span>
+        <span class="ps-val" id="splitAllVal">₹0</span>
+      </button>
+    </div>
     <div class="stock-alert bi" id="stockAlert" hidden>
       <span class="ta" id="stockAlertTa"></span>
       <span class="en" id="stockAlertEn"></span>
@@ -2786,7 +2854,7 @@
       <div id="shopSuppliers" hidden>
         <div class="card">
           <h2 class="sec bi" style="margin-top:0"><span class="ta">சப்ளையர் பாக்கி</span><span class="en">Supplier due</span></h2>
-          <p class="help"><span class="bi"><span class="ta">நீங்கள் சப்ளையர்களுக்குக் கொடுக்க வேண்டிய தொகை. வாடிக்கையாளர் கடனிலிருந்து தனி.</span><span class="en">What you owe your suppliers. Separate from customers' credit (Kadan).</span></span></p>
+          <p class="help"><span class="bi"><span class="ta">நீங்கள் சப்ளையர்களுக்குக் கொடுக்க வேண்டிய தொகை. வாடிக்கையாளர் கடனிலிருந்து தனி.</span><span class="en">What you owe your suppliers. Separate from customers' credit.</span></span></p>
           <div id="supTotal"></div>
           <div id="supList"></div>
           <button type="button" class="ghost" id="btnSupNew" style="width:100%;margin:8px 0"><span class="bi" style="align-items:center"><span class="ta">+ சப்ளையர்</span><span class="en">+ Supplier</span></span></button>
