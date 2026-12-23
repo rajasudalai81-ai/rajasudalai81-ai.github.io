@@ -6627,12 +6627,30 @@
     for (const [, list] of rollupByDate.entries()) {
       if (list.length === 1) { entries.push(list[0]); continue; }
       list.sort((a, b) => entryStamp(b) - entryStamp(a) || String(a.id).localeCompare(String(b.id)));
+      const maxStamp = Math.max(Date.now(), ...list.map((x) => entryStamp(x) || 0));
+      const winIso = new Date(maxStamp + 1).toISOString();
       let winner = { ...list[0] };
+      let winMap = (winner.coverMap && typeof winner.coverMap === "object") ? { ...winner.coverMap } : null;
       let winCovers = Array.isArray(winner.covers) ? new Set(winner.covers.filter(Boolean)) : null;
+      let changed = false;
       for (let idx = 1; idx < list.length; idx++) {
         const other = list[idx];
+        const othMap = (other.coverMap && typeof other.coverMap === "object") ? other.coverMap : null;
         const othCovers = Array.isArray(other.covers) ? other.covers.filter(Boolean) : null;
-        if (winCovers && othCovers && winCovers.size > 0 && othCovers.length > 0) {
+        if (winMap && othMap) {
+          // Exact union of { entryId: amount } — handles full overlap, partial overlap & disjoint cleanly!
+          const mergedMap = { ...winMap };
+          for (const k of Object.keys(othMap)) {
+            if (!(k in mergedMap)) mergedMap[k] = roundMoney(Number(othMap[k]) || 0);
+          }
+          const exactSum = roundMoney(Object.values(mergedMap).reduce((s, v) => s + (Number(v) || 0), 0));
+          winMap = mergedMap;
+          winner.coverMap = mergedMap;
+          winner.covers = Object.keys(mergedMap);
+          winCovers = new Set(winner.covers);
+          winner.amount = exactSum;
+          changed = true;
+        } else if (winCovers && othCovers && winCovers.size > 0 && othCovers.length > 0) {
           const overlaps = othCovers.some((id) => winCovers.has(id));
           if (!overlaps) {
             winner.amount = roundMoney((Number(winner.amount) || 0) + (Number(other.amount) || 0));
@@ -6641,11 +6659,18 @@
           }
           for (const id of othCovers) winCovers.add(id);
           winner.covers = Array.from(winCovers);
+          changed = true;
         } else if ((Number(other.amount) || 0) > (Number(winner.amount) || 0)) {
           winner.amount = roundMoney(Number(other.amount) || 0);
-          if (othCovers && othCovers.length > 0) { winCovers = new Set(othCovers); winner.covers = Array.from(winCovers); }
+          if (othMap) { winMap = { ...othMap }; winner.coverMap = winMap; winner.covers = Object.keys(winMap); winCovers = new Set(winner.covers); }
+          else if (othCovers && othCovers.length > 0) { winCovers = new Set(othCovers); winner.covers = Array.from(winCovers); }
+          changed = true;
         }
+        // Write a strictly-newer tombstone for every superseded rollup ID so re-merging on the other phone stays exact!
+        entries.push({ ...other, deleted: true, deletedAt: winIso, updatedAt: winIso });
+        changed = true;
       }
+      if (changed) winner.updatedAt = winIso;
       entries.push(winner);
     }
     const s = { ...lSet };

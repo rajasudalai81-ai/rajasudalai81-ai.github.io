@@ -3680,6 +3680,32 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(liveLeg.length, 1, "legacy rollups without covers merge to 1 rollup");
   assertEqual(liveLeg[0].amount, 200, "legacy rollups keep single highest amount (200)");
 
+  // Exact partial overlap using coverMap: A [u1:120, u2:80]=200 + B [u1:120, u3:50]=170 => true total ₹250!
+  const pA = {
+    entries: [{ id: "r-pA", type: "income", date: "2026-11-13", amount: 200, payMode: "upi", isUpiRollup: true, covers: ["u1", "u2"], coverMap: { u1: 120, u2: 80 }, updatedAt: "2026-12-23T10:00:00.000Z" }],
+    settings: {}
+  };
+  const pB = {
+    entries: [{ id: "r-pB", type: "income", date: "2026-11-13", amount: 170, payMode: "upi", isUpiRollup: true, covers: ["u1", "u3"], coverMap: { u1: 120, u3: 50 }, updatedAt: "2026-12-23T10:05:00.000Z" }],
+    settings: {}
+  };
+  const mergedPart = LS.mergeBackups(pA, pB);
+  const livePart = mergedPart.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-13");
+  assertEqual(livePart.length, 1, "partial overlap rollups merge to 1 rollup");
+  assertEqual(livePart[0].amount, 250, "partial overlap coverMap gives exact ₹250 (120+80+50)");
+  assert(Date.parse(livePart[0].updatedAt) > Date.parse("2026-12-23T10:05:00.000Z"), "merged rollup updatedAt is strictly newer than both inputs");
+  assert(mergedPart.entries.some((e) => e.id === "r-pA" && e.deleted === true), "superseded rollup r-pA gets tombstone");
+  // Re-merging merged result back onto losing phone B stays exact ₹250!
+  const reMergedPart = LS.mergeBackups(pB, mergedPart);
+  const liveRePart = reMergedPart.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-13");
+  assertEqual(liveRePart.length, 1, "re-merge on phone B keeps 1 live rollup");
+  assertEqual(liveRePart[0].amount, 250, "re-merge on phone B stays exact ₹250 (does not drop to ₹170)");
+  // Re-merging disjoint result back onto losing phone B stays exact ₹200!
+  const reMergedDis = LS.mergeBackups(devBDis, mergedDis);
+  const liveReDis = reMergedDis.entries.filter((e) => e && !e.deleted && e.isUpiRollup && e.date === "2026-11-11");
+  assertEqual(liveReDis.length, 1, "disjoint re-merge on phone B keeps 1 live rollup");
+  assertEqual(liveReDis[0].amount, 200, "disjoint re-merge on phone B stays exact ₹200 (does not drop to ₹80)");
+
   // addCombo blocks discount >= combo gross total
   assert(/if\s*\(netTotal\s*<=\s*0\)/.test(appS), "addCombo blocks zero or negative discounted combo total");
   assert(appS.includes("deleted: true, deletedAt: nowIso, updatedAt: nowIso"), "upiClear30 writes full tombstones with updatedAt");

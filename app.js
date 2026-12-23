@@ -6941,12 +6941,15 @@
           // and add/update a live rollup entry per day (unique id for new rollups so deleted old rollups never drop newer ones!).
           const keptEntries = [];
           const coveredByDate = {};
+          const coverMapByDate = {};
           for (const e of state.entries || []) {
             if (drop.has(e.id)) {
               state.tombs = (state.tombs || []).concat([{ ...e, deleted: true, deletedAt: nowIso, updatedAt: nowIso }]);
               if (e.date) {
                 if (!coveredByDate[e.date]) coveredByDate[e.date] = [];
+                if (!coverMapByDate[e.date]) coverMapByDate[e.date] = {};
                 coveredByDate[e.date].push(e.id);
+                coverMapByDate[e.date][e.id] = L.roundMoney(Number(e.amount) || 0);
               }
             } else {
               keptEntries.push(e);
@@ -6955,14 +6958,16 @@
           for (const d of Object.keys(plan.byDate || {})) {
             const info = plan.byDate[d];
             const addedIds = coveredByDate[d] || [];
+            const addedMap = coverMapByDate[d] || {};
             const prevIdx = keptEntries.findIndex((x) => x && !x.deleted && x.isUpiRollup && x.date === d);
             if (prevIdx >= 0) {
               const prev = keptEntries[prevIdx];
               const mergedCovers = Array.from(new Set([].concat(Array.isArray(prev.covers) ? prev.covers : [], addedIds)));
-              keptEntries[prevIdx] = { ...prev, amount: L.roundMoney((Number(prev.amount) || 0) + info.total), covers: mergedCovers, updatedAt: nowIso };
+              const mergedMap = { ...(prev.coverMap && typeof prev.coverMap === "object" ? prev.coverMap : {}), ...addedMap };
+              keptEntries[prevIdx] = { ...prev, amount: L.roundMoney((Number(prev.amount) || 0) + info.total), covers: mergedCovers, coverMap: mergedMap, updatedAt: nowIso };
             } else {
               const rid = "upi-rollup-" + d + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6);
-              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, covers: addedIds, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
+              keptEntries.push({ id: rid, type: "income", date: d, item: S("UPI தினசரி மொத்தம்", "Daily UPI total"), qty: 1, unit: "எண்ணிக்கை", amount: info.total, payMode: "upi", isUpiRollup: true, covers: addedIds, coverMap: addedMap, createdAt: nowIso, updatedAt: nowIso, note: info.count + " entries" });
             }
           }
           state.entries = keptEntries;
