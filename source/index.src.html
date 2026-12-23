@@ -2358,6 +2358,20 @@
       }
       body.simple #todayTop .mic-giant, .cu-mic-dot { transition: none !important; }
     }
+.pay-split-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 8px 0 4px; }
+.pay-split-bar .ps-btn { background: var(--surface, #fff); color: var(--ink); border: 1.5px solid var(--line); border-radius: 14px; padding: 7px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; text-align: center; transition: transform .1s ease, border-color .15s ease, box-shadow .15s ease; }
+.pay-split-bar .ps-btn:active { transform: scale(.97); }
+.pay-split-bar .ps-top { display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; font-weight: 800; line-height: 1.05; }
+.pay-split-bar .ps-top .bi { align-items: center; }
+.pay-split-bar .ps-top .en { font-size: 9px; font-weight: 600; color: var(--muted); }
+.pay-split-bar .ps-val { font-size: 15px; font-weight: 900; line-height: 1.1; }
+.pay-split-bar .ps-cash .ps-val { color: var(--m-green, #15803D); }
+.pay-split-bar .ps-upi .ps-val { color: var(--m-blue, #1D4ED8); }
+.pay-split-bar .ps-cash.on { border-color: var(--m-green, #15803D); box-shadow: 0 0 0 2px rgba(21,128,61,.18); }
+.pay-split-bar .ps-upi.on { border-color: var(--m-blue, #1D4ED8); box-shadow: 0 0 0 2px rgba(29,78,216,.18); }
+.pay-split-bar .ps-all.on { border-color: var(--coffee); box-shadow: 0 0 0 2px rgba(0,0,0,.10); }
+html[data-theme="dark"] .pay-split-bar .ps-all.on { border-color: var(--ink); box-shadow: 0 0 0 2px rgba(255,255,255,.16); }
+.pay-line { display: none; }
 </style>
 </head>
 <body>
@@ -2437,6 +2451,20 @@
       </div>
     </section>
     <div class="pay-line" id="payLine"></div>
+    <div class="pay-split-bar" id="paySplitBar" role="group" aria-label="Cash / UPI / Total">
+      <button type="button" class="ps-btn ps-cash" data-pfilter="cash" aria-pressed="false">
+        <span class="ps-top">💵 <span class="bi"><span class="ta">ரொக்கம்</span><span class="en">Cash</span></span></span>
+        <span class="ps-val" id="splitCashVal">₹0</span>
+      </button>
+      <button type="button" class="ps-btn ps-upi" data-pfilter="upi" aria-pressed="false">
+        <span class="ps-top">📱 <span class="bi"><span class="ta">UPI</span><span class="en">UPI</span></span></span>
+        <span class="ps-val" id="splitUpiVal">₹0</span>
+      </button>
+      <button type="button" class="ps-btn ps-all on" data-pfilter="all" aria-pressed="true">
+        <span class="ps-top">💰 <span class="bi"><span class="ta">மொத்தம்</span><span class="en">Total</span></span></span>
+        <span class="ps-val" id="splitAllVal">₹0</span>
+      </button>
+    </div>
     <div class="stock-alert bi" id="stockAlert" hidden>
       <span class="ta" id="stockAlertTa"></span>
       <span class="en" id="stockAlertEn"></span>
@@ -2786,7 +2814,7 @@
       <div id="shopSuppliers" hidden>
         <div class="card">
           <h2 class="sec bi" style="margin-top:0"><span class="ta">சப்ளையர் பாக்கி</span><span class="en">Supplier due</span></h2>
-          <p class="help"><span class="bi"><span class="ta">நீங்கள் சப்ளையர்களுக்குக் கொடுக்க வேண்டிய தொகை. வாடிக்கையாளர் கடனிலிருந்து தனி.</span><span class="en">What you owe your suppliers. Separate from customers' credit (Kadan).</span></span></p>
+          <p class="help"><span class="bi"><span class="ta">நீங்கள் சப்ளையர்களுக்குக் கொடுக்க வேண்டிய தொகை. வாடிக்கையாளர் கடனிலிருந்து தனி.</span><span class="en">What you owe your suppliers. Separate from customers' credit.</span></span></p>
           <div id="supTotal"></div>
           <div id="supList"></div>
           <button type="button" class="ghost" id="btnSupNew" style="width:100%;margin:8px 0"><span class="bi" style="align-items:center"><span class="ta">+ சப்ளையர்</span><span class="en">+ Supplier</span></span></button>

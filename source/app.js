@@ -881,6 +881,18 @@
     if (cEl) cEl.textContent = formatMoney(L.roundMoney ? L.roundMoney(creditDue) : creditDue);
     const uEl = document.getElementById("totUpi");
     if (uEl) uEl.textContent = formatMoney(pay.upi);
+    const scVal = document.getElementById("splitCashVal");
+    if (scVal) scVal.textContent = formatMoney(pay.cash);
+    const suVal = document.getElementById("splitUpiVal");
+    if (suVal) suVal.textContent = formatMoney(pay.upi);
+    const saVal = document.getElementById("splitAllVal");
+    if (saVal) saVal.textContent = formatMoney(L.roundMoney ? L.roundMoney((Number(pay.cash) || 0) + (Number(pay.upi) || 0)) : (Number(pay.cash) || 0) + (Number(pay.upi) || 0));
+    const pfMode = state.payFilter || "all";
+    document.querySelectorAll("#paySplitBar .ps-btn").forEach((b) => {
+      const on = b.getAttribute("data-pfilter") === pfMode;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
     countUpTotals({ date: state.date, n: { totIncome: t.income, totExpense: t.expense, totUpi: pay.upi, totProfit: t.profit }, skip: { totProfit: profitHidden() } });
     document.getElementById("payLine").innerHTML =
       `<span>${TL("ரொக்கம்", "Cash")} ${formatMoney(pay.cash)}</span>` +
@@ -969,19 +981,29 @@
   function renderList() {
     const pf = String(state.personFilter || "").trim().toLowerCase();
     const pfk = L.nameKey(state.personFilter);
+    const pmode = state.payFilter || "all";
     const bar = document.getElementById("filterBar");
     if (bar) {
-      bar.hidden = !pf;
-      bar.innerHTML = pf ? '<button type="button" id="clearFilter">✕ 👤 ' + escapeHtml(state.personFilter) + " — " + TL("எல்லாம் காட்டு", "Show all") + "</button>" : "";
+      bar.hidden = !pf && pmode === "all";
+      const chips = [];
+      if (pf) chips.push('<button type="button" id="clearFilter">✕ 👤 ' + escapeHtml(state.personFilter) + " — " + TL("எல்லாம் காட்டு", "Show all") + "</button>");
+      if (pmode !== "all") {
+        const pmLab = pmode === "upi" ? TL("UPI மட்டும்", "UPI only") : TL("ரொக்கம் மட்டும்", "Cash only");
+        chips.push('<button type="button" id="clearPayFilter">✕ ' + (pmode === "upi" ? "📱 " : "💵 ") + pmLab + " — " + TL("எல்லாம் காட்டு", "Show all") + "</button>");
+      }
+      bar.innerHTML = chips.join(" ");
     }
     const list = state.entries
       .filter((e) => e.date === state.date)
       .filter((e) => !pf || L.nameKey(String(e.customerName || "").trim()) === pfk)
+      .filter((e) => pmode === "all" || L.payModeOf(e) === pmode)
       .slice()
       .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")) || String(b.id).localeCompare(String(a.id)));
     const box = document.getElementById("entryList");
     if (!list.length) {
-      box.innerHTML = '<div class="empty">' + H("இன்று இன்னும் பதிவே இல்லை. மேலே பேசவும், தட்டச்சு செய்யவும், அல்லது மெனுவைத் தட்டவும்.", "No entries yet today. Speak, type, or tap a menu picture above.") + "</div>";
+      box.innerHTML = pmode !== "all"
+        ? '<div class="empty">' + H("இந்தத் தேர்வில் இன்று பதிவுகள் இல்லை.", "No entries for this filter today.") + "</div>"
+        : '<div class="empty">' + H("இன்று இன்னும் பதிவே இல்லை. மேலே பேசவும், தட்டச்சு செய்யவும், அல்லது மெனுவைத் தட்டவும்.", "No entries yet today. Speak, type, or tap a menu picture above.") + "</div>";
       return;
     }
     const fxMap = L.stockEffectsByEntry(state.settings.stockMoves);
@@ -4627,8 +4649,8 @@
     return `<div class="kind-row" data-kid="${escapeHtml(r.id)}">
       <div class="kind-it"><strong>${escapeHtml(L.clipText(p.item, 30))}</strong>${qty} <span class="kind-amt">${formatMoney(p.amount)}</span></div>${note}
       <div class="kind-btns">
-        <button type="button" class="ok" data-kind="income" data-kid="${escapeHtml(r.id)}">${H("வரவு", "Income · Varavu")}</button>
-        <button type="button" class="danger" data-kind="expense" data-kid="${escapeHtml(r.id)}">${H("செலவு", "Expense · Selavu")}</button>
+        <button type="button" class="ok" data-kind="income" data-kid="${escapeHtml(r.id)}">${H("வரவு", "Income")}</button>
+        <button type="button" class="danger" data-kind="expense" data-kid="${escapeHtml(r.id)}">${H("செலவு", "Expense")}</button>
         <button type="button" class="ghost kind-skip" data-kskip="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("சேமிக்காதே", "Do not save"))}">✕</button>
       </div>
     </div>`;
@@ -4730,7 +4752,7 @@
       ${r.pay ? `<div class="vr-sum" data-vsum="${escapeHtml(r.id)}">${vrSumHtml(r)}</div>` : ""}
       ${payUi ? vrKindsHtml(r) : ""}
       ${r.parsed && r.parsed.ledgerKind === "owe" ? `<span class="vr-type exp" style="display:grid;place-items:center">${H("நான் கொடுக்கணும்", "I owe")}</span>` : ""}
-      <button type="button" ${(r.parsed && r.parsed.ledgerKind === "owe") || payUi ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income · Varavu") : H("− செலவு", "Expense · Selavu")}</button>
+      <button type="button" ${(r.parsed && r.parsed.ledgerKind === "owe") || payUi ? "hidden " : ""}class="vr-type ${inc ? "inc" : "exp"}" data-vtype="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("வரவு / செலவு மாற்று", "Switch income / expense"))}">${inc ? H("＋ வரவு", "Income") : H("− செலவு", "Expense")}</button>
       <input class="vr-amt" type="number" inputmode="decimal" min="0" step="any" value="${escapeHtml(String(r.amount))}" data-vamt="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("தொகை", "Amount"))}">
       <input class="vr-name" type="text" value="${escapeHtml(r.text)}" data-vname="${escapeHtml(r.id)}" placeholder="${escapeHtml(r.isName ? S("யாருக்கு?", "Who?") : S("பொருள்", "Item"))}" aria-label="${escapeHtml(r.isName ? S("பெயர்", "Name") : S("பொருள்", "Item"))}">
       <button type="button" class="vr-del" data-vdel="${escapeHtml(r.id)}" aria-label="${escapeHtml(S("நீக்கு", "Remove"))}">✕</button>
@@ -4740,10 +4762,10 @@
   }
   /* v19: payment confirm — "Murugan · ₹500 · செலவு" plus the kind chips (செலவு / கடன் கொடுத்தேன் / வாங்கினேன் / வரவு) */
   const VR_KINDS = [
-    ["exp", "செலவு", "Expense · Selavu"],
-    ["gave", "கடன் கொடுத்தேன்", "Gave · Kadan"],
+    ["exp", "செலவு", "Expense"],
+    ["gave", "கடன் கொடுத்தேன்", "Gave credit"],
     ["got", "வாங்கினேன்", "Got money"],
-    ["inc", "வரவு", "Income · Varavu"]
+    ["inc", "வரவு", "Income"]
   ];
   function vrKindLabel(k) {
     if (k === "credit") return P("கடனில் விற்றது", "Sold on credit");
@@ -5953,6 +5975,13 @@
     document.getElementById("personSumCard").addEventListener("click", personClick);
     document.getElementById("filterBar").addEventListener("click", (e) => {
       if (e.target.closest("#clearFilter")) { state.personFilter = ""; render(); }
+      if (e.target.closest("#clearPayFilter")) { state.payFilter = "all"; render(); }
+      const psb = e.target.closest("#paySplitBar [data-pfilter]");
+      if (psb) {
+        const next = psb.getAttribute("data-pfilter") || "all";
+        state.payFilter = (next !== "all" && state.payFilter === next) ? "all" : next;
+        render();
+      }
     });
     document.getElementById("qtyPick").addEventListener("click", (e) => {
       const set = e.target.closest("[data-setqty]");
