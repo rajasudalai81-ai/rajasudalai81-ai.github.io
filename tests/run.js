@@ -3750,6 +3750,58 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(plan.nextDailyTotals["2026-11-10"].count, 2, "planUpiClear30 rolls old daily UPI count to 2");
   assert(/id="paySplitBar"/.test(srcS) && /data-pfilter="cash"/.test(srcS) && /data-pfilter="upi"/.test(srcS) && /data-pfilter="all"/.test(srcS), "paySplitBar renders separate Cash, UPI, and Total buttons");
   assert(/state\.payFilter/.test(appS) && /clearPayFilter/.test(appS), "payFilter wired to filter Today entries by Cash / UPI / All");
+
+  // PR #11: Shop UPI QR + Hook animations + Daily streak + Target bar
+  assertEqual(LS.buildUpiUri("murugan@okaxis", "Tea Shop", 120), "upi://pay?pa=murugan%40okaxis&pn=Tea%20Shop&am=120&cu=INR", "buildUpiUri builds valid NPCI UPI URI");
+  assertEqual(LS.buildUpiUri("bad-id", "Shop", 50), "", "buildUpiUri rejects invalid UPI ID without @");
+  assertEqual(LS.buildUpiUri("a@", "Shop", 50), "", "buildUpiUri rejects incomplete VPA 'a@'");
+  assertEqual(LS.buildUpiUri("@okaxis", "Shop", 50), "", "buildUpiUri rejects incomplete VPA '@okaxis'");
+  assertEqual(LS.buildUpiUri("a b@okaxis", "Shop", 50), "", "buildUpiUri rejects spaces in VPA");
+  const longTamilUri = LS.buildUpiUri("murugan@okaxis", "முருகன் டீ கடை மற்றும் டிபன் சென்டர் சென்னை", 250);
+  assert(longTamilUri.startsWith("upi://pay?pa=murugan%40okaxis") && longTamilUri.endsWith("&am=250&cu=INR") && Buffer.byteLength(longTamilUri) <= 106, "buildUpiUri safely shortens long non-ASCII shop name without truncating pa/am/cu");
+  const svgHello = LS.qrSvg("HELLO");
+  assert(svgHello.startsWith("<svg ") && svgHello.includes('viewBox="0 0 29 29"') && svgHello.includes('x="12" y="17"'), "qrSvg V1 HELLO has 4-module quiet zone (29x29) and mandatory dark module (8,13)->(12,17)");
+  // Verify exact QR matrix bit-level decode for "HELLO" (Byte mode, ECC L, Mask 0)
+  {
+    const mat = Array.from({ length: 21 }, () => new Uint8Array(21));
+    svgHello.replace(/<rect x="(\d+)" y="(\d+)" width="1" height="1" fill="#000"\/>/g, (_, x, y) => { mat[Number(y) - 4][Number(x) - 4] = 1; });
+    assertEqual(mat[13][8], 1, "qrSvg V1 dark module (13,8) is 1 (not overwritten by format info)");
+    // Read Format Info vertical bits 0..14 from col 8: 0..6 at rows 20..14, 7 at row 8, 8 at row 7, 9..14 at rows 5..0
+    let fmtRead = 0;
+    for (let i = 0; i < 15; i++) {
+      const r = i < 7 ? 20 - i : i === 7 ? 8 : i === 8 ? 7 : 14 - i;
+      fmtRead = (fmtRead << 1) | mat[r][8];
+    }
+    assertEqual(fmtRead, 0x77c4, "qrSvg vertical format info decodes to exact 0x77C4 (ECC L, Mask 0)");
+    // Read first 8 bits from bottom-right (20,20) up: Byte mode (0100) + length 5 (00000101)
+    const unMask = (r, c) => mat[r][c] ^ ((r + c) % 2 === 0 ? 1 : 0);
+    const modeNibble = (unMask(20, 20) << 3) | (unMask(20, 19) << 2) | (unMask(19, 20) << 1) | unMask(19, 19);
+    assertEqual(modeNibble, 4, "qrSvg decodes exact Byte mode nibble (4) from matrix");
+    const lenByte = (unMask(18, 20) << 7) | (unMask(18, 19) << 6) | (unMask(17, 20) << 5) | (unMask(17, 19) << 4) | (unMask(16, 20) << 3) | (unMask(16, 19) << 2) | (unMask(15, 20) << 1) | unMask(15, 19);
+    assertEqual(lenByte, 5, "qrSvg decodes exact byte length (5) for 'HELLO'");
+    // Verify exact reserved format cell (8, N-8) = 1 (bit 7 of 0x77C4) & exact V1-L "HELLO" RS ECC bytes
+    assertEqual(mat[8][13], 1, "qrSvg reserves format cell (8, N-8) = 1");
+    const expectedEcc = [0x4d, 0x2a, 0xd3, 0xbb, 0x9f, 0x20, 0x84];
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+    let gen = [1];
+    for (let i = 0; i < 7; i++) {
+      const next = new Array(gen.length + 1).fill(0);
+      for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); }
+      gen = next;
+    }
+    const cw = [0x40,0x54,0x84,0x54,0xC4,0xC4,0xF0,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11];
+    const rem = cw.concat(new Array(7).fill(0));
+    for (let i = 0; i < cw.length; i++) { const f = rem[i]; if (!f) continue; for (let j = 0; j < gen.length; j++) rem[i + j] ^= gfMul(gen[j], f); }
+    assertEqual(rem.slice(19).join(","), expectedEcc.join(","), "qrSvg V1-L HELLO exact RS ECC bytes match [0x4d,0x2a,0xd3,0xbb,0x9f,0x20,0x84]");
+    const svgUpi = LS.qrSvg(longTamilUri);
+    assert(svgUpi.startsWith("<svg ") && svgUpi.includes("<rect "), "qrSvg renders long Tamil UPI URI without overflow");
+  }
+  assertEqual(LS.dailyStreak([{ date: "2026-12-23" }, { date: "2026-12-22" }, { date: "2026-12-21" }, { date: "2026-12-19" }], "2026-12-23"), 3, "dailyStreak counts 3 consecutive days");
+  assertEqual(LS.dailyStreak([{ date: "2026-12-22" }, { date: "2026-12-21" }], "2026-12-23"), 2, "dailyStreak counts streak ending yesterday");
+  assert(srcS.includes('id="upiQrSheet"') && srcS.includes('id="setDailyTarget"') && srcS.includes('id="upiQrImgInput"') && srcS.includes('id="streakChip"') && srcS.includes('id="targetBarWrap"') && srcS.includes("@keyframes micBreathe"), "PR #11 markup, daily target input, QR upload & hook animations present");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

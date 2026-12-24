@@ -6945,6 +6945,140 @@
     return lines.join("\n");
   }
 
+  /** Compute consecutive shop days with >=1 live entry ending today (or yesterday). */
+  function dailyStreak(entries, todayStr) {
+    const today = todayStr || todayISO();
+    const active = new Set();
+    for (const e of entries || []) {
+      if (e && !e.deleted && e.date) active.add(e.date);
+    }
+    if (!active.size) return 0;
+    let cur = active.has(today) ? today : addDaysISO(today, -1);
+    if (!active.has(cur)) return 0;
+    let n = 0;
+    while (active.has(cur) && n < 3650) { n += 1; cur = addDaysISO(cur, -1); }
+    return n;
+  }
+
+  /** Build a standard NPCI UPI payment URI with strict VPA validation & safe length fit for QR V1-V5. */
+  function buildUpiUri(upiId, shopName, amount) {
+    const pa = String(upiId || "").trim();
+    if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(pa) || /\s/.test(pa)) return "";
+    const am = roundMoney(Number(amount) || 0);
+    const tail = `${am > 0 ? "&am=" + am : ""}&cu=INR`;
+    const base = `upi://pay?pa=${encodeURIComponent(pa)}`;
+    const rawName = String(shopName || "Shop").trim() || "Shop";
+    let pn = encodeURIComponent(rawName.slice(0, 40));
+    let uri = `${base}&pn=${pn}${tail}`;
+    if (new TextEncoder().encode(uri).length <= 106) return uri;
+    // Shorten non-ASCII/long shop name cleanly without ever truncating pa/am/cu
+    for (let len = 20; len >= 4; len -= 4) {
+      pn = encodeURIComponent(rawName.slice(0, len));
+      uri = `${base}&pn=${pn}${tail}`;
+      if (new TextEncoder().encode(uri).length <= 106) return uri;
+    }
+    return `${base}${tail}`;
+  }
+
+  /** Pure-JS offline QR Code SVG generator (Byte mode, ECC Level L, Versions 1-5, up to 106 bytes, 4-module quiet zone). */
+  function qrSvg(text) {
+    const data = Array.from(new TextEncoder().encode(String(text || "")));
+    const VERS = [
+      { v: 1, sz: 21, cap: 17, total: 19, ec: 7, align: [] },
+      { v: 2, sz: 25, cap: 32, total: 34, ec: 10, align: [18] },
+      { v: 3, sz: 29, cap: 53, total: 55, ec: 15, align: [22] },
+      { v: 4, sz: 33, cap: 78, total: 80, ec: 20, align: [26] },
+      { v: 5, sz: 37, cap: 106, total: 108, ec: 26, align: [30] }
+    ];
+    const spec = VERS.find((x) => data.length <= x.cap);
+    if (!spec) return "";
+    const bytes = data;
+    const bits = [];
+    const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+    pushBits(4, 4); // Byte mode
+    pushBits(bytes.length, 8);
+    for (const b of bytes) pushBits(b, 8);
+    const maxBits = spec.total * 8;
+    for (let i = 0; i < 4 && bits.length < maxBits; i++) bits.push(0);
+    while (bits.length % 8 !== 0) bits.push(0);
+    const pads = [0xec, 0x11];
+    let pi = 0;
+    while (bits.length < maxBits) { pushBits(pads[pi % 2], 8); pi++; }
+    const cw = [];
+    for (let i = 0; i < bits.length; i += 8) {
+      let v = 0;
+      for (let j = 0; j < 8; j++) v = (v << 1) | bits[i + j];
+      cw.push(v);
+    }
+    // GF(256) Reed-Solomon ECC
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+    let gen = [1];
+    for (let i = 0; i < spec.ec; i++) {
+      const next = new Array(gen.length + 1).fill(0);
+      for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); }
+      gen = next;
+    }
+    const rem = cw.concat(new Array(spec.ec).fill(0));
+    for (let i = 0; i < cw.length; i++) {
+      const f = rem[i];
+      if (!f) continue;
+      for (let j = 0; j < gen.length; j++) rem[i + j] ^= gfMul(gen[j], f);
+    }
+    const allBytes = cw.concat(rem.slice(cw.length));
+    const N = spec.sz;
+    const mat = Array.from({ length: N }, () => new Int8Array(N).fill(-1));
+    const res = Array.from({ length: N }, () => new Uint8Array(N));
+    const setMod = (r, c, v, lock = 1) => { if (r >= 0 && r < N && c >= 0 && c < N) { mat[r][c] = v ? 1 : 0; if (lock) res[r][c] = 1; } };
+    const finder = (r0, c0) => {
+      for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++) {
+        const on = r >= 0 && r <= 6 && c >= 0 && c <= 6 && (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+        setMod(r0 + r, c0 + c, on ? 1 : 0, 1);
+      }
+    };
+    finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
+    for (let i = 8; i < N - 8; i++) { setMod(6, i, i % 2 === 0 ? 1 : 0, 1); setMod(i, 6, i % 2 === 0 ? 1 : 0, 1); }
+    setMod(N - 8, 8, 1, 1); // Mandatory dark module
+    for (const a of spec.align) {
+      for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
+        setMod(a + r, a + c, Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0) ? 1 : 0, 1);
+      }
+    }
+    // Format info for ECC L (01) + Mask 0 (000) -> 0x77C4 (placed accurately without overwriting dark module)
+    const fmt = 0x77c4;
+    for (let i = 0; i < 15; i++) {
+      const bit = (fmt >> (14 - i)) & 1;
+      if (i < 6) setMod(8, i, bit, 1); else if (i < 8) setMod(8, i + 1, bit, 1); else setMod(8, N - 15 + i, bit, 1);
+      if (i < 7) setMod(N - 1 - i, 8, bit, 1); else if (i === 7) setMod(8, 8, bit, 1); else if (i === 8) setMod(7, 8, bit, 1); else setMod(14 - i, 8, bit, 1);
+    }
+    setMod(8, N - 8, 1, 1); // reserve format cell (8, N-8); value 1 = bit 7 of 0x77C4
+    let bi = 0;
+    for (let c = N - 1; c > 0; c -= 2) {
+      if (c === 6) c--;
+      const up = ((N - 1 - c - (c < 6 ? 1 : 0)) >> 1) % 2 === 0;
+      for (let step = 0; step < N; step++) {
+        const r = up ? N - 1 - step : step;
+        for (let dc = 0; dc < 2; dc++) {
+          const cc = c - dc;
+          if (res[r][cc]) continue;
+          const b = bi < allBytes.length * 8 ? (allBytes[bi >> 3] >> (7 - (bi & 7))) & 1 : 0;
+          bi++;
+          setMod(r, cc, b ^ ((r + cc) % 2 === 0 ? 1 : 0), 0); // Mask 0: (r+c)%2==0
+        }
+      }
+    }
+    const pad = 4, vb = N + pad * 2;
+    let rects = `<rect width="${vb}" height="${vb}" fill="#fff"/>`;
+    for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c] === 1) rects += `<rect x="${c + pad}" y="${r + pad}" width="1" height="1" fill="#000"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vb} ${vb}" shape-rendering="crispEdges" role="img" aria-label="UPI QR">${rects}</svg>`;
+  }
+
+  function tokenizeInput(s) {
+    return tokenize(stripNoise(s));
+  }
+
   const api = {
     payKindOf, applyPayKind, voiceNeedsConfirm, createShakeDetector, shortcutRoute, normalizePayWords, GENERIC_PAY_ITEMS,
     foodKey,
@@ -7071,6 +7205,9 @@
     upiDifference,
     buildSplitPlan,
     waBackupSummary,
+    dailyStreak,
+    buildUpiUri,
+    qrSvg,
     tokenize: function (s) {
       return tokenize(stripNoise(s));
     }
