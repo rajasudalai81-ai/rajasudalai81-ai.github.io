@@ -248,6 +248,7 @@
     "Enter a valid UPI ID (e.g. name@okaxis)": T("सही UPI ID डालें (जैसे name@okaxis)", "योग्य UPI ID टाका (उदा. name@okaxis)"),
     "Target": T("लक्ष्य", "लक्ष्य"),
     "UPI QR": T("UPI QR", "UPI QR"),
+    "QR": T("QR", "QR"),
     "Shop QR": T("दुकान QR", "दुकान QR"),
     "UPI SMS": T("UPI SMS", "UPI SMS"),
     "UPI ID too long for QR": T("UPI ID बहुत लंबा है", "UPI ID खूप मोठा आहे"),
