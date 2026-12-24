@@ -4147,6 +4147,7 @@
     if (open("confirmCard")) { closeConfirm(); return true; }
     if (open("modal")) { closeModal(); resetDeleteButtons(); return true; }
     if (open("sheet")) { closeForm(); return true; }
+    if (open("upiQrSheet")) { const q = document.getElementById("upiQrSheet"); if (q) q.hidden = true; hideBackdropIfFree(); return true; }
     if (open("settings")) { closeSettings(); return true; }
     if (open("moreSheet")) { closeMore(); return true; }
     if (open("langSheet")) { closeLangSheet(); return true; }
