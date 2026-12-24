@@ -1088,7 +1088,7 @@
       if (d && e.date !== d) continue;
       if (e.type !== "income") continue;
       const amt = Number(e.amount);
-      if (Number.isNaN(amt)) continue;
+      if (!Number.isFinite(amt)) continue;
       const pm = payModeOf(e);
       out[pm] = roundMoney((out[pm] || 0) + amt);
       if (pm === "credit" && !e.creditPaid && amt > 0) {
@@ -2400,7 +2400,7 @@
     const type = input.type === "income" ? "income" : input.type === "expense" ? "expense" : null;
     if (!type) errors.push("type");
     const amount = roundMoney(Number(input.amount));
-    if (input.amount == null || input.amount === "" || Number.isNaN(amount)) {
+    if (input.amount == null || input.amount === "" || !Number.isFinite(amount)) {
       errors.push("amount");
     }
     const note = String(input.note || "").trim();
@@ -2465,6 +2465,12 @@
         refId: input.refId ? String(input.refId) : ""
       };
       if (input.settles) entry.settles = true; // v18: repays an earlier credit purchase — cash goes out, but it is not a second expense
+      if (input.creditPaidVia) entry.creditPaidVia = String(input.creditPaidVia);
+      if (input.isUpiRollup) entry.isUpiRollup = true;
+      if (Array.isArray(input.covers)) entry.covers = input.covers.map(String);
+      if (input.coverMap && typeof input.coverMap === "object" && !Array.isArray(input.coverMap)) entry.coverMap = { ...input.coverMap };
+      if (input.comboDiscount != null && Number.isFinite(Number(input.comboDiscount)) && Number(input.comboDiscount) > 0) entry.comboDiscount = roundMoney(Number(input.comboDiscount));
+      if (Array.isArray(input.comboLines)) entry.comboLines = input.comboLines.map((cl) => ({ menuId: String(cl.menuId || ""), qty: Number(cl.qty) || 1 })).filter((cl) => cl.menuId && cl.qty > 0);
       const dead = entry.id && entries.findIndex((e) => e.id === entry.id && e.deleted);
       if (dead != null && dead !== false && dead >= 0) {
         // undo / restore of a deleted entry: the same id comes back to life (newer updatedAt, no tombstone fields)
@@ -2554,7 +2560,7 @@
       if (!e || e.deleted) continue;
       if (d && e.date !== d) continue;
       const amt = Number(e.amount);
-      if (Number.isNaN(amt)) continue;
+      if (!Number.isFinite(amt)) continue;
       if (e.type === "income") income += amt;
       else if (e.type === "expense") { if (!e.settles) expense += amt; } // v18: repaying a credit purchase is not a second expense
     }
@@ -5141,11 +5147,28 @@
       if (!e || e.deleted) continue;
       const date = normalizeDate(e.date);
       if (e.type === "income") {
+        if (Number(e.amount) < 0) continue;
+        const sold = entryQtyOrOne(e);
+        if (Array.isArray(e.comboLines) && e.comboLines.length) {
+          for (const cl of e.comboLines) {
+            const mi = menu.find((x) => x && x.id === cl.menuId);
+            const rec = mi && recipes[mi.id];
+            if (!rec || (rec.since && date < rec.since)) continue;
+            const cSold = roundQty(sold * (Number(cl.qty) || 1));
+            if (!(cSold > 0)) continue;
+            for (const line of rec.lines) {
+              if (!stockById.has(line.stockId)) continue;
+              const key = e.id + "|" + line.stockId + "|out";
+              const prev = want.get(key);
+              const qty = roundQty(cSold * line.qty);
+              want.set(key, { entryId: e.id, itemId: line.stockId, type: "out", qty: prev ? roundQty(prev.qty + qty) : qty, date, source: "sale", note: (mi.nameTa || mi.nameEn || "") + " × " + cSold });
+            }
+          }
+          continue;
+        }
         const mi = matchMenuItem(e, menu);
         const rec = mi && recipes[mi.id];
         if (!rec || (rec.since && date < rec.since)) continue;
-        if (Number(e.amount) < 0) continue;
-        const sold = entryQtyOrOne(e);
         for (const line of rec.lines) {
           if (!stockById.has(line.stockId)) continue;
           const key = e.id + "|" + line.stockId + "|out";
@@ -5301,8 +5324,16 @@
     const src = String(text || "");
     const fixes = normalizeWordFixes(list);
     if (!src || !fixes.length) return src;
-    const map = new Map(fixes.map((f) => [f.from.toLowerCase(), f.to]));
-    return src.split(/(\s+|[,.;:!?/]+)/).map((tok) => {
+    let out = src;
+    const escRe = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const phrases = fixes.filter((f) => /\s/.test(f.from)).sort((a, b) => b.from.length - a.from.length);
+    for (const f of phrases) {
+      const re = new RegExp("(^|[\\s,.;:!?/])" + escRe(f.from) + "(?=$|[\\s,.;:!?/])", "gi");
+      out = out.replace(re, (_, pre) => pre + f.to);
+    }
+    const map = new Map(fixes.filter((f) => !/\s/.test(f.from)).map((f) => [f.from.toLowerCase(), f.to]));
+    if (!map.size) return out;
+    return out.split(/(\s+|[,.;:!?/]+)/).map((tok) => {
       const hit = map.get(tok.toLowerCase());
       return hit != null ? hit : tok;
     }).join("");
@@ -5750,21 +5781,30 @@
     const s = String(text || "").replace(/\s+/g, " ").trim();
     if (!s) return { ok: false, reason: "empty" };
     const isOutgoingWord = /\b(debited|debit|withdrawn|failed|declined|unsuccessful|pending|reversed|cancelled|canceled)\b/i.test(s)
+      || /\bnot\s+(?:received|credited|paid)\b/i.test(s)
       || /\byou\s+(?:have\s+)?(?:paid|sent)\b/i.test(s)
       || /\b(?:paid|sent)\s+from\s+(?:your\s+)?(?:account|a\/?c|bank|wallet)\b/i.test(s);
+    const paidByThirdParty = /\bpaid\s+by\s+(?!you\b|me\b)[A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F]+/i.test(s);
     const toMatch = /\b(?:paid|sent)\b[^;]{0,40}\bto\b\s+([A-Za-z0-9./' ]{1,25})/i.exec(s);
-    const toIsIncoming = toMatch ? /^(?:you\b|your\b|me\b|my\b)/i.test(toMatch[1].trim()) : false;
+    const toIsIncoming = paidByThirdParty || (toMatch ? /^(?:you\b|your\b|me\b|my\b)/i.test(toMatch[1].trim()) : false);
     if (isOutgoingWord || (toMatch && !toIsIncoming)) {
       return { ok: false, reason: "outgoing-or-failed" };
     }
-    const amtM = /(?:₹|rs\.?|inr|credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s);
+    // Prefer explicit currency-prefixed amounts (₹ / Rs. / INR) so dates or counts like "Credited 2026-12-24" or "Received 2 payments" are never misread.
+    const amtM = /(?:₹|rs\.?|inr)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s)
+      || /(?:credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d\-\/]|\s*(?:payments?|txns?|transactions?|items?|orders?|times?|entries?|rupees?\s*off)\b)/i.exec(s);
     if (!amtM) return { ok: false, reason: "no-amount" };
     const cleanNum = amtM[1].replace(/,/g, "");
     const amount = roundMoney(Number(cleanNum));
-    if (!amount || amount <= 0 || Number.isNaN(amount)) return { ok: false, reason: "bad-amount" };
+    if (!amount || !Number.isFinite(amount) || amount <= 0) return { ok: false, reason: "bad-amount" };
     let who = "";
-    const whoM = /(?:from|by)\s+(?:vpa\s+)?([A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F ]{2,42}?)(?:\s+(?:via|on|to|at|ref|upi|utr|txn|using|in\s+your|into|avbl|bal)\b|[.,;]|$)/i.exec(s);
-    if (whoM) who = whoM[1].replace(/@[A-Za-z0-9]+$/, "").replace(/[.\-_]+/g, " ").trim();
+    const whoRe = /(?:from|by)\s+(?:vpa\s+)?([A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F ]{2,42}?)(?:\s+(?:via|on|to|at|ref|upi|utr|txn|using|in\s+your|into|avbl|bal)\b|[.,;]|$)/gi;
+    let wm;
+    while ((wm = whoRe.exec(s)) !== null) {
+      const cand = wm[1].replace(/@[A-Za-z0-9]+$/, "").replace(/[.\-_]+/g, " ").trim();
+      if (!cand || /^(?:rs|inr|rupees?|your|you|a\/?c|account|bank|upi|₹)$/i.test(cand)) continue;
+      who = cand; break;
+    }
     if (!who) {
       const vpaM = /([A-Za-z0-9._\-]+)@[A-Za-z0-9]+/.exec(s);
       if (vpaM) who = vpaM[1].replace(/[.\-_]+/g, " ").trim();
@@ -6536,12 +6576,14 @@
     });
   }
   /** Drop tombstones older than `days` (default 60). Returns {entries, purged}. */
-  function purgeTombstones(entries, now, days) {
+  function purgeTombstones(entries, now, days, keepIds) {
     const limit = (now == null ? Date.now() : now) - (days == null ? 60 : days) * 86400000;
+    const keep = keepIds instanceof Set ? keepIds : (Array.isArray(keepIds) ? new Set(keepIds) : null);
     let purged = 0;
     const out = [];
     for (const e of Array.isArray(entries) ? entries : []) {
-      if (e && e.deleted && ts(e.deletedAt || e.updatedAt) < limit) { purged += 1; continue; }
+      const protectedTomb = e && (e.archivedUpi || e.keepTombstone || (keep && keep.has(e.id)));
+      if (e && e.deleted && !protectedTomb && ts(e.deletedAt || e.updatedAt) < limit) { purged += 1; continue; }
       out.push(e);
     }
     return { entries: out, purged };
@@ -6758,7 +6800,8 @@
     try { data = JSON.parse(String(text || "")); } catch (e) { return null; }
     const entries = Array.isArray(data) ? data : data && data.entries;
     if (!Array.isArray(entries)) return null;
-    return { entries: entries.filter((e) => e && typeof e === "object"), settings: (!Array.isArray(data) && data.settings) || null, exportedAt: (!Array.isArray(data) && data.exportedAt) || null, archive: (!Array.isArray(data) && data.archive) || null };
+    const rawSet = !Array.isArray(data) && data.settings && typeof data.settings === "object" && !Array.isArray(data.settings) ? data.settings : null;
+    return { entries: entries.filter((e) => e && typeof e === "object"), settings: rawSet, exportedAt: (!Array.isArray(data) && data.exportedAt) || null, archive: (!Array.isArray(data) && data.archive) || null };
   }
   function migrateV12(settings, entries) {
     let s = { ...settings };
@@ -6950,7 +6993,7 @@
     const today = todayStr || todayISO();
     const active = new Set();
     for (const e of entries || []) {
-      if (e && !e.deleted && e.date) active.add(e.date);
+      if (e && !e.deleted && e.date && e.type !== "expense") active.add(e.date);
     }
     if (!active.size) return 0;
     let cur = active.has(today) ? today : addDaysISO(today, -1);
@@ -6964,16 +7007,19 @@
   function buildUpiUri(upiId, shopName, amount) {
     const pa = String(upiId || "").trim();
     if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(pa) || /\s/.test(pa)) return "";
-    const am = roundMoney(Number(amount) || 0);
+    const rawAm = Number(amount);
+    const am = Number.isFinite(rawAm) && rawAm > 0 && rawAm <= 10000000 ? roundMoney(rawAm) : 0;
     const tail = `${am > 0 ? "&am=" + am : ""}&cu=INR`;
     const base = `upi://pay?pa=${encodeURIComponent(pa)}`;
     const rawName = String(shopName || "Shop").trim() || "Shop";
-    let pn = encodeURIComponent(rawName.slice(0, 40));
+    const cps = Array.from(rawName);
+    const sliceCp = (n) => cps.slice(0, n).join("");
+    let pn = encodeURIComponent(sliceCp(40));
     let uri = `${base}&pn=${pn}${tail}`;
     if (new TextEncoder().encode(uri).length <= 106) return uri;
-    // Shorten non-ASCII/long shop name cleanly without ever truncating pa/am/cu
+    // Shorten non-ASCII/long shop name on whole code points without ever truncating pa/am/cu or splitting surrogate pairs
     for (let len = 20; len >= 4; len -= 4) {
-      pn = encodeURIComponent(rawName.slice(0, len));
+      pn = encodeURIComponent(sliceCp(len));
       uri = `${base}&pn=${pn}${tail}`;
       if (new TextEncoder().encode(uri).length <= 106) return uri;
     }

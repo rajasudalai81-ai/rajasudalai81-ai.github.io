@@ -890,7 +890,7 @@
     .check-row input { width: 24px; height: 24px; }
     /* ---- v10: banners, PIN pad, recipes ---- */
     .sys-banners { display: grid; gap: 6px; margin: 6px 0 0; }
-    .sys-banners:empty { display: none; }
+    .sys-banners:empty, .sys-banners:not(:has(> :not([hidden]))) { display: none; }
     .sys-banner { border-radius: 14px; padding: 8px 10px; font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; justify-content: space-between; }
     .sys-banner .ta { font-size: 15px; line-height: 1.2; }
     .sys-banner .en { font-size: 11px; }
@@ -1516,7 +1516,8 @@
     .totals.p6 .stat.upi .k::before { background: var(--m-blue); }
     .totals.p6 .stat.expense .k::before { background: var(--m-red); }
     .totals.p6 .stat .k { display: block !important; text-align: center; }
-    .totals.p6 .stat .k .en { display: block !important; }
+    .totals.p6 .stat .k .en:not([hidden]) { display: block !important; }
+    body.lang-en .totals.p6 .stat .k .en { display: none !important; }
     html[data-theme="dark"] .totals.p6 .stats { background: var(--surface) !important; border: 0 !important; }
     html[data-theme="dark"] .totals.p6 .hero .stat { border-left: 1px solid var(--line) !important; }
     html[data-theme="dark"] .totals.p6 .hero .stat:first-child { border-left: 0 !important; }
@@ -2259,7 +2260,7 @@
     .cu-color-row { display: flex; gap: 8px; margin-top: 12px; }
     .cu-color-row button { flex: 1; min-height: 48px; }
     #btnFeedbackWa { width: 100%; margin-top: 10px; }
-    #backupBanner[data-remind="daily"] { display: flex !important; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px !important; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+    #backupBanner[data-remind="daily"]:not([hidden]) { display: flex !important; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px !important; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
     #backupBanner[data-remind="daily"] .bk-text { min-width: 0; flex: 1 1 auto; overflow: visible !important; }
     #backupBanner[data-remind="daily"] .bk-text .ta { white-space: normal !important; overflow: visible !important; font-size: 13.5px; font-weight: 800; line-height: 1.2; }
     #backupBanner[data-remind="daily"] .bk-text .en { white-space: normal !important; overflow: visible !important; font-size: 11px; line-height: 1.2; color: var(--muted); }
@@ -2457,10 +2458,22 @@ body.simple.layout-dock #todayTop #btnHomeQr { display: none !important; }
 body.simple.layout-dock #headRowFull { display: flex !important; gap: 6px; margin-top: 4px; }
 body.simple.layout-dock #chipSimple { display: none !important; }
 #headRowFull { gap: 6px; }
+#btnHomeQr { min-width: 44px; flex: 0 0 auto !important; }
+html[data-theme="dark"] #upiQrChips button { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color: #fff; border-color: var(--coffee); }
+@media (max-height: 670px) {
+  body.simple #todayTop { gap: 5px 10px !important; margin-bottom: 10px !important; }
+  body.simple #todayTop .mic-giant { width: 118px !important; height: 118px !important; margin: 2px 0 !important; }
+  body.simple #todayTop .mic-giant .mic-ico, body.simple #todayTop .mic-giant .mic-ico svg { width: 46px !important; height: 46px !important; }
+  body.simple .quick-toggle-row .type-toggle { padding-top: 5px !important; padding-bottom: 5px !important; min-height: 40px; }
+  #staffCalSheet .cal-day { min-height: 36px; }
+  #staffCalSheet #staffCalDone { position: sticky; bottom: 0; }
+}
 @media (max-width: 345px) {
   .quick-toggle-row { gap: 4px !important; }
-  .quick-toggle-row .type-toggle { padding: 5px 2px !important; font-size: 10.5px !important; }
+  .quick-toggle-row .type-toggle { padding: 5px 4px !important; font-size: 10.5px !important; }
   .quick-toggle-row .type-toggle .tt-ico { display: none; }
+  #btnHomeQr { min-width: 46px !important; padding: 5px 6px !important; }
 }
 </style>
 </head>
@@ -2471,10 +2484,10 @@ body.simple.layout-dock #chipSimple { display: none !important; }
         <button type="button" class="shop-av simple-only" id="shopAv" aria-label="கடை விவரம் / Shop profile" data-i18n-aria="கடை விவரம்|Shop profile"><img id="shopAvImg" alt="" hidden><span id="shopAvLetter" data-user aria-hidden="true">இ</span></button>
         <div class="head-id" id="headId">
           <div class="kicker bi"><span class="ta">கடை கணக்கு</span><span class="en">Kadai Tracker</span></div>
-          <h1 id="shopName">இட்லி தோசை டீ கடை</h1>
+          <h1 id="shopName">கடை கணக்கு</h1>
           <div class="shop-place simple-only" id="shopPlaceLine" data-user hidden></div>
           <div class="greet simple-only" id="greetLine"></div>
-          <div class="sub">இட்லி • தோசை • டீ — Mumbai</div>
+          <div class="sub"></div>
         </div>
         <div class="head-btns">
           <span class="streak-chip" id="streakChip" hidden title="Daily streak"></span>
@@ -2594,7 +2607,7 @@ body.simple.layout-dock #chipSimple { display: none !important; }
         </div>
       </div>
 
-      <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: இட்லி 5</span><span class="en">Say: Idli 5</span></div>
+      <div class="mic-hint bi" id="micHint"><span class="ta">சொல்லுங்க: 2 பொருள் 50</span><span class="en">Say: 2 item 50</span></div>
       <div class="quick-toggle-row">
         <button type="button" class="type-toggle" id="btnTypeToggle" aria-expanded="false" aria-controls="quickRow">
           <span class="tt-ico" id="typeToggleIco" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h4M18 13h.01M8 16h8"/></svg></span>
@@ -2615,7 +2628,7 @@ body.simple.layout-dock #chipSimple { display: none !important; }
         </button>
       </div>
       <div class="quick" id="quickRow">
-        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="இட்லி 5 · டீ 3 / idli 5 · tea 3">
+        <input id="quickEntry" autocomplete="off" enterkeyhint="done" placeholder="பொருள் 50 / item 50">
         <button type="button" id="quickBtn"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button>
       </div>
       <button type="button" class="people-link" id="btnPeople"><span aria-hidden="true">👥</span><span class="bi" style="align-items:center"><span class="ta">மக்கள்</span><span class="en">People</span></span></button>
@@ -2973,7 +2986,7 @@ body.simple.layout-dock #chipSimple { display: none !important; }
           <div id="supTxList"></div>
           <div class="shop-actions" style="grid-template-columns:1fr 1fr">
             <button type="button" class="ghost" id="supClose"><span class="bi"><span class="ta">மூடு</span><span class="en">Close</span></span></button>
-            <button type="button" class="ghost" style="color:var(--t-9B1C1C;font-weight:700" id="supRemove"><span class="bi"><span class="ta">சப்ளையரை நீக்கு</span><span class="en">Remove supplier</span></span></button>
+            <button type="button" class="ghost" style="color:var(--t-9B1C1C);font-weight:700" id="supRemove"><span class="bi"><span class="ta">சப்ளையரை நீக்கு</span><span class="en">Remove supplier</span></span></button>
           </div>
           <p class="help"><span class="bi"><span class="ta">பில் = நீங்கள் கொடுக்க வேண்டியது கூடும்; கொடுத்தது = குறையும். பில் தானாகச் செலவாகாது.</span><span class="en">A bill raises what you owe, a payment lowers it. Bills never become expenses by themselves.</span></span></p>
         </div>
@@ -3123,7 +3136,7 @@ body.simple.layout-dock #chipSimple { display: none !important; }
       <div class="chips" id="chips"></div>
       <div class="field with-ico" style="margin-top:8px">
         <span class="it-ico" id="fldItemIco" aria-hidden="true"></span>
-        <input class="full" id="fldItem" name="item" autocomplete="off" placeholder="எ.கா. இட்லி, அரிசி / e.g. idli, rice">
+        <input class="full" id="fldItem" name="item" autocomplete="off" placeholder="எ.கா. அரிசி, சர்க்கரை / e.g. rice, sugar">
       </div>
 
       <div class="row2">
@@ -3436,7 +3449,7 @@ body.simple.layout-dock #chipSimple { display: none !important; }
     <label class="lab bi" for="setShopName"><span class="ta">கடையின் பெயர்</span><span class="en">Shop name</span></label>
     <input class="full" id="setShopName" maxlength="80">
     <label class="lab bi" for="setShopSub"><span class="ta">கடையின் துணைத் தலைப்பு</span><span class="en">Shop sub title</span></label>
-    <input class="full" id="setShopSub" maxlength="60" placeholder="இட்லி • தோசை • டீ — Mumbai">
+    <input class="full" id="setShopSub" maxlength="60" placeholder="எ.கா. மளிகை • காலை 7–10 / e.g. Grocery • 7am–10pm">
     <h3 class="bi" style="margin:22px 0 6px;font-size:18px"><span class="ta">மெனு விலைகள்</span><span class="en">Menu prices (editable)</span></h3>
     <p class="help"><span class="bi"><span class="ta">விரைவு பொத்தான்களின் விலை இங்கே மாற்றலாம்.</span><span class="en">These prices are used when you tap a menu button. Making cost (for item profit) can also be set on the Shop → Margins tab.</span></span></p>
     <div id="menuEditor"></div>

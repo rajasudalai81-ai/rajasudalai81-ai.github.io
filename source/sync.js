@@ -172,7 +172,7 @@
   }
   function joinAsWorker(code) {
     if (!S.sdk || !validShopCode(code)) return Promise.resolve(status());
-    return S.sdk.auth.signInAnonymously(S.sdk.a).then(function () { S.role = "worker"; S.shopId = null; S.state = "ready"; return status(); })
+    return S.sdk.auth.signInAnonymously(S.sdk.a).then(function (cred) { S.user = cred && cred.user ? cred.user.uid : null; S.role = "worker"; S.shopId = null; S.state = S.user ? "signedout" : "error"; return status(); })
       .catch(function (e) { S.error = String(e && e.message || e); S.state = "offline"; return status(); });
   }
   /** Send queued ops (setDoc, one document per entry). Failed ops stay in the queue. */
@@ -180,9 +180,13 @@
     if (!S.sdk || S.state !== "ready" || !S.shopId) return Promise.resolve({ sent: 0 });
     var q = queueLoad(storage); var sent = [];
     var fs = S.sdk.fs;
+    var ALLOWED = { settings: "settings", entries: "entries", stock: "stock", stockMoves: "stockMoves", staff: "staff", wages: "wages", snapshots: "snapshots" };
     return q.reduce(function (p, op) {
       return p.then(function () {
-        var ref = fs.doc(S.sdk.db, "shops", S.shopId, op.kind === "settings" ? "settings" : "entries", op.docId);
+        if (S.state !== "ready" || !S.user) return;
+        var col = ALLOWED[op.kind];
+        if (!col) { sent.push(op); return; }
+        var ref = fs.doc(S.sdk.db, "shops", S.shopId, col, op.docId);
         return fs.setDoc(ref, toDoc(Object.assign({}, op.data), S.user), { merge: true }).then(function () { sent.push(op); });
       }).catch(function () { S.state = "offline"; });
     }, Promise.resolve()).then(function () { queueSave(storage, queueDone(queueLoad(storage), sent)); return { sent: sent.length }; });

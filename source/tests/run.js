@@ -3782,26 +3782,94 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     // Verify exact reserved format cell (8, N-8) = 1 (bit 7 of 0x77C4) & exact V1-L "HELLO" RS ECC bytes
     assertEqual(mat[8][13], 1, "qrSvg reserves format cell (8, N-8) = 1");
     const expectedEcc = [0x4d, 0x2a, 0xd3, 0xbb, 0x9f, 0x20, 0x84];
-    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
-    for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
-    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
-    const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
-    let gen = [1];
-    for (let i = 0; i < 7; i++) {
-      const next = new Array(gen.length + 1).fill(0);
-      for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); }
-      gen = next;
+    // Read ALL 26 codewords (19 data + 7 ECC) directly from the rendered SVG matrix
+    const isFunc = (r, c) => (r <= 8 && c <= 8) || (r <= 8 && c >= 13) || (r >= 13 && c <= 8) || r === 6 || c === 6;
+    const rawBits = [];
+    for (let c = 20; c > 0; c -= 2) {
+      if (c === 6) c--;
+      const up = ((20 - c - (c < 6 ? 1 : 0)) >> 1) % 2 === 0;
+      for (let st = 0; st < 21; st++) {
+        const r = up ? 20 - st : st;
+        for (let dc = 0; dc < 2; dc++) { const cc = c - dc; if (!isFunc(r, cc)) rawBits.push(unMask(r, cc)); }
+      }
     }
-    const cw = [0x40,0x54,0x84,0x54,0xC4,0xC4,0xF0,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11];
-    const rem = cw.concat(new Array(7).fill(0));
-    for (let i = 0; i < cw.length; i++) { const f = rem[i]; if (!f) continue; for (let j = 0; j < gen.length; j++) rem[i + j] ^= gfMul(gen[j], f); }
-    assertEqual(rem.slice(19).join(","), expectedEcc.join(","), "qrSvg V1-L HELLO exact RS ECC bytes match [0x4d,0x2a,0xd3,0xbb,0x9f,0x20,0x84]");
+    const readBytes = [];
+    for (let i = 0; i + 8 <= rawBits.length && readBytes.length < 26; i += 8) {
+      let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | rawBits[i + j]; readBytes.push(v);
+    }
+    assertEqual(readBytes.slice(19, 26).join(","), expectedEcc.join(","), "qrSvg V1-L HELLO RS ECC bytes decoded directly from SVG matrix match [0x4d,0x2a,0xd3,0xbb,0x9f,0x20,0x84]");
     const svgUpi = LS.qrSvg(longTamilUri);
     assert(svgUpi.startsWith("<svg ") && svgUpi.includes("<rect "), "qrSvg renders long Tamil UPI URI without overflow");
   }
   assertEqual(LS.dailyStreak([{ date: "2026-12-23" }, { date: "2026-12-22" }, { date: "2026-12-21" }, { date: "2026-12-19" }], "2026-12-23"), 3, "dailyStreak counts 3 consecutive days");
   assertEqual(LS.dailyStreak([{ date: "2026-12-22" }, { date: "2026-12-21" }], "2026-12-23"), 2, "dailyStreak counts streak ending yesterday");
   assert(srcS.includes('id="upiQrSheet"') && srcS.includes('id="setDailyTarget"') && srcS.includes('id="upiQrImgInput"') && srcS.includes('id="streakChip"') && srcS.includes('id="targetBarWrap"') && srcS.includes("@keyframes micBreathe"), "PR #11 markup, daily target input, QR upload & hook animations present");
+}
+
+
+// Audit regression tests (agy/fix-all-audit-bugs)
+{
+  const LA = require("../logic.js");
+  // Infinity rejected in validateEntry & ignored in computeTotals / paymentBreakdown
+  assertEqual(LA.createLedger([]).add({ type: "income", amount: Infinity, date: "2026-12-24" }).ok, false, "audit: ledger.add rejects Infinity");
+  assertEqual(LA.createLedger([]).add({ type: "income", amount: -Infinity, date: "2026-12-24", note: "x" }).ok, false, "audit: ledger.add rejects -Infinity");
+  const totInf = LA.computeTotals([{ type: "income", amount: Infinity, date: "2026-12-24" }, { type: "income", amount: 100, date: "2026-12-24" }], "2026-12-24");
+  assertEqual(totInf.income, 100, "audit: computeTotals ignores Infinity");
+  assertEqual(LA.paymentBreakdown([{ type: "income", amount: Infinity, payMode: "upi", date: "2026-12-24" }, { type: "income", amount: 50, payMode: "upi", date: "2026-12-24" }], "2026-12-24").upi, 50, "audit: paymentBreakdown ignores Infinity");
+
+  // ledger.add preserves rollup, comboDiscount, comboLines, creditPaidVia
+  const ledA = LA.createLedger([]);
+  const rA = ledA.add({ type: "income", amount: 90, date: "2026-12-24", payMode: "upi", isUpiRollup: true, covers: ["u1"], coverMap: { u1: 90 }, comboDiscount: 10, comboLines: [{ menuId: "idli", qty: 2 }], creditPaidVia: "upi" });
+  assert(rA.ok && rA.entry.isUpiRollup === true && rA.entry.covers[0] === "u1" && rA.entry.coverMap.u1 === 90 && rA.entry.comboDiscount === 10 && rA.entry.comboLines[0].menuId === "idli" && rA.entry.creditPaidVia === "upi", "audit: ledger.add preserves rollup/combo/creditPaidVia fields");
+
+  // Discounted combo entry deducts recipe stock via comboLines
+  const stRes = LA.syncAutoStock(
+    [{ id: "c1", type: "income", date: "2026-12-24", item: "Combo", qty: 1, amount: 45, comboLines: [{ menuId: "m1", qty: 2 }] }],
+    { menu: [{ id: "m1", nameEn: "Bun", price: 30 }], stock: [{ id: "s1", nameEn: "Flour", qty: 10, unit: "g" }], recipes: { m1: { lines: [{ stockId: "s1", qty: 3 }] } }, stockMoves: [] }
+  );
+  assertEqual(stRes.stock[0].qty, 4, "audit: discounted combo deducts component recipe stock (10 - 2*3 = 4)");
+
+  // buildUpiUri does not crash on surrogate pair boundary & strips Infinity/huge amounts
+  assert(LA.buildUpiUri("rajashop@okaxis", "a".repeat(39) + "😀" + "b".repeat(10), 50).startsWith("upi://pay?pa=rajashop%40okaxis"), "audit: buildUpiUri safe on emoji at index 39");
+  assertEqual(LA.buildUpiUri("rajashop@okaxis", "Shop", Infinity), "upi://pay?pa=rajashop%40okaxis&pn=Shop&cu=INR", "audit: buildUpiUri strips Infinity amount");
+  assertEqual(LA.buildUpiUri("rajashop@okaxis", "Shop", 1e25), "upi://pay?pa=rajashop%40okaxis&pn=Shop&cu=INR", "audit: buildUpiUri strips huge amount");
+
+  // parseUpiSms edge cases
+  assertEqual(LA.parseUpiSms("Credited 2026-12-24 Rs.500 from Raj").amount, 500, "audit: parseUpiSms ignores date before Rs.500");
+  assertEqual(LA.parseUpiSms("Received 2 payments totaling Rs.500").amount, 500, "audit: parseUpiSms ignores count before Rs.500");
+  assertEqual(LA.parseUpiSms("Not received Rs.500 yet from Raj").ok, false, "audit: parseUpiSms rejects Not received");
+  assertEqual(LA.parseUpiSms("Rs.500 paid by Raj to Sri Ganesh").ok, true, "audit: parseUpiSms accepts paid by customer to shop");
+  assertEqual(LA.parseUpiSms("Your a/c XXXX1234 credited by Rs. 200.00 on 24Dec26").who, "", "audit: parseUpiSms does not set who=Rs");
+  assertEqual(LA.parseUpiSms("Your account is credited with 300 from Ravi").amount, 300, "audit: parseUpiSms reads bare credited amount");
+  assertEqual(LA.parseUpiSms("Received 300.50 from Priya").amount, 300.5, "audit: parseUpiSms reads bare received amount");
+  assertEqual(LA.parseUpiSms("Credited 2026-12-24").ok, false, "audit: parseUpiSms rejects bare date");
+  assertEqual(LA.parseUpiSms("Received 2 payments").ok, false, "audit: parseUpiSms rejects bare count");
+
+  // purgeTombstones protects archivedUpi & keepIds
+  const pgKeep = LA.purgeTombstones([
+    { id: "old-norm", deleted: true, deletedAt: "2026-01-01T00:00:00Z" },
+    { id: "old-arch", deleted: true, archivedUpi: true, deletedAt: "2026-01-01T00:00:00Z" },
+    { id: "old-cov", deleted: true, deletedAt: "2026-01-01T00:00:00Z" }
+  ], Date.parse("2026-12-24T00:00:00Z"), 60, new Set(["old-cov"]));
+  assertEqual(pgKeep.entries.map((x) => x.id).join(","), "old-arch,old-cov", "audit: purgeTombstones keeps archivedUpi and covered rollup tombstones");
+
+  // parseBackupText rejects array/non-object settings
+  assertEqual(LA.parseBackupText(JSON.stringify({ entries: [], settings: [1, 2] })).settings, null, "audit: parseBackupText rejects array settings");
+  assertEqual(LA.parseBackupText(JSON.stringify({ entries: [], settings: "bad" })).settings, null, "audit: parseBackupText rejects string settings");
+
+  // dailyStreak ignores expense-only days
+  assertEqual(LA.dailyStreak([{ date: "2026-12-23", type: "income" }, { date: "2026-12-22", type: "expense" }, { date: "2026-12-21", type: "income" }], "2026-12-23"), 1, "audit: dailyStreak ignores expense-only day");
+
+  // applyWordFixes matches multi-word phrases
+  assertEqual(LA.applyWordFixes("2 masala dosa 60", [{ from: "masala dosa", to: "மசாலா தோசை" }]), "2 மசாலா தோசை 60", "audit: applyWordFixes replaces multi-word phrases");
+
+  // Verify broken var(--t-9B1C1C fixed across source files
+  const fs = require("fs"); const path = require("path");
+  const appT = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  assert(!/var\(--t-9B1C1C[;"]/.test(appT) && !/var\(--t-9B1C1C[;"]/.test(htmlT), "audit: zero broken var(--t-9B1C1C declarations");
+  assert(htmlT.includes(".totals.p6 .stat .k .en:not([hidden])") && htmlT.includes("#backupBanner[data-remind=\"daily\"]:not([hidden])"), "audit: Hero English double-label and backupBanner CSS fixes present");
+  assert(appT.includes("if (open(\"upiFolderSheet\"))") && appT.includes("if (ev.key === \"Escape\"") && appT.includes("if (open(\"staffCalSheet\"))"), "audit: Back button overlays and Escape handler present");
 }
 
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);

@@ -21,7 +21,9 @@ service cloud.firestore {
     match /invites/{code} {
       allow get: if signedIn();
       allow list: if false;
-      allow create, update, delete: if signedIn() && request.resource.data.shopId is string && isOwner(request.resource.data.shopId);
+      allow create: if signedIn() && request.resource.data.shopId is string && isOwner(request.resource.data.shopId);
+      allow update: if signedIn() && isOwner(resource.data.shopId) && request.resource.data.shopId == resource.data.shopId;
+      allow delete: if signedIn() && isOwner(resource.data.shopId);
     }
 
     match /shops/{shopId} {
@@ -51,8 +53,8 @@ service cloud.firestore {
 
       match /entries/{entryId} {
         allow read: if isMember(shopId);
-        allow create: if isMember(shopId) && stamped();
-        allow update: if isMember(shopId) && stamped() && (isOwner(shopId) || fresh());
+        allow create: if isMember(shopId) && stamped() && (isOwner(shopId) || (request.resource.data.createdAtMs is number && request.resource.data.createdAtMs <= request.time.toMillis() + 60000 && request.resource.data.createdAtMs >= request.time.toMillis() - 300000));
+        allow update: if isMember(shopId) && stamped() && request.resource.data.createdAtMs == resource.data.createdAtMs && (isOwner(shopId) || fresh());
         allow delete: if false; // soft delete only (deleted: true + deletedAt + updatedAt)
       }
 
