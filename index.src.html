@@ -216,21 +216,28 @@
       min-height: 56px;
     }
     /* Hindi / Marathi: a Devanagari-safe stack first (weights stay <= 700). */
-    body.lang-hi, body.lang-mr {
+    body.lang-hi, body.lang-mr, body.lang-raj, body.lang-bho, body.lang-awa, body.lang-mai {
       font-family: "Noto Sans Devanagari", "Noto Sans Devanagari UI", "Mukta", "Hind", "Nirmala UI", "Mangal", "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Tamil", "Hind Madurai", system-ui, sans-serif;
     }
+    body.lang-gu { font-family: "Noto Sans Gujarati", "Shruti", "Gujarati Sangam MN", "Nirmala UI", system-ui, sans-serif; }
+    body.lang-te { font-family: "Noto Sans Telugu", "Gautami", "Telugu Sangam MN", "Nirmala UI", system-ui, sans-serif; }
+    body.lang-kn { font-family: "Noto Sans Kannada", "Tunga", "Kannada Sangam MN", "Nirmala UI", system-ui, sans-serif; }
+    body.lang-ml { font-family: "Noto Sans Malayalam", "Kartika", "Malayalam Sangam MN", "Nirmala UI", system-ui, sans-serif; }
+    body.lang-bn { font-family: "Noto Sans Bengali", "Vrinda", "Bangla Sangam MN", "Nirmala UI", system-ui, sans-serif; }
     button .bi { align-items: center; }
     .bi .en[hidden] { display: none; }
-    .lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 12px; }
+    .lang-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 6px 0 12px; }
+    .lang-grid:not(.theme-modes) { max-height: 50vh; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 2px; }
     .lang-grid button {
-      min-height: 64px; border-radius: 16px; border: 2px solid var(--line); background: var(--surface);
-      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 700;
+      min-height: 54px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-weight: 700;
+      padding: 6px 6px;
     }
-    .lang-grid button .lg-n { font-size: 22px; line-height: 1.2; }
-    .lang-grid button .lg-e { font-size: 12px; opacity: 0.75; font-weight: 650; }
+    .lang-grid button .lg-n { font-size: 16px; line-height: 1.2; text-align: center; }
+    .lang-grid button .lg-e { font-size: 11px; opacity: 0.78; font-weight: 650; }
     .lang-grid button.on { border-color: var(--coffee); background: var(--coffee); color: #fff; }
-    .lang-grid.big button { min-height: 92px; }
-    .lang-grid.big button .lg-n { font-size: 28px; }
+    .lang-grid.big button { min-height: 56px; }
+    .lang-grid.big button .lg-n { font-size: 16.5px; }
     .lang-first { position: fixed; inset: 0; z-index: 40; background: rgba(28,18,12,0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
     .lang-first[hidden] { display: none !important; }
     .lang-first-box { background: var(--paper); border-radius: 24px; padding: 20px 16px; width: min(420px, 100%); box-shadow: var(--shadow-lg); text-align: center; }
@@ -2475,6 +2482,122 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
   .quick-toggle-row .type-toggle .tt-ico { display: none; }
   #btnHomeQr { min-width: 46px !important; padding: 5px 6px !important; }
 }
+
+    /* v21: smooth tactile button, pill, tab & sheet motion (GPU transform/opacity only) */
+    button, .tabbar button, .type-toggle, .lang-grid button, .ps-btn, .combo-btn, .menu-btn, #btnHomeQr, #btnHeaderQr, #upiQrChips button, .save, .ghost {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease, box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease;
+      -webkit-tap-highlight-color: transparent;
+      will-change: transform;
+    }
+    button:active:not(:disabled),
+    .tabbar button:active,
+    .type-toggle:active,
+    .lang-grid button:active,
+    .ps-btn:active,
+    .combo-btn:active,
+    .menu-btn:active,
+    #btnHomeQr:active,
+    #btnHeaderQr:active,
+    #upiQrChips button:active,
+    .save:active:not(:disabled),
+    .ghost:active:not(:disabled) {
+      transform: scale(0.94) translateY(1px);
+    }
+    .lang-grid button.on {
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
+      animation: pillPop 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .tabbar button.active, .tabbar button[aria-selected="true"] {
+      animation: tabPop 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .type-toggle.active, .type-toggle.on, #upiQrChips button.on {
+      animation: pillPop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .sheet:not([hidden]), .lang-sheet:not([hidden]), .lang-first:not([hidden]) .lang-first-box, #upiQrSheet:not([hidden]), #upiFolderSheet:not([hidden]) {
+      animation: sheetSpringIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes pillPop {
+      0% { transform: scale(0.94); }
+      60% { transform: scale(1.04); }
+      100% { transform: scale(1); }
+    }
+    @keyframes tabPop {
+      0% { transform: scale(0.9); }
+      55% { transform: scale(1.08) translateY(-1px); }
+      100% { transform: scale(1) translateY(0); }
+    }
+    @keyframes sheetSpringIn {
+      0% { opacity: 0; transform: translateY(18px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    #btnHomeQr, #btnHeaderQr { position: relative; overflow: hidden; }
+    #btnHomeQr::after, #btnHeaderQr::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(120deg, transparent 25%, rgba(255,255,255,0.28) 50%, transparent 75%);
+      transform: translateX(-120%);
+      animation: qrSheen 4.8s ease-in-out infinite;
+    }
+    @keyframes qrSheen {
+      0%, 72% { transform: translateX(-120%); }
+      92%, 100% { transform: translateX(120%); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      button, .tabbar button, .type-toggle, .lang-grid button, .ps-btn, .combo-btn, .menu-btn, #btnHomeQr, #btnHeaderQr, #upiQrChips button, .save, .ghost {
+        transition: none !important; animation: none !important;
+      }
+      .lang-grid button.on, .tabbar button.active, .tabbar button[aria-selected="true"], .type-toggle.active, .type-toggle.on, #upiQrChips button.on,
+      .sheet:not([hidden]), .lang-sheet:not([hidden]), .lang-first:not([hidden]) .lang-first-box, #upiQrSheet:not([hidden]), #upiFolderSheet:not([hidden]),
+      #btnHomeQr::after, #btnHeaderQr::after {
+        animation: none !important;
+      }
+    }
+
+    /* v22: Install/Open-Web pill, WA reminder dot, Bug Report & Diagnostics sheets */
+    .pwa-chip {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 8px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink);
+      white-space: nowrap; flex: 0 0 auto; line-height: 1.1; cursor: pointer;
+      position: relative; z-index: 2; pointer-events: auto;
+    }
+    .pwa-chip svg { flex: 0 0 auto; stroke: currentColor; }
+    .pwa-chip.is-web { border-color: #1D4ED8; background: #EFF6FF; color: #1E40AF; }
+    html[data-theme="dark"] .pwa-chip {
+      background: #27272A !important; color: #F8FAFC !important; border-color: #A1A1AA !important;
+    }
+    html[data-theme="dark"] .pwa-chip.is-web {
+      background: #172554 !important; color: #BFDBFE !important; border-color: #60A5FA !important;
+    }
+    .bug-chip {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 28px; height: 26px; padding: 0; border-radius: 999px; font-size: 13px;
+      border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+      flex: 0 0 auto; cursor: pointer; position: relative; z-index: 2; pointer-events: auto;
+    }
+    html[data-theme="dark"] .bug-chip { background: #27272A; border-color: #52525B; color: #F8FAFC; }
+    .wa-chip { position: relative; }
+    .wa-dot { position: absolute; top: -2px; right: -2px; width: 9px; height: 9px; border-radius: 50%; background: #16A34A; border: 2px solid var(--paper); }
+    .wa-dot.pending { background: #EA580C; animation: waPulse 1.4s ease-in-out infinite; }
+    @keyframes waPulse { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: .7; } }
+    .v22-net-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+    .v22-net-actions button { padding: 9px 6px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+    .v22-consent { display: flex; align-items: flex-start; gap: 8px; background: var(--surface); border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+    .v22-consent input { width: 18px; height: 18px; margin-top: 2px; flex: 0 0 auto; }
+    .v22-preview-box { margin: 8px 0; padding: 9px 10px; border-radius: 12px; background: var(--surface); border: 1px dashed var(--line); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; max-height: 120px; overflow-y: auto; }
+    .v22-row-btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .v22-cat-badge { padding: 5px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800; background: var(--coffee); color: #fff; white-space: nowrap; }
+    .v22-log-box { max-height: 140px; overflow-y: auto; font-size: 11.5px; display: flex; flex-direction: column; gap: 5px; }
+    .v22-log-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); }
+    .v22-shot-prev { margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .v22-shot-prev img { max-height: 64px; border-radius: 8px; border: 1px solid var(--line); }
+    .last-bk-inline { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+    body.simple .head-row2 { flex-wrap: wrap !important; gap: 4px 5px !important; justify-content: flex-start !important; }
+    body.simple .head-row2 .color-dots { margin-left: auto; }
+    @media (max-width: 340px) {
+      .pwa-chip { padding: 4px 7px; font-size: 11px; }
+      .bug-chip { width: 26px; height: 24px; font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .wa-dot.pending { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -2504,8 +2627,13 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
         <button type="button" class="net-chip" id="netChip" aria-haspopup="dialog" aria-label="ஆஃப்லைன் நிலை / Offline status" data-i18n-aria="ஆஃப்லைன் நிலை|Offline status"><span class="nc-dot" aria-hidden="true"></span><svg class="nc-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.56 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg><span class="bi"><span class="ta" id="netChipTa">ஆன்லைன்</span><span class="en" id="netChipEn">Online</span></span></button>
         <button type="button" class="wa-chip" id="waChip" aria-label="WhatsApp" title="WhatsApp">
           <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path fill="#16A34A" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.5 14.1c-.2.6-1.3 1.2-1.8 1.3-.5.1-1.1.1-1.7-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5-4.5-.1-.2-1.2-1.6-1.2-3s.8-2.1 1-2.4c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5.2.5.8 1.9.8 2s.1.3 0 .5c-.1.2-.2.3-.3.5l-.5.6c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.8 1.8.3.2.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.3.7-.2.3.1 1.8.9 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/></svg>
-          <span>WhatsApp</span>
+          <span>WA</span><span class="wa-dot" id="waRemindDot" hidden aria-hidden="true"></span>
         </button>
+        <button type="button" class="pwa-chip" id="btnInstallOrWeb" aria-label="Install App / Open Web Version">
+          <svg id="pwaChipIco" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          <span id="pwaChipTxt">Install</span>
+        </button>
+        <button type="button" class="bug-chip" id="btnBugReport" aria-label="சிக்கல் தெரிவி / Report problem" data-i18n-aria="சிக்கல் தெரிவி|Report problem" aria-haspopup="dialog" title="Report problem">🐞</button>
         <div class="color-dots" id="colorDots" role="group" aria-label="நிறம் / Colour" data-i18n-aria="நிறம்|Colour">
           <button type="button" class="cdot" data-accent="mono" aria-label="கருப்பு-வெள்ளை / Black &amp; White"><i></i></button>
           <button type="button" class="cdot" data-accent="green" aria-label="பச்சை / Green"><i></i></button>
@@ -2791,6 +2919,7 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
         <h2 class="sec bi" style="margin-top:0"><span class="ta">📱 UPI சரிபார்ப்பு</span><span class="en">UPI check</span></h2>
         <div class="help" id="upiCheckDate"></div>
         <div class="galla-line"><span class="bi"><span class="ta">ஆப் UPI மொத்தம்</span><span class="en">App UPI total</span></span><strong id="upiCheckExpected">₹0</strong></div>
+        <div class="galla-line" id="upiCheckKadan" hidden></div>
         <label class="lab bi" for="upiCheckActual"><span class="ta">PhonePe / GPay / வங்கி மொத்தம் (₹)</span><span class="en">PhonePe / GPay / Bank total (₹)</span></label>
         <div class="inline-row"><input id="upiCheckActual" inputmode="decimal" placeholder="0"><button type="button" id="upiCheckSave"><span class="bi" style="align-items:center"><span class="ta">சேமி</span><span class="en">Save</span></span></button></div>
         <div id="upiCheckResult"></div>
@@ -3257,10 +3386,19 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
       </div>
       <button type="button" class="linkish" id="pinForgot"><span class="bi" style="align-items:center"><span class="ta">PIN மறந்துவிட்டதா?</span><span class="en">Forgot PIN?</span></span></button>
       <div class="lang-grid" id="pinLangRow" hidden>
-        <button type="button" data-pinlang="ta"><span class="lg-n">தமிழ் / Tamil</span></button>
+        <button type="button" data-pinlang="ta"><span class="lg-n">தமிழ்</span><span class="lg-e">Tamil</span></button>
         <button type="button" data-pinlang="en"><span class="lg-n">English</span></button>
-        <button type="button" data-pinlang="hi"><span class="lg-n">हिंदी / Hindi</span></button>
-        <button type="button" data-pinlang="mr"><span class="lg-n">मराठी / Marathi</span></button>
+        <button type="button" data-pinlang="hi"><span class="lg-n">हिंदी</span><span class="lg-e">Hindi</span></button>
+        <button type="button" data-pinlang="mr"><span class="lg-n">मराठी</span><span class="lg-e">Marathi</span></button>
+        <button type="button" data-pinlang="gu"><span class="lg-n">ગુજરાતી</span><span class="lg-e">Gujarati</span></button>
+        <button type="button" data-pinlang="raj"><span class="lg-n">राजस्थानी</span><span class="lg-e">Rajasthani</span></button>
+        <button type="button" data-pinlang="bho"><span class="lg-n">भोजपुरी</span><span class="lg-e">Bhojpuri</span></button>
+        <button type="button" data-pinlang="awa"><span class="lg-n">अवधी</span><span class="lg-e">Awadhi</span></button>
+        <button type="button" data-pinlang="mai"><span class="lg-n">मैथिली</span><span class="lg-e">Maithili</span></button>
+        <button type="button" data-pinlang="te"><span class="lg-n">తెలుగు</span><span class="lg-e">Telugu</span></button>
+        <button type="button" data-pinlang="kn"><span class="lg-n">ಕನ್ನಡ</span><span class="lg-e">Kannada</span></button>
+        <button type="button" data-pinlang="ml"><span class="lg-n">മലയാളം</span><span class="lg-e">Malayalam</span></button>
+        <button type="button" data-pinlang="bn"><span class="lg-n">বাংলা</span><span class="lg-e">Bengali</span></button>
       </div>
     </div>
     <div class="pin-view" id="pinViewForgot" hidden>
@@ -3373,10 +3511,19 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
       <button type="button" class="x" id="closeLangSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
     </div>
     <div class="lang-grid" id="quickLangGrid">
-      <button type="button" data-quicklang="ta"><span class="lg-n">தமிழ்</span></button>
-      <button type="button" data-quicklang="en"><span class="lg-n">English</span></button>
-      <button type="button" data-quicklang="hi"><span class="lg-n">हिंदी</span></button>
-      <button type="button" data-quicklang="mr"><span class="lg-n">मराठी</span></button>
+        <button type="button" data-quicklang="ta"><span class="lg-n">தமிழ்</span><span class="lg-e">Tamil</span></button>
+        <button type="button" data-quicklang="en"><span class="lg-n">English</span></button>
+        <button type="button" data-quicklang="hi"><span class="lg-n">हिंदी</span><span class="lg-e">Hindi</span></button>
+        <button type="button" data-quicklang="mr"><span class="lg-n">मराठी</span><span class="lg-e">Marathi</span></button>
+        <button type="button" data-quicklang="gu"><span class="lg-n">ગુજરાતી</span><span class="lg-e">Gujarati</span></button>
+        <button type="button" data-quicklang="raj"><span class="lg-n">राजस्थानी</span><span class="lg-e">Rajasthani</span></button>
+        <button type="button" data-quicklang="bho"><span class="lg-n">भोजपुरी</span><span class="lg-e">Bhojpuri</span></button>
+        <button type="button" data-quicklang="awa"><span class="lg-n">अवधी</span><span class="lg-e">Awadhi</span></button>
+        <button type="button" data-quicklang="mai"><span class="lg-n">मैथिली</span><span class="lg-e">Maithili</span></button>
+        <button type="button" data-quicklang="te"><span class="lg-n">తెలుగు</span><span class="lg-e">Telugu</span></button>
+        <button type="button" data-quicklang="kn"><span class="lg-n">ಕನ್ನಡ</span><span class="lg-e">Kannada</span></button>
+        <button type="button" data-quicklang="ml"><span class="lg-n">മലയാളം</span><span class="lg-e">Malayalam</span></button>
+        <button type="button" data-quicklang="bn"><span class="lg-n">বাংলা</span><span class="lg-e">Bengali</span></button>
     </div>
   </div>
 
@@ -3391,10 +3538,19 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
       <div class="sg-body">
     <h3 class="bi" style="margin:4px 0 6px;font-size:18px"><span class="ta">மொழி</span><span class="en">Language</span></h3>
     <div class="lang-grid" id="setLangGrid">
-      <button type="button" data-setlang="ta"><span class="lg-n">தமிழ் / Tamil</span></button>
-      <button type="button" data-setlang="en"><span class="lg-n">English</span></button>
-      <button type="button" data-setlang="hi"><span class="lg-n">हिंदी / Hindi</span></button>
-      <button type="button" data-setlang="mr"><span class="lg-n">मराठी / Marathi</span></button>
+        <button type="button" data-setlang="ta"><span class="lg-n">தமிழ்</span><span class="lg-e">Tamil</span></button>
+        <button type="button" data-setlang="en"><span class="lg-n">English</span></button>
+        <button type="button" data-setlang="hi"><span class="lg-n">हिंदी</span><span class="lg-e">Hindi</span></button>
+        <button type="button" data-setlang="mr"><span class="lg-n">मराठी</span><span class="lg-e">Marathi</span></button>
+        <button type="button" data-setlang="gu"><span class="lg-n">ગુજરાતી</span><span class="lg-e">Gujarati</span></button>
+        <button type="button" data-setlang="raj"><span class="lg-n">राजस्थानी</span><span class="lg-e">Rajasthani</span></button>
+        <button type="button" data-setlang="bho"><span class="lg-n">भोजपुरी</span><span class="lg-e">Bhojpuri</span></button>
+        <button type="button" data-setlang="awa"><span class="lg-n">अवधी</span><span class="lg-e">Awadhi</span></button>
+        <button type="button" data-setlang="mai"><span class="lg-n">मैथिली</span><span class="lg-e">Maithili</span></button>
+        <button type="button" data-setlang="te"><span class="lg-n">తెలుగు</span><span class="lg-e">Telugu</span></button>
+        <button type="button" data-setlang="kn"><span class="lg-n">ಕನ್ನಡ</span><span class="lg-e">Kannada</span></button>
+        <button type="button" data-setlang="ml"><span class="lg-n">മലയാളം</span><span class="lg-e">Malayalam</span></button>
+        <button type="button" data-setlang="bn"><span class="lg-n">বাংলা</span><span class="lg-e">Bengali</span></button>
     </div>
     <div id="themeBox">
       <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">🎨 தீம்</span><span class="en">🎨 Theme</span></h3>
@@ -3504,6 +3660,8 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
       <div class="cu-label bi" style="margin-top:0"><span class="ta">தினசரி காப்பு நினைவூட்டல்</span><span class="en">Daily backup reminder</span></div>
       <div class="bk-remind-chips" id="backupRemindChips">
         <button type="button" data-bktime=""><span class="bi" style="align-items:center"><span class="ta">நிறுத்து</span><span class="en">Off</span></span></button>
+        <button type="button" data-bktime="09:00">9:00 AM</button>
+        <button type="button" data-bktime="19:00">7:00 PM</button>
         <button type="button" data-bktime="21:00">9:00 PM</button>
         <button type="button" data-bktime="21:30">9:30 PM</button>
         <button type="button" data-bktime="22:00">10:00 PM</button>
@@ -3536,13 +3694,23 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
   <div class="lang-first" id="langFirst" hidden role="dialog" aria-modal="true" aria-labelledby="langFirstTitle">
     <div class="lang-first-box">
       <div class="lang-first-ico" aria-hidden="true">🗣️</div>
-      <h2 id="langFirstTitle">மொழி · Language · भाषा</h2>
+      <h2 id="langFirstTitle">மொழி · भाषा · Language · ભાષા · భాష</h2>
       <p class="help">Choose your language. You can change it later in Settings ⚙</p>
+      <p class="help" style="font-size:11.5px;margin-top:2px;opacity:.85">↓ Scroll down for all 13 Indian languages · மேலும் மொழிகளுக்கு கீழே தள்ளவும்</p>
       <div class="lang-grid big">
-        <button type="button" data-firstlang="ta"><span class="lg-n">தமிழ் / Tamil</span></button>
+        <button type="button" data-firstlang="ta"><span class="lg-n">தமிழ்</span><span class="lg-e">Tamil</span></button>
         <button type="button" data-firstlang="en"><span class="lg-n">English</span></button>
-        <button type="button" data-firstlang="hi"><span class="lg-n">हिंदी / Hindi</span></button>
-        <button type="button" data-firstlang="mr"><span class="lg-n">मराठी / Marathi</span></button>
+        <button type="button" data-firstlang="hi"><span class="lg-n">हिंदी</span><span class="lg-e">Hindi</span></button>
+        <button type="button" data-firstlang="mr"><span class="lg-n">मराठी</span><span class="lg-e">Marathi</span></button>
+        <button type="button" data-firstlang="gu"><span class="lg-n">ગુજરાતી</span><span class="lg-e">Gujarati</span></button>
+        <button type="button" data-firstlang="raj"><span class="lg-n">राजस्थानी</span><span class="lg-e">Rajasthani</span></button>
+        <button type="button" data-firstlang="bho"><span class="lg-n">भोजपुरी</span><span class="lg-e">Bhojpuri</span></button>
+        <button type="button" data-firstlang="awa"><span class="lg-n">अवधी</span><span class="lg-e">Awadhi</span></button>
+        <button type="button" data-firstlang="mai"><span class="lg-n">मैथिली</span><span class="lg-e">Maithili</span></button>
+        <button type="button" data-firstlang="te"><span class="lg-n">తెలుగు</span><span class="lg-e">Telugu</span></button>
+        <button type="button" data-firstlang="kn"><span class="lg-n">ಕನ್ನಡ</span><span class="lg-e">Kannada</span></button>
+        <button type="button" data-firstlang="ml"><span class="lg-n">മലയാളം</span><span class="lg-e">Malayalam</span></button>
+        <button type="button" data-firstlang="bn"><span class="lg-n">বাংলা</span><span class="lg-e">Bengali</span></button>
       </div>
     </div>
   </div>
@@ -3685,6 +3853,10 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
     <button type="button" class="x" id="closeNetSheet" aria-label="மூடு / Close" data-i18n-aria="மூடு|Close">×</button>
   </div>
   <div class="net-status-bar" id="netStatusBar"><span class="ns-dot" aria-hidden="true"></span><span class="bi"><span class="ta" id="netStatusTa">இணையம் உள்ளது</span><span class="en" id="netStatusEn">Online now</span></span></div>
+  <div class="v22-net-actions">
+    <button type="button" class="ghost" id="btnCheckUpdateNow">🔄 <span class="bi"><span class="ta">புதுப்பிப்பு பார்</span><span class="en">Check for updates</span></span></button>
+    <button type="button" class="ghost" id="btnOpenWebNet">🌐 <span class="bi"><span class="ta">வெப் பதிப்பு</span><span class="en">Open Web Version</span></span></button>
+  </div>
   <div class="net-card">
     <div class="cu-label bi" style="margin-top:0"><span class="ta">இணையம் தேவை (3 விஷயங்கள் மட்டும்)</span><span class="en">Needs internet (only 3 things)</span></div>
     <ul class="net-list">
@@ -3800,6 +3972,61 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
       <button type="button" id="toastUndo" hidden><span class="bi" style="align-items:center"><span class="ta">திரும்பப் பெறு</span><span class="en">Undo</span></span></button>
     </div>
   </div>
+
+
+<div class="settings lang-sheet custom-sheet" id="waRemindSheet" hidden role="dialog" aria-modal="true" aria-label="WhatsApp Reminder">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">⏰</span><span class="bi"><span class="ta">WhatsApp நினைவூட்டல்</span><span class="en">WhatsApp reminder</span></span></h3>
+    <button type="button" class="x" id="closeWaRemindSheet" aria-label="மூடு / Close">×</button>
+  </div>
+  <p class="help" style="margin-top:2px"><span class="bi"><span class="ta">காலை, மாலை அல்லது உங்களுக்குப் பிடித்த நேரத்தைத் தேர்ந்தெடுக்கவும். இந்த ஆப் இலவசம் — WhatsApp திறக்கும்போது நீங்கள் பார்த்து அனுப்பலாம் (தானியங்கி பின்னணி spam இல்லை).</span><span class="en">Pick Morning, Evening, or a custom time. Free &amp; consent-based — opens WhatsApp so you review and send (follows WhatsApp policies).</span></span></p>
+  <label class="v22-consent">
+    <input type="checkbox" id="waRemindConsent">
+    <span class="bi"><span class="ta">WhatsApp நினைவூட்டலுக்குச் சம்மதிக்கிறேன் (தரவு என் போனில் மட்டுமே இருக்கும்).</span><span class="en">I consent to WhatsApp reminder prompts (data stays on my phone).</span></span>
+  </label>
+  <div class="bk-remind-chips" id="waSheetChips" style="margin-top:10px">
+    <button type="button" data-watime="">Off</button>
+    <button type="button" data-watime="09:00">🌅 9:00 AM</button>
+    <button type="button" data-watime="19:00">🌆 7:00 PM</button>
+    <button type="button" data-watime="21:00">🌙 9:00 PM</button>
+    <button type="button" data-watime="22:00">10:00 PM</button>
+  </div>
+  <label class="lab bi" for="waSheetCustomTime" style="margin-top:8px"><span class="ta">தனிப்பயன் நேரம்</span><span class="en">Custom time</span></label>
+  <input type="time" class="bk-remind-time" id="waSheetCustomTime" style="width:100%;margin-top:4px">
+  <div class="v22-preview-box" id="waRemindPreview"></div>
+  <div class="v22-row-btns">
+    <button type="button" class="save" id="btnWaRemindSendNow" style="flex:1">💬 <span class="bi"><span class="ta">இப்போது WhatsApp-ல் அனுப்பு</span><span class="en">Send summary now</span></span></button>
+    <button type="button" class="ghost" id="btnWaRemindBackupNow" style="flex:1">📤 <span class="bi"><span class="ta">காப்பு பகிர்</span><span class="en">Share backup</span></span></button>
+  </div>
+  <div class="cu-label bi" style="margin-top:12px"><span class="ta">சமீபத்திய நிலை (Delivery log)</span><span class="en">Recent reminder status</span></div>
+  <div id="waRemindLogBox" class="v22-log-box"></div>
+</div>
+
+<div class="settings lang-sheet custom-sheet" id="bugReportSheet" hidden role="dialog" aria-modal="true" aria-label="Report problem">
+  <div class="set-h">
+    <h3 class="bi-ico"><span aria-hidden="true">🐞</span><span class="bi"><span class="ta">சிக்கல் தெரிவி</span><span class="en">Report problem</span></span></h3>
+    <button type="button" class="x" id="closeBugReportSheet" aria-label="மூடு / Close">×</button>
+  </div>
+  <p class="help" style="margin-top:2px"><span class="bi"><span class="ta">பேசி அல்லது தட்டச்சு செய்து சிக்கலைச் சொல்லுங்கள். விற்பனைக் கணக்கு / வாடிக்கையாளர் பெயர் / ஆதார் எதுவும் அனுப்பப்படாது.</span><span class="en">Speak or type what went wrong. No sales amounts, customer names, or IDs are ever attached.</span></span></p>
+  <div class="v22-row-btns" style="margin:6px 0">
+    <button type="button" class="ghost" id="btnBugVoice" style="flex:1">🎤 <span class="bi"><span class="ta">பேசிச் சொல்</span><span class="en">Voice report</span></span></button>
+    <span class="v22-cat-badge" id="bugCatBadge">Other</span>
+  </div>
+  <textarea id="bugText" rows="3" placeholder="e.g. Innaiku sales entry save aagala / Today sale did not save" style="width:100%;border-radius:12px;border:1.5px solid var(--line);padding:10px;font-size:15px;background:var(--surface);color:var(--ink)"></textarea>
+  <label class="ghost" style="display:flex;align-items:center;justify-content:center;gap:6px;padding:9px;margin:8px 0;border-radius:12px;font-weight:700;cursor:pointer">
+    <span>📷 <span class="bi"><span class="ta">ஸ்கிரீன்ஷாட் இணை (விருப்பம்)</span><span class="en">Attach screenshot (optional)</span></span></span>
+    <input type="file" id="bugShotInput" accept="image/*" hidden>
+  </label>
+  <div id="bugShotPreview" hidden class="v22-shot-prev"></div>
+  <div id="bugDiagBox" class="v22-preview-box"></div>
+  <div class="v22-row-btns">
+    <button type="button" class="save" id="btnBugSendWa" style="flex:1">💬 <span class="bi"><span class="ta">WhatsApp-ல் அனுப்பு</span><span class="en">Send report on WhatsApp</span></span></button>
+    <button type="button" class="ghost" id="btnBugDownload">⬇ JSON</button>
+    <button type="button" class="ghost" id="btnBugCopy">📋 Copy</button>
+  </div>
+  <div id="bugSavedList" class="v22-log-box" style="margin-top:8px"></div>
+</div>
+
 
   <!--I18N-->
   <!--SYNC-->

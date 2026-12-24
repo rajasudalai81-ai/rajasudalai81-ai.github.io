@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Galla — கடை கணக்கு",
   "short_name": "Galla",
-  "description": "Tamil-first shop income & expense book with voice entry. Works offline.",
+  "description": "Offline-first shop income & expense book in 13 Indian languages with voice entry & UPI QR.",
   "lang": "ta",
   "dir": "ltr",
   "start_url": "./",
