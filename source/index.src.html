@@ -2410,7 +2410,9 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
   .totals.p6 .hero:has(.target-wrap:not([hidden])) { padding: 5px 10px !important; }
   .totals.p6 .hero:has(.target-wrap:not([hidden])) .v { font-size: 20px !important; }
   .totals.p6 .hero:has(.target-wrap:not([hidden])) .stats { margin-top: 2px !important; padding: 3px 4px !important; }
-  body.simple:not(.lay-dock):has(.target-wrap:not([hidden])) #micBig { width: 92px !important; height: 92px !important; aspect-ratio: 1 / 1; }
+  html[data-accent] body.simple.mic-md:not(.lay-dock):has(.target-wrap:not([hidden])) #todayTop .mic-giant,
+  html[data-accent] body.simple:not(.lay-dock):has(.target-wrap:not([hidden])) #todayTop .mic-giant,
+  body.simple:not(.lay-dock):has(.target-wrap:not([hidden])) #micBig { width: 92px !important; height: 92px !important; min-height: 0 !important; aspect-ratio: 1 / 1; }
   .target-wrap { margin-top: 3px !important; }
   .target-top { font-size: 9.5px !important; margin-bottom: 2px !important; }
   .target-track { height: 4px !important; }

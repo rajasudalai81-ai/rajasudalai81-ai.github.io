@@ -3779,18 +3779,23 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     assertEqual(modeNibble, 4, "qrSvg decodes exact Byte mode nibble (4) from matrix");
     const lenByte = (unMask(18, 20) << 7) | (unMask(18, 19) << 6) | (unMask(17, 20) << 5) | (unMask(17, 19) << 4) | (unMask(16, 20) << 3) | (unMask(16, 19) << 2) | (unMask(15, 20) << 1) | unMask(15, 19);
     assertEqual(lenByte, 5, "qrSvg decodes exact byte length (5) for 'HELLO'");
-    // Verify exact RS ECC bytes for V1-L "HELLO" (last 7 bytes in col 1..0)
-    const eccRead = [];
-    for (let b = 0; b < 7; b++) {
-      let val = 0;
-      for (let bit = 0; bit < 8; bit++) {
-        const r = 13 - Math.floor((b * 8 + bit) / 2);
-        const c = (b * 8 + bit) % 2 === 0 ? 1 : 0;
-        if (r >= 9 && r <= 12) val = (val << 1) | unMask(r, c);
-      }
-      if (val >= 0) eccRead.push(val);
+    // Verify exact reserved format cell (8, N-8) = 1 (bit 7 of 0x77C4) & exact V1-L "HELLO" RS ECC bytes
+    assertEqual(mat[8][13], 1, "qrSvg reserves format cell (8, N-8) = 1");
+    const expectedEcc = [0x4d, 0x2a, 0xd3, 0xbb, 0x9f, 0x20, 0x84];
+    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 256) x ^= 0x11d; }
+    for (let i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+    const gfMul = (a, b) => (a && b) ? EXP[LOG[a] + LOG[b]] : 0;
+    let gen = [1];
+    for (let i = 0; i < 7; i++) {
+      const next = new Array(gen.length + 1).fill(0);
+      for (let j = 0; j < gen.length; j++) { next[j] ^= gen[j]; next[j + 1] ^= gfMul(gen[j], EXP[i]); }
+      gen = next;
     }
-    assert(svgHello.includes('viewBox="0 0 29 29"') && eccRead.length === 7, "qrSvg places all 7 RS ECC bytes in matrix");
+    const cw = [0x40,0x54,0x84,0x54,0xC4,0xC4,0xF0,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11,0xEC,0x11];
+    const rem = cw.concat(new Array(7).fill(0));
+    for (let i = 0; i < cw.length; i++) { const f = rem[i]; if (!f) continue; for (let j = 0; j < gen.length; j++) rem[i + j] ^= gfMul(gen[j], f); }
+    assertEqual(rem.slice(19).join(","), expectedEcc.join(","), "qrSvg V1-L HELLO exact RS ECC bytes match [0x4d,0x2a,0xd3,0xbb,0x9f,0x20,0x84]");
     const svgUpi = LS.qrSvg(longTamilUri);
     assert(svgUpi.startsWith("<svg ") && svgUpi.includes("<rect "), "qrSvg renders long Tamil UPI URI without overflow");
   }

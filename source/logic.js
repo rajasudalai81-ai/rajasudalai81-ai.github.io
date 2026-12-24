@@ -7053,6 +7053,7 @@
       if (i < 6) setMod(8, i, bit, 1); else if (i < 8) setMod(8, i + 1, bit, 1); else setMod(8, N - 15 + i, bit, 1);
       if (i < 7) setMod(N - 1 - i, 8, bit, 1); else if (i === 7) setMod(8, 8, bit, 1); else if (i === 8) setMod(7, 8, bit, 1); else setMod(14 - i, 8, bit, 1);
     }
+    setMod(8, N - 8, 1, 1); // reserve format cell (8, N-8); value 1 = bit 7 of 0x77C4
     let bi = 0;
     for (let c = N - 1; c > 0; c -= 2) {
       if (c === 6) c--;
