@@ -23,7 +23,7 @@
    */
   const I18N = window.KadaiI18n || { DICT: {} };
   const PAIRS = new Map();
-  const LANGS = ["ta", "en", "hi", "mr"];
+  const LANGS = ["ta", "en", "hi", "mr", "gu", "raj", "bho", "awa", "mai", "te", "kn", "ml", "bn"];
   function curLang() {
     const l = state && state.settings && state.settings.lang;
     return LANGS.indexOf(l) !== -1 ? l : "ta";
@@ -299,7 +299,7 @@
 
   function normalizeVoiceLang(v, lang) {
     if (v === "tanglish") return "en-IN";
-    if (["ta-IN", "en-IN", "hi-IN", "mr-IN"].indexOf(v) !== -1) return v;
+    if (["ta-IN", "en-IN", "hi-IN", "mr-IN", "gu-IN", "te-IN", "kn-IN", "ml-IN", "bn-IN"].indexOf(v) !== -1) return v;
     return L.speechLangFor(lang || "ta");
   }
 
@@ -597,7 +597,7 @@
       });
     } catch (e) { /* ignore */ }
   }
-  const TTS_LANG = { ta: "ta-IN", hi: "hi-IN", mr: "mr-IN", en: "en-IN" };
+  const TTS_LANG = { ta: "ta-IN", hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", raj: "hi-IN", bho: "hi-IN", awa: "hi-IN", mai: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN", bn: "bn-IN", en: "en-IN" };
   /** say a short line in the current language; skipped silently when the phone has no speech / no voice for it */
   function speak(text) {
     state.lastSpoken = text;
@@ -622,15 +622,17 @@
     const item = itemName(e.item) || "";
     const q = e.qty != null && e.unitPrice != null && Number(e.qty) > 0 ? " " + e.qty : "";
     const amt = L.roundMoney(Math.abs(Number(e.amount) || 0));
-    const rs = { ta: "ரூபாய்", hi: "रुपये", mr: "रुपये", en: "rupees" }[l] || "rupees";
-    const ex = { ta: "செலவு", hi: "खर्च", mr: "खर्च", en: "Expense" }[l] || "Expense";
+    const rs = { ta: "ரூபாய்", hi: "रुपये", mr: "रुपये", gu: "રૂપિયા", raj: "रुपया", te: "రూపాయలు", kn: "ರೂಪಾಯಿ", ml: "രൂപ", bn: "টাকা", bho: "रुपया", awa: "रुपया", mai: "रुपया", en: "rupees" }[l] || "rupees";
+    const ex = { ta: "செலவு", hi: "खर्च", mr: "खर्च", gu: "ખર્ચ", raj: "खर्चो", te: "ఖర్చు", kn: "ಖರ್ಚು", ml: "ചെലവ്", bn: "খরচ", bho: "खर्च", awa: "खर्च", mai: "खर्च", en: "Expense" }[l] || "Expense";
     const who = String(e.customerName || "").trim();
     if (who && e.category === "received-from") {
-      const got = { ta: "வந்தது", hi: "मिला", mr: "मिळाले", en: "received" }[l] || "received";
+      const got = { ta: "வந்தது", hi: "मिला", mr: "मिळाले", gu: "મળ્યા", raj: "मिल्या", te: "వచ్చింది", kn: "ಬಂದಿದೆ", ml: "ലഭിച്ചു", bn: "পেয়েছি", bho: "मिलल", awa: "मिला", mai: "भेटल", en: "received" }[l] || "received";
       return who + ", " + amt + " " + rs + " " + got;
     }
     if (who && (L.payModeOf(e) === "credit" || e.category === "paid-to")) {
-      const cr = e.category === "paid-to" ? ({ ta: "கொடுத்தது", hi: "दिया", mr: "दिले", en: "paid" }[l] || "paid") : ({ ta: "கடன்", hi: "उधार", mr: "उधार", en: "credit" }[l] || "credit");
+      const cr = e.category === "paid-to"
+        ? ({ ta: "கொடுத்தது", hi: "दिया", mr: "दिले", gu: "આપ્યા", raj: "दिया", te: "ఇచ్చాను", kn: "ಕೊಟ್ಟೆ", ml: "കൊടുത്തു", bn: "দিলাম", bho: "देलीं", awa: "दीन्ह", mai: "देलहुँ", en: "paid" }[l] || "paid")
+        : ({ ta: "கடன்", hi: "उधार", mr: "उधार", gu: "ઉધાર", raj: "उधार", te: "అప్పు", kn: "ಸಾಲ", ml: "കടം", bn: "ধার", bho: "उधार", awa: "उधार", mai: "उधार", en: "credit" }[l] || "credit");
       return who + ", " + amt + " " + rs + " " + cr;
     }
     const base = (item + q).trim() + (item || q ? ", " : "") + amt + " " + rs;
@@ -846,7 +848,7 @@
     return { empty: false, value: L.parseTamilNumber(raw), raw };
   }
 
-  const DEFAULT_SHOP = { ta: DEFAULT_SHOP_TA, en: "Idli Dosa Tea Stall", hi: "इडली डोसा चाय दुकान", mr: "इडली डोसा चहा दुकान" };
+  const DEFAULT_SHOP = { ta: DEFAULT_SHOP_TA, en: "Idli Dosa Tea Stall", hi: "इडली डोसा चाय दुकान", mr: "इडली डोसा चहा दुकान", gu: "ઇડલી ઢોસા ચા દુકાન", raj: "इडली डोसा चाय दुकान", te: "ఇడ్లీ దోశ టీ దుకాణం", kn: "ಇಡ್ಲಿ ದೋಸೆ ಚಹಾ ಅಂಗಡಿ", ml: "ഇഡ്ഡലി ദോശ ചായ കട", bn: "ইডলি ডোসা চা দোকান", bho: "इडली डोसा चाय दुकान", awa: "इडली डोसा चाय दुकान", mai: "इडली डोसा चाह दोकान" };
   /** Any language's default name counts as "not typed by the user" (v8 fix: Hindi name stuck in Tamil mode). */
   function isDefaultShopName(n) {
     const t = String(n || "").trim();
@@ -3282,7 +3284,7 @@
   /* ---------- v10: backup reminder + one-tap share ---------- */
   function fmtDateTime(iso) {
     try {
-      const loc = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN" }[curLang()] || "en-IN";
+      const loc = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", raj: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN", bn: "bn-IN", bho: "hi-IN", awa: "hi-IN", mai: "hi-IN" }[curLang()] || "en-IN";
       return new Date(iso).toLocaleString(loc, { timeZone: "Asia/Calcutta", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
     } catch (e) { return String(iso); }
   }
@@ -3615,8 +3617,19 @@
     const dtEl = document.getElementById("upiCheckDate");
     if (dtEl) dtEl.textContent = formatDateTa(d);
     const pay = L.paymentBreakdown(state.entries, d);
-    const exp = L.roundMoney ? L.roundMoney(pay.upi) : pay.upi;
+    const kadanUpi = (L.normalizeKadanPay ? L.normalizeKadanPay(state.settings.kadanPay) : []).reduce((s, p) => s + (p && p.method === "upi" && p.date === d ? (Number(p.amount) || 0) : 0), 0);
+    const exp = L.roundMoney ? L.roundMoney(pay.upi + kadanUpi) : (pay.upi + kadanUpi);
     expEl.textContent = formatMoney(exp);
+    const kLine = document.getElementById("upiCheckKadan");
+    if (kLine) {
+      if (kadanUpi > 0) {
+        kLine.hidden = false;
+        kLine.innerHTML = '<span>' + TL("+ கடனாகத் திரும்பிய UPI", "+ Credit repaid via UPI") + '</span><span>' + escapeHtml(formatMoney(kadanUpi)) + '</span>';
+      } else {
+        kLine.hidden = true;
+        kLine.innerHTML = "";
+      }
+    }
     const saved = (state.settings.upiChecks && state.settings.upiChecks[d] != null) ? state.settings.upiChecks[d] : "";
     setIfIdle("upiCheckActual", saved === "" ? "" : saved);
     const df = L.upiDifference(exp, saved);
@@ -6225,7 +6238,7 @@
     const ci = document.getElementById("setShowItems");
     if (ci) ci.checked = state.settings.showItems === true;
     const g = document.getElementById("langQuickGlyph");
-    if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म" })[curLang()] || "அ";
+    if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म", gu: "ગ", raj: "रा", te: "త", kn: "ಕ", ml: "മ", bn: "ব", bho: "भो", awa: "अव", mai: "मै" })[curLang()] || "அ";
     const nm = document.getElementById("navMore");
     if (nm) nm.classList.toggle("on", on && (state.tab === "Summary" || state.tab === "Shop"));
     renderMoreBadges();
@@ -6358,8 +6371,8 @@
     if (LEGACY_DEFAULTS) return; // older test fixture keeps the old "இட்லி 5" hints
     const l = curLang();
     const first = (state.settings.menu || []).find((m) => String(m.nameTa || m.nameEn || "").trim());
-    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला" };
-    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या" };
+    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला", gu: "બોલો", raj: "बोलो", te: "చెప్పండి", kn: "ಹೇಳಿ", ml: "പറയൂ", bn: "বলুন", bho: "बोलीं", awa: "बोला", mai: "बाजू" };
+    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या", gu: "વસ્તુ + સંખ્યા", raj: "सामान + गिनती", te: "వస్తువు + సంఖ్య", kn: "ವಸ್ತು + ಸಂಖ್ಯೆ", ml: "സാധനം + എണ്ണം", bn: "জিনিস + সংখ্যা", bho: "सामान + गिनती", awa: "सामान + गिनती", mai: "सामान + संख्या" };
     const loc = first ? itemHintName(first, l) + " 2" : NEUTRAL[l] || NEUTRAL.en;
     const enTxt = first ? (first.nameEn || first.nameTa) + " 2" : NEUTRAL.en;
     const hint = document.getElementById("micHint");
@@ -6371,7 +6384,7 @@
     }
     const q = document.getElementById("quickEntry");
     if (q) {
-      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल" };
+      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल", gu: "વસ્તુ", raj: "सामान", te: "వస్తువు", kn: "ವಸ್ತು", ml: "സാധനം", bn: "জিনিস", bho: "सामान", awa: "सामान", mai: "सामान" };
       const ex = first ? loc + " · 50" : (ITEM[l] || "item") + " 2 · 50";
       const exEn = first ? enTxt + " · 50" : "item 2 · 50";
       q.setAttribute("placeholder", l === "en" ? (first ? ex : "item name + quantity · 50") : ex + " / " + exEn);
@@ -7129,7 +7142,8 @@
       if (clrEl) clrEl.hidden = !hasCustomImg;
       if (svgEl) svgEl.hidden = hasCustomImg;
       const pa = idEl ? idEl.value.trim() : "";
-      const am = amtEl ? (Number(amtEl.value) || 0) : 0;
+      const amParsed = amtEl && L.parseUpiAmount ? L.parseUpiAmount(amtEl.value) : null;
+      const am = amParsed ? (amParsed.ok && !amParsed.empty ? amParsed.value : 0) : (amtEl && Number.isFinite(Number(amtEl.value)) && Number(amtEl.value) > 0 ? Number(amtEl.value) : 0);
       const uri = L.buildUpiUri ? L.buildUpiUri(pa, shopTitle(), am) : "";
       const svgHtml = uri && L.qrSvg ? L.qrSvg(uri) : "";
       if (svgEl && !hasCustomImg) svgEl.innerHTML = svgHtml;
@@ -7475,12 +7489,24 @@
     stockAmount: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" },
     stockNote: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" }
   };
+  const EXTRA_PH = {"quickEntry":{"gu":"2 વસ્તુ 50 / 2 item 50","raj":"2 सामान 50 / 2 item 50","te":"2 వస్తువు 50 / 2 item 50","kn":"2 ವಸ್ತು 50 / 2 item 50","ml":"2 സാധനം 50 / 2 item 50","bn":"2 জিনিস 50 / 2 item 50"},"kEntry":{"gu":"રમેશ 50 ઉધાર / Ramesh 50 credit","raj":"रमेश 50 उधार / Ramesh 50 credit","te":"రమేష్ 50 అప్పు / Ramesh 50 credit","kn":"ರಮೇಶ್ 50 ಸಾಲ / Ramesh 50 credit","ml":"രമേശ് 50 കടം / Ramesh 50 credit","bn":"রমেশ 50 ধার / Ramesh 50 credit"},"fldItem":{"gu":"જેમ ચોખા, ખાંડ / e.g. rice, sugar","raj":"जैसे चावल, चीनी / e.g. rice, sugar","te":"ఉదా. బియ్యం, చక్కెర / e.g. rice, sugar","kn":"ಉದಾ. ಅಕ್ಕಿ, ಸಕ್ಕರೆ / e.g. rice, sugar","ml":"ഉദാ. അരി, പഞ്ചസാര / e.g. rice, sugar","bn":"যেমন চাল, চিনি / e.g. rice, sugar"},"fldCustomer":{"gu":"જેમ રમેશ / Ramesh","raj":"जैसे रमेश / Ramesh","te":"ఉదా. రమేష్ / Ramesh","kn":"ಉದಾ. ರಮೇಶ್ / Ramesh","ml":"ഉദാ. രമേശ് / Ramesh","bn":"যেমন রমেশ / Ramesh"},"staffName":{"gu":"જેમ રાજુ / e.g. Raju","raj":"जैसे राजू / e.g. Raju","te":"ఉదా. రాజు / e.g. Raju","kn":"ಉದಾ. ರಾಜು / e.g. Raju","ml":"ഉദാ. രാജു / e.g. Raju","bn":"যেমন রাজু / e.g. Raju"},"stockAmount":{"gu":"મરજિયાત / optional","raj":"चाहो तो / optional","te":"ఐచ్ఛికం / optional","kn":"ಐಚ್ಛಿಕ / optional","ml":"നിർബന്ധമില്ല / optional","bn":"ঐচ্ছিক / optional"},"stockNote":{"gu":"મરજિયાત / optional","raj":"चाहो तो / optional","te":"ఐచ్ఛికం / optional","kn":"ಐಚ್ಛಿಕ / optional","ml":"നിർബന്ധമില്ല / optional","bn":"ঐচ্ছিক / optional"}};
+  for (const k of Object.keys(EXTRA_PH)) { if (PLACEHOLDERS[k]) Object.assign(PLACEHOLDERS[k], EXTRA_PH[k]); }
+  const EXTRA_PH_BU = {
+    quickEntry: { bho: "2 सामान 50 / 2 item 50", awa: "2 सामान 50 / 2 item 50", mai: "2 सामान 50 / 2 item 50" },
+    kEntry: { bho: "रमेश 50 उधार / Ramesh 50 credit", awa: "रमेश 50 उधार / Ramesh 50 credit", mai: "रमेश 50 उधार / Ramesh 50 credit" },
+    fldItem: { bho: "जइसे चाउर, चीनी / e.g. rice, sugar", awa: "जइसे चाउर, चीनी / e.g. rice, sugar", mai: "जेना चाउर, चीनी / e.g. rice, sugar" },
+    fldCustomer: { bho: "जइसे रमेश / Ramesh", awa: "जइसे रमेश / Ramesh", mai: "जेना रमेश / Ramesh" },
+    staffName: { bho: "जइसे राजू / e.g. Raju", awa: "जइसे राजू / e.g. Raju", mai: "जेना राजू / e.g. Raju" },
+    stockAmount: { bho: "चाहीं त / optional", awa: "चाहा त / optional", mai: "चाही त / optional" },
+    stockNote: { bho: "चाहीं त / optional", awa: "चाहा त / optional", mai: "चाही त / optional" }
+  };
+  for (const k of Object.keys(EXTRA_PH_BU)) { if (PLACEHOLDERS[k]) Object.assign(PLACEHOLDERS[k], EXTRA_PH_BU[k]); }
 
   /** Re-label the static page (Tamil originals stay in data-ta0 / data-en0). */
   function applyStaticLang() {
     const l = curLang();
     document.documentElement.lang = l;
-    document.body.classList.remove("lang-ta", "lang-en", "lang-hi", "lang-mr");
+    document.body.classList.remove("lang-ta", "lang-en", "lang-hi", "lang-mr", "lang-gu", "lang-raj", "lang-bho", "lang-awa", "lang-mai", "lang-te", "lang-kn", "lang-ml", "lang-bn");
     document.body.classList.add("lang-" + l);
     document.querySelectorAll(".bi").forEach((el) => {
       if (el.hasAttribute("data-dyn")) return;

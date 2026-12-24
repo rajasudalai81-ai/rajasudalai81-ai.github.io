@@ -3872,6 +3872,96 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(appT.includes("if (open(\"upiFolderSheet\"))") && appT.includes("if (ev.key === \"Escape\"") && appT.includes("if (open(\"staffCalSheet\"))"), "audit: Back button overlays and Escape handler present");
 }
 
+
+// ── v21: 6 new Indian languages (gu, raj, te, kn, ml, bn), UPI hardening & animations ──
+{
+  const fs = require("fs"); const path = require("path");
+  const LA = require("../logic.js");
+  const I18N = require("../i18n.js");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const appT = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const NEW_LANGS = ["gu", "raj", "te", "kn", "ml", "bn"];
+  // VOICE_LANG / speechLangFor
+  assertEqual(LA.speechLangFor("gu"), "gu-IN", "v21: speechLangFor gu");
+  assertEqual(LA.speechLangFor("raj"), "hi-IN", "v21: speechLangFor raj fallback hi-IN");
+  assertEqual(LA.speechLangFor("te"), "te-IN", "v21: speechLangFor te");
+  assertEqual(LA.speechLangFor("kn"), "kn-IN", "v21: speechLangFor kn");
+  assertEqual(LA.speechLangFor("ml"), "ml-IN", "v21: speechLangFor ml");
+  assertEqual(LA.speechLangFor("bn"), "bn-IN", "v21: speechLangFor bn");
+  // Regional digits in normalizeDigits & parseUpiAmount
+  assertEqual(LA.parseUpiAmount("૧૨૩").value, 123, "v21: Gujarati digits normalized");
+  assertEqual(LA.parseUpiAmount("౪౫౬").value, 456, "v21: Telugu digits normalized");
+  assertEqual(LA.parseUpiAmount("೭೮೯").value, 789, "v21: Kannada digits normalized");
+  assertEqual(LA.parseUpiAmount("൧൨൦").value, 120, "v21: Malayalam digits normalized");
+  assertEqual(LA.parseUpiAmount("৩৫০").value, 350, "v21: Bengali digits normalized");
+  assertEqual(LA.parseUpiAmount("૧,૨૫૦.૫૦").value, 1250.5, "v21: parseUpiAmount reads Gujarati digits");
+  assertEqual(LA.parseUpiAmount("৩৫০").value, 350, "v21: parseUpiAmount reads Bengali digits");
+  assertEqual(LA.parseUpiAmount("൧൨൦").value, 120, "v21: parseUpiAmount reads Malayalam digits");
+  // UPI hardening: non-finite values rejected safely
+  assertEqual(LA.upiDifference(500, Infinity).status, "none", "v21: upiDifference rejects Infinity actual");
+  assertEqual(LA.upiDifference(Infinity, 500).status, "extra", "v21: upiDifference handles Infinity expected as 0");
+  assertEqual(LA.buildSplitPlan({ cash: Infinity, upi: 100 }).total, 100, "v21: buildSplitPlan ignores Infinity cash");
+  assertEqual(LA.buildSplitPlan({ cash: "૫૦", upi: "৩৫" }).total, 85, "v21: buildSplitPlan reads Gujarati and Bengali digits");
+  // Voice slang parsing across new Indian languages
+  assertEqual(LA.parseCommand("ચા 50 આવક").entries[0].type, "income", "v21: Gujarati income slang");
+  assertEqual(LA.parseCommand("દૂધ 40 ખર્ચ").entries[0].type, "expense", "v21: Gujarati expense slang");
+  assertEqual(LA.parseCommand("चाय 60 आयो").entries[0].type, "income", "v21: Rajasthani income slang");
+  assertEqual(LA.parseCommand("టీ 45 వచ్చింది").entries[0].type, "income", "v21: Telugu income slang");
+  assertEqual(LA.parseCommand("ಹಾಲು 30 ಖರ್ಚು").entries[0].type, "expense", "v21: Kannada expense slang");
+  assertEqual(LA.parseCommand("ചായ 20 വന്നു").entries[0].type, "income", "v21: Malayalam income slang");
+  assertEqual(LA.parseCommand("চা 35 বিক্রি").entries[0].type, "income", "v21: Bengali income slang");
+  // Credit / UPI / Cash slang regexes via parseCommand
+  assertEqual(LA.parseCommand("రమేష్ 100 అప్పు").first.payMode, "credit", "v21: Telugu credit slang");
+  assertEqual(LA.parseCommand("ಚಹಾ 50 ಯುಪಿಐ").entries[0].payMode, "upi", "v21: Kannada UPI slang");
+  assertEqual(LA.parseCommand("চা 40 নগদ বিক্রি").entries[0].payMode, "cash", "v21: Bengali cash slang");
+  // ITEM_NAMES & UNIT_NAMES across all 6 new languages
+  for (const lg of NEW_LANGS) {
+    assert(LA.itemLabel("டீ", lg) && LA.itemLabel("டீ", lg) !== "டீ", "v21: itemLabel Tea for " + lg);
+    assert(LA.unitLabel("கிலோ", lg) && LA.unitLabel("கிலோ", lg) !== "கிலோ", "v21: unitLabel kg for " + lg);
+    const dictCount = Object.keys(I18N.DICT).filter((k) => I18N.DICT[k] && I18N.DICT[k][lg]).length;
+    assert(dictCount >= 150, "v21: i18n DICT coverage >= 150 for " + lg + " (got " + dictCount + ")");
+  }
+  // All 10 language buttons exist in all 4 language pickers
+  for (const attr of ["data-pinlang", "data-quicklang", "data-setlang", "data-firstlang"]) {
+    for (const lg of ["ta", "en", "hi", "mr", ...NEW_LANGS]) {
+      assert(htmlT.includes(attr + '="' + lg + '"'), "v21: picker " + attr + " has " + lg);
+    }
+  }
+  // renderUpiCheck includes kadanUpi & animation keyframes + reduced motion
+  assert(appT.includes("kadanUpi") && htmlT.includes('id="upiCheckKadan"'), "v21: UPI check includes credit repayments via UPI");
+  assert(htmlT.includes("sheetSpringIn") && htmlT.includes("tabPop") && htmlT.includes("pillPop") && htmlT.includes("qrSheen"), "v21: smooth button/sheet/tab animations present");
+  assert(htmlT.includes("prefers-reduced-motion: reduce") && htmlT.includes("#btnHomeQr::after"), "v21: animations respect prefers-reduced-motion");
+}
+
+
+// ── v21.1: Bihar & UP languages (Bhojpuri, Awadhi, Maithili) ──
+{
+  const fs = require("fs"); const path = require("path");
+  const LA = require("../logic.js");
+  const I18N = require("../i18n.js");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const BU = ["bho", "awa", "mai"];
+  for (const lg of BU) {
+    assertEqual(LA.speechLangFor(lg), "hi-IN", "v21.1: speechLangFor " + lg + " fallback hi-IN");
+    assert(LA.itemLabel("டீ", lg) && LA.itemLabel("டீ", lg) !== "டீ", "v21.1: itemLabel Tea for " + lg);
+    assert(LA.unitLabel("கிலோ", lg) && LA.unitLabel("கிலோ", lg) !== "கிலோ", "v21.1: unitLabel kg for " + lg);
+    const cnt = Object.keys(I18N.DICT).filter((k) => I18N.DICT[k] && I18N.DICT[k][lg]).length;
+    assert(cnt >= 150, "v21.1: i18n DICT coverage >= 150 for " + lg + " (got " + cnt + ")");
+    for (const attr of ["data-pinlang", "data-quicklang", "data-setlang", "data-firstlang"]) {
+      assert(htmlT.includes(attr + '="' + lg + '"'), "v21.1: picker " + attr + " has " + lg);
+    }
+  }
+  assertEqual(LA.parseCommand("चाय 40 आइल").entries[0].type, "income", "v21.1: Bhojpuri income slang");
+  assertEqual(LA.parseCommand("दूध 30 खर्चा भइल").entries[0].type, "expense", "v21.1: Bhojpuri expense slang");
+  assertEqual(LA.parseCommand("चाय 50 आवा").entries[0].type, "income", "v21.1: Awadhi income slang");
+  assertEqual(LA.parseCommand("दूध 40 दीन्ह").entries[0].type, "expense", "v21.1: Awadhi expense slang");
+  assertEqual(LA.parseCommand("चाह 25 एलै").entries[0].type, "income", "v21.1: Maithili income slang");
+  assertEqual(LA.parseCommand("दूध 35 देलहुँ").entries[0].type, "expense", "v21.1: Maithili expense slang");
+  assertEqual(LA.parseCommand("चाय 50 रोकड़ आइल").entries[0].payMode, "cash", "v21.1: Bihar/UP cash slang (rokad)");
+  assertEqual(LA.parseCommand("रमेश 100 बाकी बा").first.payMode, "credit", "v21.1: Bhojpuri credit slang");
+  assert(htmlT.includes("body.lang-hi, body.lang-mr, body.lang-raj, body.lang-bho, body.lang-awa, body.lang-mai"), "v21.1: Devanagari font stack covers bho/awa/mai");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
