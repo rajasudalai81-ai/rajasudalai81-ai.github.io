@@ -23,7 +23,7 @@
    */
   const I18N = window.KadaiI18n || { DICT: {} };
   const PAIRS = new Map();
-  const LANGS = ["ta", "en", "hi", "mr"];
+  const LANGS = ["ta", "en", "hi", "mr", "gu", "raj", "bho", "awa", "mai", "te", "kn", "ml", "bn"];
   function curLang() {
     const l = state && state.settings && state.settings.lang;
     return LANGS.indexOf(l) !== -1 ? l : "ta";
@@ -299,7 +299,7 @@
 
   function normalizeVoiceLang(v, lang) {
     if (v === "tanglish") return "en-IN";
-    if (["ta-IN", "en-IN", "hi-IN", "mr-IN"].indexOf(v) !== -1) return v;
+    if (["ta-IN", "en-IN", "hi-IN", "mr-IN", "gu-IN", "te-IN", "kn-IN", "ml-IN", "bn-IN"].indexOf(v) !== -1) return v;
     return L.speechLangFor(lang || "ta");
   }
 
@@ -369,6 +369,7 @@
       if (!ok) { try { toast(S("⚠️ சேமிக்க முடியவில்லை — நினைவு நிரம்பியது! காப்பு எடுங்கள்", "⚠️ Could not save — storage full! Back up now"), { ms: 6000 }); } catch (e3) { /* ignore */ } }
     }
     updateStorageInfo(es, ss);
+    try { idbMirrorSave(es, ss); } catch (e) { /* optional mirror */ }
     if (typeof renderBanners === "function") { try { renderBanners(); } catch (e) { /* ignore */ } }
     // v18: cloud queue — only when a Firebase config exists (null by default = nothing happens)
     try {
@@ -597,7 +598,7 @@
       });
     } catch (e) { /* ignore */ }
   }
-  const TTS_LANG = { ta: "ta-IN", hi: "hi-IN", mr: "mr-IN", en: "en-IN" };
+  const TTS_LANG = { ta: "ta-IN", hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", raj: "hi-IN", bho: "hi-IN", awa: "hi-IN", mai: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN", bn: "bn-IN", en: "en-IN" };
   /** say a short line in the current language; skipped silently when the phone has no speech / no voice for it */
   function speak(text) {
     state.lastSpoken = text;
@@ -622,15 +623,17 @@
     const item = itemName(e.item) || "";
     const q = e.qty != null && e.unitPrice != null && Number(e.qty) > 0 ? " " + e.qty : "";
     const amt = L.roundMoney(Math.abs(Number(e.amount) || 0));
-    const rs = { ta: "ரூபாய்", hi: "रुपये", mr: "रुपये", en: "rupees" }[l] || "rupees";
-    const ex = { ta: "செலவு", hi: "खर्च", mr: "खर्च", en: "Expense" }[l] || "Expense";
+    const rs = { ta: "ரூபாய்", hi: "रुपये", mr: "रुपये", gu: "રૂપિયા", raj: "रुपया", te: "రూపాయలు", kn: "ರೂಪಾಯಿ", ml: "രൂപ", bn: "টাকা", bho: "रुपया", awa: "रुपया", mai: "रुपया", en: "rupees" }[l] || "rupees";
+    const ex = { ta: "செலவு", hi: "खर्च", mr: "खर्च", gu: "ખર્ચ", raj: "खर्चो", te: "ఖర్చు", kn: "ಖರ್ಚು", ml: "ചെലവ്", bn: "খরচ", bho: "खर्च", awa: "खर्च", mai: "खर्च", en: "Expense" }[l] || "Expense";
     const who = String(e.customerName || "").trim();
     if (who && e.category === "received-from") {
-      const got = { ta: "வந்தது", hi: "मिला", mr: "मिळाले", en: "received" }[l] || "received";
+      const got = { ta: "வந்தது", hi: "मिला", mr: "मिळाले", gu: "મળ્યા", raj: "मिल्या", te: "వచ్చింది", kn: "ಬಂದಿದೆ", ml: "ലഭിച്ചു", bn: "পেয়েছি", bho: "मिलल", awa: "मिला", mai: "भेटल", en: "received" }[l] || "received";
       return who + ", " + amt + " " + rs + " " + got;
     }
     if (who && (L.payModeOf(e) === "credit" || e.category === "paid-to")) {
-      const cr = e.category === "paid-to" ? ({ ta: "கொடுத்தது", hi: "दिया", mr: "दिले", en: "paid" }[l] || "paid") : ({ ta: "கடன்", hi: "उधार", mr: "उधार", en: "credit" }[l] || "credit");
+      const cr = e.category === "paid-to"
+        ? ({ ta: "கொடுத்தது", hi: "दिया", mr: "दिले", gu: "આપ્યા", raj: "दिया", te: "ఇచ్చాను", kn: "ಕೊಟ್ಟೆ", ml: "കൊടുത്തു", bn: "দিলাম", bho: "देलीं", awa: "दीन्ह", mai: "देलहुँ", en: "paid" }[l] || "paid")
+        : ({ ta: "கடன்", hi: "उधार", mr: "उधार", gu: "ઉધાર", raj: "उधार", te: "అప్పు", kn: "ಸಾಲ", ml: "കടം", bn: "ধার", bho: "उधार", awa: "उधार", mai: "उधार", en: "credit" }[l] || "credit");
       return who + ", " + amt + " " + rs + " " + cr;
     }
     const base = (item + q).trim() + (item || q ? ", " : "") + amt + " " + rs;
@@ -846,7 +849,7 @@
     return { empty: false, value: L.parseTamilNumber(raw), raw };
   }
 
-  const DEFAULT_SHOP = { ta: DEFAULT_SHOP_TA, en: "Idli Dosa Tea Stall", hi: "इडली डोसा चाय दुकान", mr: "इडली डोसा चहा दुकान" };
+  const DEFAULT_SHOP = { ta: DEFAULT_SHOP_TA, en: "Idli Dosa Tea Stall", hi: "इडली डोसा चाय दुकान", mr: "इडली डोसा चहा दुकान", gu: "ઇડલી ઢોસા ચા દુકાન", raj: "इडली डोसा चाय दुकान", te: "ఇడ్లీ దోశ టీ దుకాణం", kn: "ಇಡ್ಲಿ ದೋಸೆ ಚಹಾ ಅಂಗಡಿ", ml: "ഇഡ്ഡലി ദോശ ചായ കട", bn: "ইডলি ডোসা চা দোকান", bho: "इडली डोसा चाय दुकान", awa: "इडली डोसा चाय दुकान", mai: "इडली डोसा चाह दोकान" };
   /** Any language's default name counts as "not typed by the user" (v8 fix: Hindi name stuck in Tamil mode). */
   function isDefaultShopName(n) {
     const t = String(n || "").trim();
@@ -3282,7 +3285,7 @@
   /* ---------- v10: backup reminder + one-tap share ---------- */
   function fmtDateTime(iso) {
     try {
-      const loc = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN" }[curLang()] || "en-IN";
+      const loc = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", raj: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN", bn: "bn-IN", bho: "hi-IN", awa: "hi-IN", mai: "hi-IN" }[curLang()] || "en-IN";
       return new Date(iso).toLocaleString(loc, { timeZone: "Asia/Calcutta", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
     } catch (e) { return String(iso); }
   }
@@ -3339,7 +3342,7 @@
     const el = document.getElementById("lastBackupLine");
     if (!el) return;
     const last = state.settings.lastBackup;
-    el.innerHTML = H("கடைசி காப்பு", "Last backup") + ": <strong>" + (last ? escapeHtml(fmtDateTime(last)) : escapeHtml(S("இன்னும் இல்லை", "never"))) + "</strong>";
+    el.innerHTML = '<span class="last-bk-inline"><span>' + H("கடைசி காப்பு", "Last backup") + ':</span> <strong>' + (last ? escapeHtml(fmtDateTime(last)) : escapeHtml(S("இன்னும் இல்லை", "never"))) + "</strong></span>";
   }
   /** v18.2: never more than one system banner on screen. Priority: app update > storage full > backup reminder > install offer. */
   function enforceOneBanner() {
@@ -3505,6 +3508,8 @@
       });
       const check = () => { try { reg.update().catch(() => { /* offline */ }); } catch (e) { /* ignore */ } checkBuildNow(); };
       document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+      window.addEventListener("online", () => { check(); syncInstallOrWebPill(); });
+      window.addEventListener("offline", () => { syncInstallOrWebPill(); });
       setInterval(check, 30 * 60 * 1000);
       setTimeout(checkBuildNow, 4000);
     }).catch(() => { /* the app works without it */ });
@@ -3615,8 +3620,19 @@
     const dtEl = document.getElementById("upiCheckDate");
     if (dtEl) dtEl.textContent = formatDateTa(d);
     const pay = L.paymentBreakdown(state.entries, d);
-    const exp = L.roundMoney ? L.roundMoney(pay.upi) : pay.upi;
+    const kadanUpi = (L.normalizeKadanPay ? L.normalizeKadanPay(state.settings.kadanPay) : []).reduce((s, p) => s + (p && p.method === "upi" && p.date === d ? (Number(p.amount) || 0) : 0), 0);
+    const exp = L.roundMoney ? L.roundMoney(pay.upi + kadanUpi) : (pay.upi + kadanUpi);
     expEl.textContent = formatMoney(exp);
+    const kLine = document.getElementById("upiCheckKadan");
+    if (kLine) {
+      if (kadanUpi > 0) {
+        kLine.hidden = false;
+        kLine.innerHTML = '<span>' + TL("+ கடனாகத் திரும்பிய UPI", "+ Credit repaid via UPI") + '</span><span>' + escapeHtml(formatMoney(kadanUpi)) + '</span>';
+      } else {
+        kLine.hidden = true;
+        kLine.innerHTML = "";
+      }
+    }
     const saved = (state.settings.upiChecks && state.settings.upiChecks[d] != null) ? state.settings.upiChecks[d] : "";
     setIfIdle("upiCheckActual", saved === "" ? "" : saved);
     const df = L.upiDifference(exp, saved);
@@ -4149,6 +4165,8 @@
     if (open("fastPad")) { closeFastPad(); return true; }
     if (open("searchSheet")) { closeSearch(); return true; }
     if (open("customSheet")) { closeCustom(); return true; }
+    if (open("bugReportSheet")) { closeBugReportSheet(); return true; }
+    if (open("waRemindSheet")) { closeWaRemindSheet(); return true; }
     if (open("netSheet")) { closeNetSheet(); return true; }
     if (open("staffCalSheet")) { closeStaffCal(); return true; }
     if (open("upiQrSheet")) { const q = document.getElementById("upiQrSheet"); if (q) q.hidden = true; hideBackdropIfFree(); return true; }
@@ -4427,6 +4445,14 @@
       <div><strong>${esc(String(st.pct))}%</strong> — ${esc(mb(st.bytes))} / ${esc(mb(st.limit))}</div>
       <div class="help">${state.entries.length} ${esc(S("பதிவுகள்", "entries"))} · ${(state.settings.auditLog || []).length} ${esc(S("திருத்த வரலாறு", "edit-log lines"))} · ${(state.settings.stockMoves || []).length} ${esc(S("இருப்பு நகர்வுகள்", "stock moves"))}</div>
       ${st.level !== "ok" ? `<div class="help" style="color:var(--t-9B1C1C)">${H("நினைவு நிரம்பப்போகிறது — காப்பு எடுத்து பழைய மாதங்களை ஒதுக்கி வைங்கள்.", "Storage is getting full — back up, then archive the old months.")}</div>` : ""}
+      ${(() => {
+        const cap = L.estimateRetentionCapacity ? L.estimateRetentionCapacity(state.entries.length, st.bytes, st.limit, 500) : null;
+        if (!cap) return "";
+        const idbTxt = state.idbOk ? S("IndexedDB பாதுகாப்பு நகல்: தயார் ✓", "IndexedDB mirror: Ready ✓") : S("IndexedDB: ஆதரவில்லை", "IndexedDB: Not active");
+        const qTxt = state.storageQuotaMb ? " · Browser quota ~" + state.storageQuotaMb + " MB" : "";
+        return '<div class="help" style="margin-top:4px">' + esc(idbTxt + qTxt) + '</div>'
+          + '<div class="help">' + esc(S("90 நாள் இலக்கு: ஒரு நாளைக்கு 500 பதிவுகள் (~45,000). பழைய பதிவுகள் தானாக அழியாது.", "90-day goal: 500 entries/day (~45,000). Old entries are NEVER auto-deleted.")) + (cap.needsIdbOrCloud ? " " + esc(S("localStorage-ல் பாதுகாப்பாக ~" + cap.lsSafeEntries + " பதிவுகள். 90 நாள் முழுக்க cloud backup / archive சிறந்தது.", "localStorage holds ~" + cap.lsSafeEntries + " safely — back up regularly for 90 days.")) : "") + '</div>';
+      })()}
       ${state.settings.lastArchive ? `<div class="help">${esc(S("கடைசிக் காப்பகம்", "Last archive"))}: ${esc(fmtDateTime(state.settings.lastArchive.at))} (${esc(String(state.settings.lastArchive.count))} ${esc(S("பதிவுகள்", "entries"))})</div>` : ""}`;
     const sel = document.getElementById("archMonths");
     if (sel && !sel.options.length) {
@@ -6075,7 +6101,8 @@
         const body = `<div class="modal-q">${H("WhatsApp-ல் பகிர்", "Share on WhatsApp")}</div>`
           + `<div class="modal-warn">${escapeHtml(S("இன்றைய சுருக்கத்தை அனுப்பலாம் (வாடிக்கையாளர் பெயர், கடன் பாக்கி இருக்கும்) அல்லது முழு காப்பு கோப்பைப் பகிரலாம்.", "Send today's summary (includes customer names & credit dues) or share the full backup file."))}</div>`;
         openDlg(body, [
-          { html: "📊 " + H("இன்றைய சுருக்கம்", "Today's summary"), cls: "ok", fn: () => shareWhatsApp() },
+          { html: "📊 " + H("இன்றைய சுருக்கம்", "Today's summary"), cls: "ok", fn: () => { try { shareWhatsApp(); logWaRemind("opened", "summary"); } catch (err) { logWaRemind("failed", "summary"); } } },
+          { html: "⏰ " + H("WhatsApp நினைவூட்டல்", "WhatsApp reminder"), cls: "ghost", fn: () => openWaRemindSheet() },
           { html: "💾 " + H("முழு காப்பு கோப்பு", "Full backup file"), cls: "ghost", fn: () => backupNow("share") },
           { html: H("வேண்டாம்", "Cancel"), cls: "ghost", cancel: true }
         ], { stack: true });
@@ -6225,7 +6252,7 @@
     const ci = document.getElementById("setShowItems");
     if (ci) ci.checked = state.settings.showItems === true;
     const g = document.getElementById("langQuickGlyph");
-    if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म" })[curLang()] || "அ";
+    if (g) g.textContent = ({ ta: "அ", en: "A", hi: "अ", mr: "म", gu: "ગ", raj: "रा", te: "త", kn: "ಕ", ml: "മ", bn: "ব", bho: "भो", awa: "अव", mai: "मै" })[curLang()] || "அ";
     const nm = document.getElementById("navMore");
     if (nm) nm.classList.toggle("on", on && (state.tab === "Summary" || state.tab === "Shop"));
     renderMoreBadges();
@@ -6299,7 +6326,7 @@
     return m ? Number(m[1]) : box.querySelectorAll(".ds-row").length;
   }
   function anyLayerOpen() {
-    return ["help", "pinModal", "dlg", "confirmCard", "modal", "sheet", "fastPad", "searchSheet", "customSheet", "netSheet", "staffCalSheet", "upiQrSheet", "upiFolderSheet", "settings", "pledger", "moreSheet", "langSheet", "colorSheet", "iosSheet", "profileSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
+    return ["help", "pinModal", "dlg", "confirmCard", "modal", "sheet", "fastPad", "searchSheet", "customSheet", "netSheet", "waRemindSheet", "bugReportSheet", "staffCalSheet", "upiQrSheet", "upiFolderSheet", "settings", "pledger", "moreSheet", "langSheet", "colorSheet", "iosSheet", "profileSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
   const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["staffCalSheet", () => closeStaffCal()], ["upiQrSheet", () => { const q = document.getElementById("upiQrSheet"); if (q) q.hidden = true; hideBackdropIfFree(); }], ["upiFolderSheet", () => closeUpiFolder()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
@@ -6358,8 +6385,8 @@
     if (LEGACY_DEFAULTS) return; // older test fixture keeps the old "இட்லி 5" hints
     const l = curLang();
     const first = (state.settings.menu || []).find((m) => String(m.nameTa || m.nameEn || "").trim());
-    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला" };
-    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या" };
+    const SAY = { ta: "சொல்லுங்க", en: "Say", hi: "बोलिए", mr: "बोला", gu: "બોલો", raj: "बोलो", te: "చెప్పండి", kn: "ಹೇಳಿ", ml: "പറയൂ", bn: "বলুন", bho: "बोलीं", awa: "बोला", mai: "बाजू" };
+    const NEUTRAL = { ta: "பொருள் + எண்ணிக்கை", en: "item name + quantity", hi: "सामान का नाम + गिनती", mr: "मालाचे नाव + संख्या", gu: "વસ્તુ + સંખ્યા", raj: "सामान + गिनती", te: "వస్తువు + సంఖ్య", kn: "ವಸ್ತು + ಸಂಖ್ಯೆ", ml: "സാധനം + എണ്ണം", bn: "জিনিস + সংখ্যা", bho: "सामान + गिनती", awa: "सामान + गिनती", mai: "सामान + संख्या" };
     const loc = first ? itemHintName(first, l) + " 2" : NEUTRAL[l] || NEUTRAL.en;
     const enTxt = first ? (first.nameEn || first.nameTa) + " 2" : NEUTRAL.en;
     const hint = document.getElementById("micHint");
@@ -6371,7 +6398,7 @@
     }
     const q = document.getElementById("quickEntry");
     if (q) {
-      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल" };
+      const ITEM = { ta: "பொருள்", en: "item", hi: "सामान", mr: "माल", gu: "વસ્તુ", raj: "सामान", te: "వస్తువు", kn: "ವಸ್ತು", ml: "സാധനം", bn: "জিনিস", bho: "सामान", awa: "सामान", mai: "सामान" };
       const ex = first ? loc + " · 50" : (ITEM[l] || "item") + " 2 · 50";
       const exEn = first ? enTxt + " · 50" : "item 2 · 50";
       q.setAttribute("placeholder", l === "en" ? (first ? ex : "item name + quantity · 50") : ex + " / " + exEn);
@@ -7129,7 +7156,8 @@
       if (clrEl) clrEl.hidden = !hasCustomImg;
       if (svgEl) svgEl.hidden = hasCustomImg;
       const pa = idEl ? idEl.value.trim() : "";
-      const am = amtEl ? (Number(amtEl.value) || 0) : 0;
+      const amParsed = amtEl && L.parseUpiAmount ? L.parseUpiAmount(amtEl.value) : null;
+      const am = amParsed ? (amParsed.ok && !amParsed.empty ? amParsed.value : 0) : (amtEl && Number.isFinite(Number(amtEl.value)) && Number(amtEl.value) > 0 ? Number(amtEl.value) : 0);
       const uri = L.buildUpiUri ? L.buildUpiUri(pa, shopTitle(), am) : "";
       const svgHtml = uri && L.qrSvg ? L.qrSvg(uri) : "";
       if (svgEl && !hasCustomImg) svgEl.innerHTML = svgHtml;
@@ -7392,10 +7420,367 @@
       toast(S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
     });
     syncBackupRemindUI();
+    try { bindV22Features(); } catch (e) { captureErr("BOOT", e && e.message); }
     setInterval(() => {
       if (!document.hidden && /^\d{2}:\d{2}$/.test(String(state.settings.backupRemindTime || ""))) renderBanners();
     }, 60000);
   }
+  /* =====================================================================
+   * v22: Global error ring buffer, IndexedDB mirror, Install/Open-Web,
+   *      WhatsApp Reminder Scheduler & Delivery Log, Voice/Text Bug Report
+   * ===================================================================== */
+  const KADAI_ERR_LOGS = [];
+  const KADAI_WEB_URL = "https://galla.rajalabs.in/";
+  let bugShotFile = null;
+  function captureErr(kind, msg) {
+    try {
+      const line = "[" + new Date().toISOString().slice(11, 19) + " " + kind + "] " + String(msg || "").slice(0, 200);
+      KADAI_ERR_LOGS.push(line);
+      if (KADAI_ERR_LOGS.length > 15) KADAI_ERR_LOGS.shift();
+    } catch (e) { /* ignore */ }
+  }
+  try {
+    window.addEventListener("error", (ev) => captureErr("ERR", (ev && ev.message) || "runtime error"));
+    window.addEventListener("unhandledrejection", (ev) => captureErr("PROMISE", (ev && ev.reason && (ev.reason.message || ev.reason)) || "rejected"));
+  } catch (e) { /* ignore */ }
+
+  let _idbHandle = null;
+  function idbOpen() {
+    if (_idbHandle) return Promise.resolve(_idbHandle);
+    if (typeof indexedDB === "undefined") return Promise.reject(new Error("no idb"));
+    return new Promise((resolve, reject) => {
+      try {
+        const req = indexedDB.open("kadai-idb-v1", 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("mirror")) db.createObjectStore("mirror");
+        };
+        req.onsuccess = () => { _idbHandle = req.result; state.idbOk = true; resolve(_idbHandle); };
+        req.onerror = () => reject(req.error || new Error("idb err"));
+      } catch (e) { reject(e); }
+    });
+  }
+  function idbMirrorSave(es, ss) {
+    if (DEMO) return;
+    idbOpen().then((db) => {
+      const tx = db.transaction("mirror", "readwrite");
+      const st = tx.objectStore("mirror");
+      st.put({ at: Date.now(), entries: es, settings: ss }, "latest");
+    }).catch(() => { /* optional mirror */ });
+    if (navigator.storage && navigator.storage.estimate && !state.storageQuotaChecked) {
+      state.storageQuotaChecked = true;
+      navigator.storage.estimate().then((est) => {
+        if (est && est.quota) state.storageQuotaMb = Math.round(est.quota / (1024 * 1024));
+      }).catch(() => { /* ignore */ });
+    }
+  }
+
+  function openWebVersion() {
+    const base = /^https?:$/.test(location.protocol) ? (location.origin + location.pathname) : KADAI_WEB_URL;
+    const url = (base.includes("galla.rajalabs.in") ? base : KADAI_WEB_URL) + "?from=pwa";
+    try {
+      const w = window.open(url, "_blank", "noopener");
+      if (!w) location.href = url;
+    } catch (e) { location.href = url; }
+    toast(S("வெப் பதிப்பு திறக்கப்படுகிறது…", "Opening web version…"));
+  }
+  function syncInstallOrWebPill() {
+    const btn = document.getElementById("btnInstallOrWeb");
+    const txt = document.getElementById("pwaChipTxt");
+    const dot = document.getElementById("waRemindDot");
+    if (btn && txt) {
+      const standalone = isStandalone();
+      btn.classList.toggle("is-web", standalone);
+      if (standalone) {
+        txt.textContent = P("வெப்", "Web");
+        btn.setAttribute("aria-label", S("வெப் பதிப்பைத் திற", "Open Web Version"));
+      } else {
+        txt.textContent = P("நிறுவு", "Install");
+        btn.setAttribute("aria-label", S("App-ஆ போடு", "Install App"));
+      }
+    }
+    if (dot) {
+      const tm = String(state.settings.backupRemindTime || "").trim();
+      const due = typeof dailyBackupRemindDue === "function" && dailyBackupRemindDue();
+      dot.hidden = !tm;
+      dot.classList.toggle("pending", !!due);
+    }
+  }
+  function triggerInstallOrWeb() {
+    try {
+      if (isStandalone()) { openWebVersion(); return; }
+      if (state.installEvt) { installAction(); return; }
+      if (state.iosInstall) { openIosSheet(); return; }
+      openDlg(
+        '<div class="modal-q">' + H("App-ஆ போடு (Chrome)", "Install App (Chrome)") + '</div>' +
+        '<div class="modal-warn">' + escapeHtml(S(
+          "Chrome மேலே வலதுபுறம் உள்ள ⋮ (மூன்று புள்ளி) பட்டனைத் தட்டி → \"Install app\" / \"Add to Home screen\" தேர்வு செய்யவும். நிறுவிய பிறகு இணையம் இல்லாமலும் 100% வேலை செய்யும்!",
+          "Tap the ⋮ menu in Chrome (top right) → \"Install app\" or \"Add to Home screen\". Once installed, it works 100% offline!"
+        )) + '</div>',
+        [
+          { html: "🌐 " + H("வெப் பதிப்பு", "Open Web Version"), cls: "ghost", fn: () => openWebVersion() },
+          { html: H("சரி", "Got it"), cls: "ok", cancel: true }
+        ],
+        { stack: true }
+      );
+    } catch (e) {
+      captureErr("INSTALL", e && e.message);
+      toast(S("Chrome ⋮ → Install app தட்டுங்கள்", "Tap Chrome ⋮ → Install app"));
+    }
+  }
+  function checkUpdateManual() {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      toast(S("இப்போது ஆஃப்லைனில் உள்ளீர்கள் — இணையம் வந்ததும் தானாக புதுப்பிப்பு பார்க்கும்.", "You are offline — updates check automatically when online."));
+      return;
+    }
+    if (state.swReg && state.swReg.update) {
+      try { state.swReg.update().catch(() => {}); } catch (e) { /* ignore */ }
+    }
+    checkBuildNow();
+    toast(S("புதிய பதிப்பு உள்ளதா என்று பார்க்கப்படுகிறது…", "Checking for updates…"));
+  }
+
+  function logWaRemind(status, note) {
+    if (!L.appendWaRemindLog) return;
+    state.settings.waRemindLog = L.appendWaRemindLog(state.settings.waRemindLog, {
+      date: L.todayISO(),
+      time: String(state.settings.backupRemindTime || ""),
+      status,
+      note: note || ""
+    });
+    saveStore();
+    renderWaRemindSheet();
+    syncInstallOrWebPill();
+  }
+  function renderWaRemindSheet() {
+    const val = /^\d{2}:\d{2}$/.test(String(state.settings.backupRemindTime || "")) ? String(state.settings.backupRemindTime) : "";
+    const cb = document.getElementById("waRemindConsent");
+    if (cb) cb.checked = !!state.settings.waRemindConsent;
+    const ti = document.getElementById("waSheetCustomTime");
+    if (ti) ti.value = val;
+    document.querySelectorAll("#waSheetChips [data-watime]").forEach((b) => {
+      const on = b.getAttribute("data-watime") === val;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    const prev = document.getElementById("waRemindPreview");
+    if (prev && L.waBackupSummary) {
+      prev.textContent = L.waBackupSummary(state.entries, state.settings, state.date);
+    }
+    const logBox = document.getElementById("waRemindLogBox");
+    if (logBox) {
+      const rows = (Array.isArray(state.settings.waRemindLog) ? state.settings.waRemindLog : []).slice().reverse().slice(0, 8);
+      if (!rows.length) {
+        logBox.innerHTML = '<div class="help">' + escapeHtml(S("இன்னும் பதிவு இல்லை", "No reminder logs yet")) + '</div>';
+      } else {
+        logBox.innerHTML = rows.map((r) => '<div class="v22-log-row"><span>' + escapeHtml(r.date + (r.time ? " " + r.time : "")) + '</span><strong>' + escapeHtml(r.status.toUpperCase()) + '</strong></div>').join("");
+      }
+    }
+  }
+  function openWaRemindSheet() {
+    renderWaRemindSheet();
+    const el = document.getElementById("waRemindSheet");
+    if (el) el.hidden = false;
+    const bd = document.getElementById("backdrop");
+    if (bd) bd.hidden = false;
+  }
+  function closeWaRemindSheet() {
+    const el = document.getElementById("waRemindSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+
+  function activeScreenName() {
+    const ids = ["settings", "upiQrSheet", "upiFolderSheet", "waRemindSheet", "netSheet", "customSheet", "fastPad", "searchSheet", "staffCalSheet", "pledger"];
+    for (const id of ids) { const e = document.getElementById(id); if (e && !e.hidden) return id; }
+    return document.body.classList.contains("simple") ? "simple-home" : "full-home";
+  }
+  function buildBugReportPayload() {
+    const txt = (document.getElementById("bugText") || {}).value || "";
+    return L.makeBugReportRecord({
+      text: txt,
+      screen: activeScreenName(),
+      build: String(window.KADAI_BUILD || "dev"),
+      lang: curLang(),
+      online: typeof navigator === "undefined" || navigator.onLine !== false,
+      standalone: isStandalone(),
+      storagePct: state.storage ? state.storage.pct : 0,
+      entryCount: (state.entries || []).length,
+      hasScreenshot: !!bugShotFile,
+      device: typeof navigator !== "undefined" ? navigator.userAgent : "",
+      errorLogs: KADAI_ERR_LOGS
+    });
+  }
+  function formatBugText(rec) {
+    return [
+      "Galla Bug Report",
+      "Category: " + rec.categoryLabel + " (" + rec.severity + ")",
+      "Build: " + rec.build + " | Lang: " + rec.lang + " | Mode: " + (rec.standalone ? "PWA" : "Web"),
+      "Screen: " + rec.screen + " | Online: " + (rec.online ? "Yes" : "No"),
+      "Storage: " + rec.storagePct + "% | Entries: " + rec.entryCount,
+      "Issue: " + (rec.text || "(no text)"),
+      rec.errorLogs.length ? "Errors: " + rec.errorLogs.join(" | ") : "Errors: none"
+    ].join("\n");
+  }
+  function renderBugReportUI() {
+    const rec = buildBugReportPayload();
+    const badge = document.getElementById("bugCatBadge");
+    if (badge) badge.textContent = rec.categoryLabel;
+    const diag = document.getElementById("bugDiagBox");
+    if (diag) diag.textContent = formatBugText(rec);
+    const listBox = document.getElementById("bugSavedList");
+    if (listBox) {
+      const saved = (Array.isArray(state.settings.bugReports) ? state.settings.bugReports : []).slice().reverse().slice(0, 5);
+      listBox.innerHTML = saved.length
+        ? saved.map((r) => '<div class="v22-log-row"><span>' + escapeHtml((r.categoryLabel || "Other") + ": " + String(r.text || "").slice(0, 32)) + '</span><strong>' + escapeHtml(r.status || "saved") + '</strong></div>').join("")
+        : "";
+    }
+  }
+  function openBugReportSheet() {
+    renderBugReportUI();
+    const el = document.getElementById("bugReportSheet");
+    if (el) el.hidden = false;
+    const bd = document.getElementById("backdrop");
+    if (bd) bd.hidden = false;
+  }
+  function closeBugReportSheet() {
+    const el = document.getElementById("bugReportSheet");
+    if (el) el.hidden = true;
+    hideBackdropIfFree();
+  }
+  function saveBugReportLocally(status) {
+    const rec = buildBugReportPayload();
+    rec.status = status || rec.status;
+    const prev = Array.isArray(state.settings.bugReports) ? state.settings.bugReports : [];
+    state.settings.bugReports = prev.concat([rec]).slice(-20);
+    saveStore();
+    renderBugReportUI();
+    return rec;
+  }
+  function startBugVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { toast(S("இந்த உலாவியில் குரல் உள்ளீடு இல்லை", "Voice input not supported in this browser")); return; }
+    try {
+      const rec = new SR();
+      rec.lang = L.speechLangFor(curLang());
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+      toast(S("சிக்கலைப் பேசுங்கள்…", "Speak the problem…"));
+      rec.onresult = (ev) => {
+        const spoken = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+        const ta = document.getElementById("bugText");
+        if (ta && spoken) { ta.value = (ta.value ? ta.value + " " : "") + spoken; renderBugReportUI(); }
+      };
+      rec.onerror = () => toast(S("குரலைப் படிக்க முடியவில்லை", "Could not read voice"));
+      rec.start();
+    } catch (e) { toast(S("குரல் உள்ளீடு தொடங்கவில்லை", "Could not start mic")); }
+  }
+
+  var _v22Bound = false;
+  function bindV22Features() {
+    if (_v22Bound) return;
+    _v22Bound = true;
+    const on = (id, fn) => { const e = document.getElementById(id); if (e) e.addEventListener("click", fn); };
+    on("btnInstallOrWeb", triggerInstallOrWeb);
+    on("btnCheckUpdateNow", checkUpdateManual);
+    on("btnOpenWebNet", openWebVersion);
+    on("btnBugReport", openBugReportSheet);
+    on("closeBugReportSheet", closeBugReportSheet);
+    on("closeWaRemindSheet", closeWaRemindSheet);
+    on("btnBugVoice", startBugVoice);
+    const bt = document.getElementById("bugText");
+    if (bt) bt.addEventListener("input", renderBugReportUI);
+    const bs = document.getElementById("bugShotInput");
+    if (bs) bs.addEventListener("change", () => {
+      const f = bs.files && bs.files[0];
+      bugShotFile = f || null;
+      const pv = document.getElementById("bugShotPreview");
+      if (pv) {
+        if (f) {
+          const url = URL.createObjectURL(f);
+          pv.hidden = false;
+          pv.innerHTML = '<img src="' + url + '" alt="Screenshot preview"><span>' + escapeHtml(f.name) + '</span>';
+        } else { pv.hidden = true; pv.innerHTML = ""; }
+      }
+      renderBugReportUI();
+    });
+    on("btnBugCopy", () => {
+      const rec = saveBugReportLocally("copied");
+      const txt = formatBugText(rec);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => toast(S("நகலெடுக்கப்பட்டது ✓", "Report copied ✓"))).catch(() => toast(S("நகலெடுக்க முடியவில்லை", "Could not copy")));
+      } else { toast(S("நகலெடுக்க முடியவில்லை", "Could not copy")); }
+    });
+    on("btnBugDownload", () => {
+      const rec = saveBugReportLocally("downloaded");
+      downloadJson("galla-bug-report-" + L.todayISO() + ".json", rec);
+      toast(S("அறிக்கை பதிவிறக்கம் ✓", "Report downloaded ✓"));
+    });
+    on("btnBugSendWa", () => {
+      const rec = saveBugReportLocally(navigator.onLine === false ? "queued-offline" : "sent-wa");
+      const txt = formatBugText(rec);
+      if (bugShotFile && navigator.canShare && navigator.canShare({ files: [bugShotFile] })) {
+        navigator.share({ title: "Galla Bug Report", text: txt, files: [bugShotFile] }).catch(() => {
+          try { window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener"); } catch (e) { /* ignore */ }
+        });
+      } else {
+        try { window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener"); } catch (e) { /* ignore */ }
+      }
+      toast(navigator.onLine === false ? S("ஆஃப்லைனில் சேமிக்கப்பட்டது ✓", "Saved offline — send when online ✓") : S("WhatsApp திறக்கப்படுகிறது…", "Opening WhatsApp…"));
+    });
+
+    const wc = document.getElementById("waRemindConsent");
+    if (wc) wc.addEventListener("change", () => {
+      state.settings.waRemindConsent = !!wc.checked;
+      saveStore();
+    });
+    on("waSheetChips", (e) => {
+      const b = e.target.closest("[data-watime]"); if (!b) return;
+      const t = b.getAttribute("data-watime") || "";
+      if (t && !state.settings.waRemindConsent) {
+        toast(S("முதலில் சம்மதப் பெட்டியைத் தேர்ந்தெடுக்கவும்", "Please tick the consent box first"));
+        return;
+      }
+      state.settings.backupRemindTime = t;
+      state.settings.backupRemindDismissedDate = null;
+      saveStore();
+      syncBackupRemindUI();
+      renderWaRemindSheet();
+      renderBanners();
+      syncInstallOrWebPill();
+      toast(t ? S("WhatsApp நினைவூட்டல் அமைக்கப்பட்டது ✓", "WhatsApp reminder set ✓") : S("நினைவூட்டல் நிறுத்தப்பட்டது", "Reminder turned off"));
+    });
+    const wt = document.getElementById("waSheetCustomTime");
+    if (wt) wt.addEventListener("change", () => {
+      const v = String(wt.value || "").trim();
+      if (v && !state.settings.waRemindConsent) {
+        toast(S("முதலில் சம்மதப் பெட்டியைத் தேர்ந்தெடுக்கவும்", "Please tick the consent box first"));
+        wt.value = "";
+        return;
+      }
+      state.settings.backupRemindTime = /^\d{2}:\d{2}$/.test(v) ? v : "";
+      state.settings.backupRemindDismissedDate = null;
+      saveStore();
+      syncBackupRemindUI();
+      renderWaRemindSheet();
+      renderBanners();
+      syncInstallOrWebPill();
+    });
+    on("btnWaRemindSendNow", () => {
+      try {
+        const txt = L.waBackupSummary ? L.waBackupSummary(state.entries, state.settings, state.date) : "";
+        const w = window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+        logWaRemind(w ? "opened" : "blocked", "manual");
+      } catch (e) { logWaRemind("failed", "error"); }
+    });
+    on("btnWaRemindBackupNow", () => { backupNow("share"); logWaRemind("opened", "backup"); });
+    syncInstallOrWebPill();
+    setInterval(syncInstallOrWebPill, 60000);
+  }
+  if (typeof document !== "undefined" && document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => { try { bindV22Features(); syncInstallOrWebPill(); } catch (e) { /* ignore */ } });
+  }
+
 
   /* ---------- v20.0 custom-mic-ux: Mic size (sm/md/lg), Screen style (mic/dock), Text size, Default pay ---------- */
   function applyCustomPrefs() {
@@ -7475,13 +7860,26 @@
     stockAmount: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" },
     stockNote: { ta: "விருப்பம் / optional", en: "optional", hi: "चाहें तो / optional", mr: "हवे असल्यास / optional" }
   };
+  const EXTRA_PH = {"quickEntry":{"gu":"2 વસ્તુ 50 / 2 item 50","raj":"2 सामान 50 / 2 item 50","te":"2 వస్తువు 50 / 2 item 50","kn":"2 ವಸ್ತು 50 / 2 item 50","ml":"2 സാധനം 50 / 2 item 50","bn":"2 জিনিস 50 / 2 item 50"},"kEntry":{"gu":"રમેશ 50 ઉધાર / Ramesh 50 credit","raj":"रमेश 50 उधार / Ramesh 50 credit","te":"రమేష్ 50 అప్పు / Ramesh 50 credit","kn":"ರಮೇಶ್ 50 ಸಾಲ / Ramesh 50 credit","ml":"രമേശ് 50 കടം / Ramesh 50 credit","bn":"রমেশ 50 ধার / Ramesh 50 credit"},"fldItem":{"gu":"જેમ ચોખા, ખાંડ / e.g. rice, sugar","raj":"जैसे चावल, चीनी / e.g. rice, sugar","te":"ఉదా. బియ్యం, చక్కెర / e.g. rice, sugar","kn":"ಉದಾ. ಅಕ್ಕಿ, ಸಕ್ಕರೆ / e.g. rice, sugar","ml":"ഉദാ. അരി, പഞ്ചസാര / e.g. rice, sugar","bn":"যেমন চাল, চিনি / e.g. rice, sugar"},"fldCustomer":{"gu":"જેમ રમેશ / Ramesh","raj":"जैसे रमेश / Ramesh","te":"ఉదా. రమేష్ / Ramesh","kn":"ಉದಾ. ರಮೇಶ್ / Ramesh","ml":"ഉദാ. രമേശ് / Ramesh","bn":"যেমন রমেশ / Ramesh"},"staffName":{"gu":"જેમ રાજુ / e.g. Raju","raj":"जैसे राजू / e.g. Raju","te":"ఉదా. రాజు / e.g. Raju","kn":"ಉದಾ. ರಾಜು / e.g. Raju","ml":"ഉദാ. രാജു / e.g. Raju","bn":"যেমন রাজু / e.g. Raju"},"stockAmount":{"gu":"મરજિયાત / optional","raj":"चाहो तो / optional","te":"ఐచ్ఛికం / optional","kn":"ಐಚ್ಛಿಕ / optional","ml":"നിർബന്ധമില്ല / optional","bn":"ঐচ্ছিক / optional"},"stockNote":{"gu":"મરજિયાત / optional","raj":"चाहो तो / optional","te":"ఐచ్ఛికం / optional","kn":"ಐಚ್ಛಿಕ / optional","ml":"നിർബന്ധമില്ല / optional","bn":"ঐচ্ছিক / optional"}};
+  for (const k of Object.keys(EXTRA_PH)) { if (PLACEHOLDERS[k]) Object.assign(PLACEHOLDERS[k], EXTRA_PH[k]); }
+  const EXTRA_PH_BU = {
+    quickEntry: { bho: "2 सामान 50 / 2 item 50", awa: "2 सामान 50 / 2 item 50", mai: "2 सामान 50 / 2 item 50" },
+    kEntry: { bho: "रमेश 50 उधार / Ramesh 50 credit", awa: "रमेश 50 उधार / Ramesh 50 credit", mai: "रमेश 50 उधार / Ramesh 50 credit" },
+    fldItem: { bho: "जइसे चाउर, चीनी / e.g. rice, sugar", awa: "जइसे चाउर, चीनी / e.g. rice, sugar", mai: "जेना चाउर, चीनी / e.g. rice, sugar" },
+    fldCustomer: { bho: "जइसे रमेश / Ramesh", awa: "जइसे रमेश / Ramesh", mai: "जेना रमेश / Ramesh" },
+    staffName: { bho: "जइसे राजू / e.g. Raju", awa: "जइसे राजू / e.g. Raju", mai: "जेना राजू / e.g. Raju" },
+    stockAmount: { bho: "चाहीं त / optional", awa: "चाहा त / optional", mai: "चाही त / optional" },
+    stockNote: { bho: "चाहीं त / optional", awa: "चाहा त / optional", mai: "चाही त / optional" }
+  };
+  for (const k of Object.keys(EXTRA_PH_BU)) { if (PLACEHOLDERS[k]) Object.assign(PLACEHOLDERS[k], EXTRA_PH_BU[k]); }
 
   /** Re-label the static page (Tamil originals stay in data-ta0 / data-en0). */
   function applyStaticLang() {
     const l = curLang();
     document.documentElement.lang = l;
-    document.body.classList.remove("lang-ta", "lang-en", "lang-hi", "lang-mr");
+    document.body.classList.remove("lang-ta", "lang-en", "lang-hi", "lang-mr", "lang-gu", "lang-raj", "lang-bho", "lang-awa", "lang-mai", "lang-te", "lang-kn", "lang-ml", "lang-bn");
     document.body.classList.add("lang-" + l);
+    try { if (typeof syncInstallOrWebPill === "function") syncInstallOrWebPill(); } catch (e) { /* ignore */ }
     document.querySelectorAll(".bi").forEach((el) => {
       if (el.hasAttribute("data-dyn")) return;
       if (el.closest("#entryList, #kadanList, #eodCard, #weekCard, #monthCard, #topCard, #stockList, #staffList, #dayMarginBox, #marginList, #menuEditor, #confirmBody, #toastMsg, #liveBox, #menuGrid, #chips, #modalBody")) return;

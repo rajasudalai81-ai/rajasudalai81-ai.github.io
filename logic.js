@@ -394,7 +394,12 @@
   function normalizeDigits(str) {
     return String(str)
       .replace(/[௦-௯]/g, (ch) => TAMIL_DIGITS[ch] || ch)
-      .replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966));
+      .replace(/[०-९]/g, (ch) => String(ch.charCodeAt(0) - 0x0966))
+      .replace(/[\u0AE6-\u0AEF]/g, (ch) => String(ch.charCodeAt(0) - 0x0AE6))
+      .replace(/[\u0C66-\u0C6F]/g, (ch) => String(ch.charCodeAt(0) - 0x0C66))
+      .replace(/[\u0CE6-\u0CEF]/g, (ch) => String(ch.charCodeAt(0) - 0x0CE6))
+      .replace(/[\u0D66-\u0D6F]/g, (ch) => String(ch.charCodeAt(0) - 0x0D66))
+      .replace(/[\u09E6-\u09EF]/g, (ch) => String(ch.charCodeAt(0) - 0x09E6));
   }
 
   // Devanagari spelling variants: drop nukta, precomposed nukta letters -> base,
@@ -3045,7 +3050,23 @@
     "jama", "jodo", "jod", "daalo", "dalo", "daal do", "dal do", "aaya", "aya", "aayi", "aaye", "aae", "mila", "mili", "mile", "becha", "bika", "bikri",
     "जमा", "जोडो", "जोड", "डालो", "डाल दो", "डाल", "आया", "आई", "आए", "आये", "मिला", "मिली", "मिले", "बेचा", "बिका", "बिक्री",
     // Marathi
-    "टाका", "टाक", "आले", "आली", "आला", "मिळाले", "मिळाला", "विकले", "विक्री", "taka", "taak", "aale", "aala", "milale", "vikle", "vikri"
+    "टाका", "टाक", "आले", "आली", "आला", "मिळाले", "मिळाला", "विकले", "विक्री", "taka", "taak", "aale", "aala", "milale", "vikle", "vikri",
+    // Gujarati
+    "આવક", "મળ્યા", "મળ્યું", "વેચ્યું", "ઉમેરો", "નાખો", "જમા", "વેચાણ", "aavak", "malya", "malyu", "vechyu", "umero", "nakho", "vechan",
+    // Rajasthani / Marwari
+    "आयो", "आया", "आई", "मिल्यो", "मिल्या", "बेच्यो", "नाखो", "जोड़ो", "aayo", "milyo", "bechyo", "nakho", "roko",
+    // Telugu
+    "వచ్చింది", "వచ్చాయి", "అమ్మాను", "అమ్మకం", "కలుపు", "జమ", "ఆదాయం", "vachindi", "vachai", "ammanu", "ammakam", "kalupu", "aadayam",
+    // Kannada
+    "ಬಂತು", "ಬಂದಿದೆ", "ಮಾರಾಟ", "ಸೇರಿಸು", "ಜಮೆ", "ಆದಾಯ", "ಸಿಕ್ತು", "bantu", "bandide", "maarata", "serisu", "aadaaya", "siktu",
+    // Malayalam
+    "വന്നു", "കിട്ടി", "വിറ്റു", "വിൽപ്പന", "ചേർക്കുക", "വരവ്", "vannu", "kitti", "vittu", "vilpana", "varavu",
+    // Bengali
+    "এলো", "পেয়েছি", "বিক্রি", "জমা", "যোগ", "আয়", "ঢুকলো", "elo", "peyechi", "bikri", "joma", "jog", "aay", "dhuklo",
+    // Bhojpuri / Awadhi / Maithili (Bihar & UP)
+    "आइल", "आइ", "भइल", "मिलल", "बिकल", "बेचलीं", "डाल दिअ", "aail", "milal", "bikal", "bechli",
+    "आवा", "मिला", "बेचा", "बिक्री भवा", "aawa", "bhawa",
+    "एलै", "भेटल", "बिकेल", "बेचलहुँ", "elai", "bhetal", "bikel"
   ];
   const CMD_EXPENSE_WORDS = [
     // Tamil
@@ -3062,16 +3083,32 @@
     "खर्चा", "खर्च", "खर्चे", "घटाओ", "घटा दो", "गया", "गए", "गये", "गई", "दिया", "दिए", "दिये", "कम करो", "कम कर दो", "भरा", "चुकाया", "खरीदा",
     // Marathi
     "वजा", "वजा करा", "गेले", "गेला", "गेली", "दिले", "दिला", "दिली", "भरले", "घेतले", "खरेदी",
-    "vaja", "gele", "gela", "dile", "dila", "bharle", "ghetle", "kharedi"
+    "vaja", "gele", "gela", "dile", "dila", "bharle", "ghetle", "kharedi",
+    // Gujarati
+    "ખર્ચ", "ગયા", "આપ્યા", "આપ્યું", "લીધું", "ખરીદી", "બાદ", "ભર્યા", "kharch", "gaya", "aapya", "aapyu", "lidhu", "kharidi", "baad",
+    // Rajasthani / Marwari
+    "खर्चो", "गयो", "दियो", "खरीद्यो", "घटाओ", "काटो", "kharcho", "gayo", "diyo", "kharidyo", "kato",
+    // Telugu
+    "ఖర్చు", "ఇచ్చాను", "పోయింది", "కొన్నాను", "తీసేయి", "కట్టాను", "kharchu", "ichanu", "poyindi", "konnanu", "teeseyi",
+    // Kannada
+    "ಖರ್ಚು", "ಕೊಟ್ಟೆ", "ಹೋಯಿತು", "ಕೊಂಡೆ", "ಕಳೆ", "ಕಟ್ಟಿದೆ", "kharchu", "kotte", "hoyitu", "konde", "kale",
+    // Malayalam
+    "ചെലവ്", "കൊടുത്തു", "പോയി", "വാങ്ങി", "കുറയ്ക്കുക", "അടച്ചു", "chelavu", "koduthu", "poyi", "vaangi", "adachu",
+    // Bengali
+    "খরচ", "দিলাম", "গেল", "কিনলাম", "বাদ", "কাটো", "khoroch", "dilam", "gelo", "kinlam", "baad", "kato",
+    // Bhojpuri / Awadhi / Maithili (Bihar & UP)
+    "देलीं", "खर्चा भइल", "गइल", "कीनलीं", "घटाईं", "काटीं", "deli", "gail", "kinli",
+    "दीन्ह", "गवा", "खरीदा", "खर्च भवा", "deenh", "gawa",
+    "देलहुँ", "गेल", "किनलहुँ", "खर्च भेल", "delahun", "gel", "kinlahun"
   ];
   // Words that mean the amount was a discount / refund (old "minus adjustment" path).
   const CMD_ADJ_RE = /(?:discount|தள்ளுபடி|கழிவு|சரிகட்டு|refund|திருப்பம்|negative|adjustment|छूट|छुट|सूट|डिस्काउंट|chhoot|chhut)/i;
   // Credit: "kadan", "udhaar", "baaki" — or "write it in X's name" (likh do / எழுது).
-  const CMD_CREDIT_RE = /(?:\bcredit\b|கடன்|கடனா|kadan|udhari|udhaar|udhar|उधार|उधारी|उसने|पाक्की|பாக்கி|baaki|baki|बाकी|\blater\b|likh do|likh lo|likho|लिख दो|लिख लो|लिखो|लिहा|लिहून ठेवा|எழுது|எழுதிக்கோ|எழுதிடு|ezhuthu|ezhudhu|ezhuthiko|ezhudhiko|khate me|khaate me|खाते में|खात्यावर|khatyavar)/i;
-  const CMD_UPI_RE = /(?:\bupi\b|யூபிஐ|यूपीआई|gpay|g pay|phonepe|phone pe|फोनपे|फ़ोनपे|paytm|पेटीएम|google\s*pay|गूगल पे|\bonline\b|ऑनलाइन|ஆன்லைன்)/i;
+  const CMD_CREDIT_RE = /(?:\bcredit\b|கடன்|கடனா|kadan|udhari|udhaar|udhar|उधार|उधारी|उसने|पाक्की|பாக்கி|baaki|baki|बाकी|\blater\b|likh do|likh lo|likho|लिख दो|लिख लो|लिखो|लिहा|लिहून ठेवा|எழுது|எழுதிக்கோ|எழுதிடு|ezhuthu|ezhudhu|ezhuthiko|ezhudhiko|khate me|khaate me|खाते में|खात्यावर|khatyavar|ઉધાર|બાકી|ખાતામાં|અપુ|అప్పు|బాకీ|appu|ಸಾಲ|ಬಾಕಿ|saala|കടം|ബാക്കി|kadam|ধার|বাকি|dhaar|dhar|bakir|उधार लिख ल|उधार लिख ले|उधार लिख लिअ|बाकी बा|बाकी अहय|बाकी अछि|लिख लीं|लिख लिअ)/i;
+  const CMD_UPI_RE = /(?:\bupi\b|யூபிஐ|यूपीआई|gpay|g pay|phonepe|phone pe|फोनपे|फ़ोनपे|paytm|पेटीएम|google\s*pay|गूगल पे|\bonline\b|ऑनलाइन|ஆன்லைன்|યુપીઆઈ|ઓનલાઈન|యూపీఐ|ఆన్‌లైన్|ಯುಪಿಐ|ಆನ್‌ಲೈನ್|യുപിഐ|ഓൺലൈൻ|ইউপিআই|অনলাইন)/i;
   /** v19.4 preview 5: did the person say "cash" out loud / in the typed line? (then the entry stays Cash even when UPI is the default) */
   function saysCash(text) { return CMD_CASH_RE.test(String(text || "")); }
-  const CMD_CASH_RE = /(?:\bcash\b|கேஷ்|ரொக்கம்|नकद|नगद|कैश|रोख|\bnakad\b|\brokh\b)/i;
+  const CMD_CASH_RE = /(?:\bcash\b|கேஷ்|ரொக்கம்|नकद|नगद|कैश|रोख|\bnakad\b|\brokh\b|રોકડ|rokad|रोकड़|నగదు|nagadu|ನಗದು|nagadu|ക്യാഷ്|പണം|panam|নগদ|nogod|ক্যাশ|रोकड़|rokad|हथनगद)/i;
   const CMD_CURRENCY_AFTER_RE = /^\s*(?:ரூவா|ரூபாய்|ரூபா|ருபாய்|ரூ\.?|rupees?|rupaye|rupaiye|rupay|rupiya|rupya|ruva|ruwa|ruvaa|rs\.?|inr|₹|रुपये|रुपए|रुपया|रुपय|रूपये|रूपए|रु\.?|पैसे|paise|bucks)(?![A-Za-z])/i;
   const CMD_CURRENCY_BEFORE_RE = /(?:₹|(?:^|[^A-Za-z])rs\.?|(?:^|[^A-Za-z])inr|रु\.?|ரூ\.?)\s*$/i;
 
@@ -3160,6 +3197,10 @@
     "முன்பணம்": { en: "Advance", hi: "एडवांस", mr: "आगाऊ" }
   };
 
+  const ITEM_NAMES_EXTRA = {"இட்லி":{"gu":"ઇડલી","raj":"इडली","te":"ఇడ్లీ","kn":"ಇಡ್ಲಿ","ml":"ഇഡ്ഡലി","bn":"ইডলি"},"தோசை":{"gu":"ઢોસા","raj":"डोसा","te":"దోశ","kn":"ದೋಸೆ","ml":"ദോശ","bn":"ডোসা"},"மசாலா தோசை":{"gu":"મસાલા ઢોસા","raj":"मसाला डोसा","te":"మసాలా దోశ","kn":"ಮಸಾಲಾ ದೋಸೆ","ml":"മസാല ദോശ","bn":"মাসালা ডোসা"},"வடை":{"gu":"વડા","raj":"वड़ा","te":"వడ","kn":"ವಡೆ","ml":"വട","bn":"বড়া"},"பொங்கல்":{"gu":"પોંગલ","raj":"पोंगल","te":"పొంగల్","kn":"ಪೊಂಗಲ್","ml":"പൊങ്കൽ","bn":"পোঙ্গল"},"டீ":{"gu":"ચા","raj":"चाय","te":"టీ","kn":"ಚಹಾ","ml":"ചായ","bn":"চা"},"காபி":{"gu":"કોફી","raj":"कॉफी","te":"కాఫీ","kn":"ಕಾಫಿ","ml":"കാപ്പി","bn":"কফি"},"தக்காளி":{"gu":"ટામેટા","raj":"टमाटर","te":"టమాటా","kn":"ಟೊಮೆಟೊ","ml":"തക്കാളി","bn":"টমেটো"},"வெங்காயம்":{"gu":"ડુંગળી","raj":"कांदा","te":"ఉల్లిపాయ","kn":"ಈರುಳ್ಳಿ","ml":"ഉള്ളി","bn":"পেঁয়াজ"},"மாவு":{"gu":"લોટ","raj":"आटो","te":"పిండి","kn":"ಹಿಟ್ಟು","ml":"മാവ്","bn":"আটা"},"டீசல்":{"gu":"ડીઝલ","raj":"डीज़ल","te":"డీజిల్","kn":"ಡೀಸೆಲ್","ml":"ഡീസൽ","bn":"ডিজেল"},"பெட்ரோல்":{"gu":"પેટ્રોલ","raj":"पेट्रोल","te":"పెట్రోల్","kn":"ಪೆಟ್ರೋಲ್","ml":"പെട്രോൾ","bn":"পেট্রোল"},"வாயு சிலிண்டர்":{"gu":"ગેસ સિલિન્ડર","raj":"गैस सिलेंडर","te":"గ్యాస్ సిలిండర్","kn":"ಗ್ಯಾಸ್ ಸಿಲಿಂಡರ್","ml":"ഗ്യാസ് സിലിണ്ടർ","bn":"গ্যাস সিলিন্ডার"},"அரிசி":{"gu":"ચોખા","raj":"चावल","te":"బియ్యం","kn":"ಅಕ್ಕಿ","ml":"അരി","bn":"চাল"},"உளுந்து":{"gu":"અડદ દાળ","raj":"उड़द दाल","te":"మినప్పప్పు","kn":"ಉದ್ದಿನ ಬೇಳೆ","ml":"ഉഴുന്ന്","bn":"বিউলির ডাল"},"எண்ணெய்":{"gu":"તેલ","raj":"तेल","te":"నూనె","kn":"ಎಣ್ಣೆ","ml":"എണ്ണ","bn":"তেল"},"சீனி":{"gu":"ખાંડ","raj":"चीनी","te":"చక్కెర","kn":"ಸಕ್ಕರೆ","ml":"പഞ്ചസാര","bn":"চিনি"},"சக்கரை":{"gu":"ખાંડ","raj":"चीनी","te":"చక్కెర","kn":"ಸಕ್ಕರೆ","ml":"പഞ്ചസാര","bn":"চিনি"},"காய்கறி":{"gu":"શાકભાજી","raj":"सब्ज़ी","te":"కూరగాయలు","kn":"ತರಕಾರಿ","ml":"പച്ചക്കറി","bn":"সবজি"},"பால்":{"gu":"દૂધ","raj":"दूध","te":"పాలు","kn":"ಹಾಲು","ml":"പാൽ","bn":"দুধ"},"வாடகை":{"gu":"ભાડું","raj":"किरायो","te":"అద్దె","kn":"ಬಾಡಿಗೆ","ml":"വാടക","bn":"ভাড়া"},"தண்ணீர்":{"gu":"પાણી","raj":"पाणी","te":"నీళ్ళు","kn":"ನೀರು","ml":"വെള്ളം","bn":"জল"},"டீ தூள்":{"gu":"ચા પત્તી","raj":"चाय पत्ती","te":"టీ పొడి","kn":"ಚಹಾ ಪುಡಿ","ml":"ചായപ്പൊടി","bn":"চা পাতা"},"காபி தூள்":{"gu":"કોફી પાવડર","raj":"कॉफी पाउडर","te":"కాఫీ పొడి","kn":"ಕಾಫಿ ಪುಡಿ","ml":"കാപ്പിപ്പൊടി","bn":"কফি গুঁড়ো"},"உருளைக்கிழங்கு":{"gu":"બટાકા","raj":"आलू","te":"బంగాళాదుంప","kn":"ಆಲೂಗಡ್ಡೆ","ml":"ഉരുളക്കിഴങ്ങ്","bn":"আলু"},"மிளகாய்":{"gu":"મરચાં","raj":"मिरच","te":"మిర్చి","kn":"ಮೆಣಸಿನಕಾಯಿ","ml":"മുളക്","bn":"লঙ্কা"},"தேங்காய்":{"gu":"નાળિયેર","raj":"नारियल","te":"కొబ్బరి","kn":"ತೆಂಗಿನಕಾಯಿ","ml":"തേങ്ങ","bn":"নারকেল"},"முட்டை":{"gu":"ઈંડા","raj":"अंडा","te":"గుడ్లు","kn":"ಮೊಟ್ಟೆ","ml":"മുട്ട","bn":"ডিম"},"கொத்தமல்லி":{"gu":"ધાણા","raj":"धनिया","te":"కొత్తిమీర","kn":"ಕೊತ್ತಂಬರಿ","ml":"മല്ലിയില","bn":"ধনেপাতা"},"கொடுத்தது":{"gu":"આપ્યું","raj":"दियो","te":"ఇచ్చింది","kn":"ಕೊಟ್ಟಿದ್ದು","ml":"കൊടുത്തത്","bn":"দেওয়া হয়েছে"},"பெற்றது":{"gu":"મળ્યું","raj":"मिल्यो","te":"వచ్చింది","kn":"ಪಡೆದಿದ್ದು","ml":"ലഭിച്ചത്","bn":"পাওয়া গেছে"},"gas":{"gu":"ગેસ","raj":"गैस","te":"గ్యాస్","kn":"ಗ್ಯಾಸ್","ml":"ഗ്യാಸ್","bn":"গ্যাস"},"வரவு":{"gu":"આવક","raj":"आवक","te":"ఆదాయం","kn":"ಆದಾಯ","ml":"വരുമാനം","bn":"আয়"},"செலவு":{"gu":"ખર્ચ","raj":"खर्चो","te":"ఖర్చు","kn":"ಖರ್ಚು","ml":"ചെലവ്","bn":"খরচ"},"சரிகட்டு":{"gu":"એડજસ્ટ","raj":"एडजस्ट","te":"సర్దుబాటు","kn":"ಸರಿಹೊಂದಿಕೆ","ml":"അഡ്ജസ്റ്റ്","bn":"সমন্বয়"},"பிற":{"gu":"અન્ય","raj":"दूसरो","te":"ఇతర","kn":"ಇತರೆ","ml":"മറ്റുള്ളവ","bn":"অন্যান্য"},"கூலி":{"gu":"મજૂરી","raj":"मजूरी","te":"కూలి","kn":"ಕೂಲಿ","ml":"കൂലി","bn":"মজুরি"},"முன்பணம்":{"gu":"એડવાન્સ","raj":"एडवांस","te":"అడ్వాన్స్","kn":"ಅಡ್ವಾನ್ಸ್","ml":"അഡ്വാൻസ്","bn":"অগ্রিম"}};
+  for (const k of Object.keys(ITEM_NAMES_EXTRA)) { if (ITEM_NAMES[k]) Object.assign(ITEM_NAMES[k], ITEM_NAMES_EXTRA[k]); }
+  const ITEM_NAMES_BU = {"இட்லி":{"bho":"इडली","awa":"इडली","mai":"इडली"},"தோசை":{"bho":"डोसा","awa":"डोसा","mai":"डोसा"},"மசாலா தோசை":{"bho":"मसाला डोसा","awa":"मसाला डोसा","mai":"मसाला डोसा"},"வடை":{"bho":"वड़ा","awa":"वड़ा","mai":"बड़ा"},"பொங்கல்":{"bho":"पोंगल","awa":"पोंगल","mai":"पोंगल"},"டீ":{"bho":"चाय","awa":"चाय","mai":"चाह"},"காபி":{"bho":"कॉफी","awa":"कॉफी","mai":"कॉफी"},"தக்காளி":{"bho":"टमाटर","awa":"टमाटर","mai":"टमाटर"},"வெங்காயம்":{"bho":"पियाज","awa":"पियाज","mai":"पियाज"},"மாவு":{"bho":"आटा / घोल","awa":"आटा / घोल","mai":"आटा / घोल"},"டீசல்":{"bho":"डीजल","awa":"डीजल","mai":"डीजल"},"பெட்ரோல்":{"bho":"पेट्रोल","awa":"पेट्रोल","mai":"पेट्रोल"},"வாயு சிலிண்டர்":{"bho":"गैस सिलेंडर","awa":"गैस सिलेंडर","mai":"गैस सिलेंडर"},"அரிசி":{"bho":"चाउर","awa":"चाउर","mai":"चाउर"},"உளுந்து":{"bho":"उड़द दाल","awa":"उड़द दाल","mai":"उड़द दाल"},"எண்ணெய்":{"bho":"तेल","awa":"तेल","mai":"तेल"},"சீனி":{"bho":"चीनी","awa":"चीनी","mai":"चीनी"},"சக்கரை":{"bho":"चीनी","awa":"चीनी","mai":"चीनी"},"காய்கறி":{"bho":"तरकारी","awa":"सब्जी","mai":"तरकारी"},"பால்":{"bho":"दूध","awa":"दूध","mai":"दूध"},"வாடகை":{"bho":"किराया","awa":"किराया","mai":"भाड़ा"},"தண்ணீர்":{"bho":"पानी","awa":"पानी","mai":"पान"},"டீ தூள்":{"bho":"चाय पत्ती","awa":"चाय पत्ती","mai":"चाह पत्ती"},"காபி தூள்":{"bho":"कॉफी पाउडर","awa":"कॉफी पाउडर","mai":"कॉफी पाउडर"},"உருளைக்கிழங்கு":{"bho":"आलू","awa":"आलू","mai":"आलू"},"மிளகாய்":{"bho":"मिरचाई","awa":"मिरचा","mai":"मिरचाई"},"தேங்காய்":{"bho":"नारियल","awa":"नारियल","mai":"नारियर"},"முட்டை":{"bho":"अंडा","awa":"अंडा","mai":"अंडा"},"கொத்தமல்லி":{"bho":"धनिया","awa":"धनिया","mai":"धनिया"},"கொடுத்தது":{"bho":"दिहल","awa":"दीन्ह","mai":"देल"},"பெற்றது":{"bho":"मिलल","awa":"मिला","mai":"भेटल"},"gas":{"bho":"गैस","awa":"गैस","mai":"गैस"},"வரவு":{"bho":"आमदनी","awa":"आमदनी","mai":"आय"},"செலவு":{"bho":"खर्च","awa":"खर्च","mai":"खर्च"},"சரிகட்டு":{"bho":"सही करा","awa":"सही करा","mai":"ठीक करू"},"பிற":{"bho":"दूसर","awa":"अउर","mai":"आओर"},"கூலி":{"bho":"मजूरी","awa":"मजूरी","mai":"मजदूरी"},"முன்பணம்":{"bho":"एडवांस","awa":"एडवांस","mai":"अग्रिम"}};
+  for (const k of Object.keys(ITEM_NAMES_BU)) { if (ITEM_NAMES[k]) Object.assign(ITEM_NAMES[k], ITEM_NAMES_BU[k]); }
   /** Show a stored Tamil item name in the chosen language (unknown names pass through). */
   function itemLabel(item, lang) {
     const raw = String(item || "");
@@ -3185,6 +3226,10 @@
     "டஜன்": { en: "dozen", hi: "दर्जन", mr: "डझन" },
     "மிலி": { en: "ml", hi: "मिली", mr: "मिली" }
   };
+  const UNIT_NAMES_EXTRA = {"கிலோ":{"gu":"કિલો","raj":"किलो","te":"కిలో","kn":"ಕಿಲೋ","ml":"കിലോ","bn":"কেজি"},"கிராம்":{"gu":"ગ્રામ","raj":"ग्राम","te":"గ్రామ్","kn":"ಗ್ರಾಂ","ml":"ഗ്രാം","bn":"গ্রাম"},"லிட்டர்":{"gu":"લિટર","raj":"लीटर","te":"లీటర్","kn":"ಲೀಟರ್","ml":"ലിറ്റർ","bn":"লিটার"},"கிளாஸ்":{"gu":"ગ્લાસ","raj":"गिलास","te":"గ్లాస్","kn":"ಗ್ಲಾಸ್","ml":"ഗ്ലാസ്","bn":"গ্লাস"},"பொட்டலம்":{"gu":"પેકેટ","raj":"पैकेट","te":"ప్యాకెట్","kn":"ಪ್ಯಾಕೆಟ್","ml":"പാക്കറ്റ്","bn":"প্যাকেট"},"எண்ணிக்கை":{"gu":"નંગ","raj":"नग","te":"పీస్","kn":"ನಗ","ml":"എണ്ണം","bn":"পিস"},"மூட்டை":{"gu":"બોરી","raj":"बोरी","te":"బస్తా","kn":"ಚೀಲ","ml":"ചാക്ക്","bn":"বস্তা"},"சிலிண்டர்":{"gu":"સિલિન્ડર","raj":"सिलेंडर","te":"సిలిండర్","kn":"ಸಿಲಿಂಡರ್","ml":"സിലിണ്ടർ","bn":"সিলিন্ডার"},"பிளேட்":{"gu":"પ્લેટ","raj":"प्लेट","te":"ప్లేట్","kn":"ಪ್ಲೇಟ್","ml":"പ്ലേറ്റ്","bn":"প্লেট"},"டஜன்":{"gu":"ડઝન","raj":"दर्जन","te":"డజను","kn":"ಡಜನ್","ml":"ഡസൻ","bn":"ডজন"},"மிலி":{"gu":"મિલી","raj":"मिली","te":"మి.లీ","kn":"ಮಿಲಿ","ml":"മില്ലി","bn":"মিলি"}};
+  for (const k of Object.keys(UNIT_NAMES_EXTRA)) { if (UNIT_NAMES[k]) Object.assign(UNIT_NAMES[k], UNIT_NAMES_EXTRA[k]); }
+  const UNIT_NAMES_BU = {"கிலோ":{"bho":"किलो","awa":"किलो","mai":"किलो"},"கிராம்":{"bho":"ग्राम","awa":"ग्राम","mai":"ग्राम"},"லிட்டர்":{"bho":"लीटर","awa":"लीटर","mai":"लीटर"},"கிளாஸ்":{"bho":"गिलास","awa":"गिलास","mai":"गिलास"},"பொட்டலம்":{"bho":"पैकेट","awa":"पैकेट","mai":"पैकेट"},"எண்ணிக்கை":{"bho":"नग","awa":"नग","mai":"नग"},"மூட்டை":{"bho":"बोरी","awa":"बोरी","mai":"बोरा"},"சிலிண்டர்":{"bho":"सिलेंडर","awa":"सिलेंडर","mai":"सिलेंडर"},"பிளேட்":{"bho":"प्लेट","awa":"प्लेट","mai":"प्लेट"},"டஜன்":{"bho":"दर्जन","awa":"दर्जन","mai":"दर्जन"},"மிலி":{"bho":"मिली","awa":"मिली","mai":"मिली"}};
+  for (const k of Object.keys(UNIT_NAMES_BU)) { if (UNIT_NAMES[k]) Object.assign(UNIT_NAMES[k], UNIT_NAMES_BU[k]); }
   /** Stored Tamil unit → label in the chosen language. */
   function unitLabel(unit, lang) {
     const raw = String(unit || "");
@@ -4173,7 +4218,7 @@
     };
   }
 
-  const VOICE_LANG = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN" };
+  const VOICE_LANG = { ta: "ta-IN", en: "en-IN", hi: "hi-IN", mr: "mr-IN", gu: "gu-IN", raj: "hi-IN", bho: "hi-IN", awa: "hi-IN", mai: "hi-IN", te: "te-IN", kn: "kn-IN", ml: "ml-IN", bn: "bn-IN" };
   function speechLangFor(lang) {
     return VOICE_LANG[lang] || "ta-IN";
   }
@@ -4182,12 +4227,21 @@
     ta: { acc: "கணக்கு", inc: "வரவு", exp: "செலவு", prof: "லாபம்", cash: "ரொக்கம்", credit: "கடன்", unpaid: "நிலுவைக் கடன்", top: "அதிகம் விற்றவை", shop: "கடை கணக்கு" },
     en: { acc: "Accounts", inc: "Income", exp: "Expense", prof: "Profit", cash: "Cash", credit: "Credit", unpaid: "Unpaid credit", top: "Top items", shop: "Kadai Tracker" },
     hi: { acc: "हिसाब", inc: "आमदनी", exp: "खर्च", prof: "मुनाफा", cash: "नकद", credit: "उधार", unpaid: "बाकी उधार", top: "सबसे ज़्यादा बिके", shop: "दुकान हिसाब" },
-    mr: { acc: "हिशोब", inc: "जमा", exp: "खर्च", prof: "नफा", cash: "रोख", credit: "उधारी", unpaid: "बाकी उधारी", top: "सर्वाधिक विकले", shop: "दुकान हिशोब" }
+    mr: { acc: "हिशोब", inc: "जमा", exp: "खर्च", prof: "नफा", cash: "रोख", credit: "उधारी", unpaid: "बाकी उधारी", top: "सर्वाधिक विकले", shop: "दुकान हिशोब" },
+    gu: { acc: "હિસાબ", inc: "આવક", exp: "ખર્ચ", prof: "નફો", cash: "રોકડ", credit: "ઉધાર", unpaid: "બાકી ઉધાર", top: "સૌથી વધુ વેચાયેલું", shop: "દુકાન હિસાબ" },
+    raj: { acc: "हिसाब", inc: "आवक", exp: "खर्चो", prof: "मुनाफो", cash: "रोकड़", credit: "उधार", unpaid: "बाकी उधार", top: "घणा बिक्या", shop: "दुकान हिसाब" },
+    te: { acc: "లెక్కలు", inc: "ఆదాయం", exp: "ఖర్చు", prof: "లాభం", cash: "నగదు", credit: "అప్పు", unpaid: "బాకీ అప్పు", top: "ఎక్కువగా అమ్ముడైనవి", shop: "దుకాణం లెక్క" },
+    kn: { acc: "ಲೆಕ್ಕ", inc: "ಆದಾಯ", exp: "ಖರ್ಚು", prof: "ಲಾಭ", cash: "ನಗದು", credit: "ಸಾಲ", unpaid: "ಬಾಕಿ ಸಾಲ", top: "ಹೆಚ್ಚು ಮಾರಾಟ", shop: "ಅಂಗಡಿ ಲೆಕ್ಕ" },
+    ml: { acc: "കണക്ക്", inc: "വരുമാനം", exp: "ചെലവ്", prof: "ലാഭം", cash: "ക്യാഷ്", credit: "കടം", unpaid: "ബാക്കി കടം", top: "കൂടുതൽ വിറ്റത്", shop: "കട കണക്ക്" },
+    bn: { acc: "হিসাব", inc: "আয়", exp: "খরচ", prof: "লাভ", cash: "নগদ", credit: "ধার", unpaid: "বাকি ধার", top: "সবচেয়ে বেশি বিক্রি", shop: "দোকান হিসাব" },
+    bho: { acc: "हिसाब", inc: "आमदनी", exp: "खर्च", prof: "मुनाफा", cash: "रोकड़", credit: "उधार", unpaid: "बाकी उधार", top: "सबसे बेसी बिकल", shop: "दुकान हिसाब" },
+    awa: { acc: "हिसाब", inc: "आमदनी", exp: "खर्च", prof: "मुनाफा", cash: "नगद", credit: "उधार", unpaid: "बाकी उधार", top: "सबसे ज़्यादा बिका", shop: "दुकान हिसाब" },
+    mai: { acc: "हिसाब", inc: "आय", exp: "खर्च", prof: "लाभ", cash: "नगद", credit: "उधार", unpaid: "बाकी उधार", top: "सबसँ बेसी बिकेल", shop: "दोकान हिसाब" }
   };
 
   /** WhatsApp summary in the chosen language (English line kept under Tamil/Hindi/Marathi). */
-  const NAMES_HEAD = { ta: "பெயர் வாரியாக / By name", en: "By name", hi: "नाम से / By name", mr: "नावानुसार / By name" };
-  const CREDIT_TAG = { ta: "கடன்", en: "credit", hi: "उधार", mr: "उधारी" };
+  const NAMES_HEAD = { ta: "பெயர் வாரியாக / By name", en: "By name", hi: "नाम से / By name", mr: "नावानुसार / By name", gu: "નામ મુજબ / By name", raj: "नाम सूं / By name", te: "పేరు వారీగా / By name", kn: "ಹೆಸರಿನ ಪ್ರಕಾರ / By name", ml: "പേര് അനുസരിച്ച് / By name", bn: "নাম অনুযায়ী / By name", bho: "नाम से / By name", awa: "नाम से / By name", mai: "नाम सँ / By name" };
+  const CREDIT_TAG = { ta: "கடன்", en: "credit", hi: "उधार", mr: "उधारी", gu: "ઉધાર", raj: "उधार", te: "అప్పు", kn: "ಸಾಲ", ml: "കടം", bn: "ধার", bho: "उधार", awa: "उधार", mai: "उधार" };
 
   /** Lines listing entries saved with a person's name ("👤 Ravi: ₹100 — Tea"). */
   function namedSummaryLines(entries, date, lang) {
@@ -5796,7 +5850,7 @@
     if (!amtM) return { ok: false, reason: "no-amount" };
     const cleanNum = amtM[1].replace(/,/g, "");
     const amount = roundMoney(Number(cleanNum));
-    if (!amount || !Number.isFinite(amount) || amount <= 0) return { ok: false, reason: "bad-amount" };
+    if (!amount || !Number.isFinite(amount) || amount <= 0 || amount > 10000000) return { ok: false, reason: "bad-amount" };
     let who = "";
     const whoRe = /(?:from|by)\s+(?:vpa\s+)?([A-Za-z0-9._\-\u0B80-\u0BFF\u0900-\u097F ]{2,42}?)(?:\s+(?:via|on|to|at|ref|upi|utr|txn|using|in\s+your|into|avbl|bal)\b|[.,;]|$)/gi;
     let wm;
@@ -6923,17 +6977,21 @@
   }
 
   function upiDifference(expectedUpi, actualUpi) {
-    if (actualUpi == null || actualUpi === "" || isNaN(Number(actualUpi))) return { status: "none", diff: 0 };
-    const diff = roundMoney(Number(actualUpi) - (Number(expectedUpi) || 0));
+    if (actualUpi == null || actualUpi === "") return { status: "none", diff: 0 };
+    const act = Number(actualUpi);
+    if (!Number.isFinite(act)) return { status: "none", diff: 0 };
+    const exp = Number(expectedUpi);
+    const diff = roundMoney(act - (Number.isFinite(exp) ? exp : 0));
     if (Math.abs(diff) < 0.01) return { status: "even", diff: 0 };
     return { status: diff < 0 ? "short" : "extra", diff };
   }
 
   function buildSplitPlan(input) {
     const inp = input || {};
-    const cash = roundMoney(Math.max(0, Number(inp.cash) || 0));
-    const upi = roundMoney(Math.max(0, Number(inp.upi) || 0));
-    const credit = roundMoney(Math.max(0, Number(inp.credit) || 0));
+    const safePos = (v) => { const s = normalizeDigits(String(v == null ? "" : v)).replace(/,/g, "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? roundMoney(n) : 0; };
+    const cash = safePos(inp.cash);
+    const upi = safePos(inp.upi);
+    const credit = safePos(inp.credit);
     const customer = String(inp.customer || "").trim();
     const note = String(inp.note || "").trim();
     const date = inp.date || todayISO();
@@ -6952,9 +7010,7 @@
   function parseUpiAmount(raw) {
     const s = String(raw == null ? "" : raw).trim();
     if (s === "") return { ok: true, empty: true, value: null };
-    const norm = s
-      .replace(/[\u0BE6-\u0BEF]/g, (c) => String(c.charCodeAt(0) - 0x0BE6))
-      .replace(/[\u0966-\u096F]/g, (c) => String(c.charCodeAt(0) - 0x0966));
+    const norm = normalizeDigits(s);
     if (!/^(?:\d+|\d{1,3}(?:,\d{2})*,\d{3}|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(norm)) {
       return { ok: false, empty: false, value: null };
     }
@@ -7125,6 +7181,90 @@
     return tokenize(stripNoise(s));
   }
 
+
+  /* =====================================================================
+   * v22: bug report auto-classifier, WA reminder delivery log, 90-day capacity
+   * ===================================================================== */
+  function classifyBugReport(text) {
+    const t = String(text || "").toLowerCase();
+    if (!t.trim()) return { category: "other", label: "Other", severity: "low" };
+    if (/(upi|qr|gpay|phonepe|paytm|sms|payment|split|ஸ்கேன்)/i.test(t)) {
+      return { category: "upi", label: "UPI / QR", severity: "high" };
+    }
+    if (/(save|சேமி|सेव|entry|பதிவு|record|lost|delete|அழி|crash|blank|freeze|hang|error|fail|save aagala|aagala)/i.test(t)) {
+      return { category: "save", label: "Save / Entry", severity: "high" };
+    }
+    if (/(mic|voice|speak|மைக்|குரல்|பேசு|आवाज़|माइक|सुन)/i.test(t)) {
+      return { category: "voice", label: "Voice / Mic", severity: "medium" };
+    }
+    if (/(lang|language|tamil|hindi|marathi|english|gujarati|telugu|kannada|malayalam|bengali|bhojpuri|awadhi|maithili|மொழி|भाषा|translat|overflow|cut|text)/i.test(t)) {
+      return { category: "lang", label: "Language / UI", severity: "medium" };
+    }
+    if (/(backup|restore|whatsapp|remind|காப்பு|बैकअप|sync|cloud|import|export)/i.test(t)) {
+      return { category: "backup", label: "Backup / WhatsApp", severity: "medium" };
+    }
+    if (/(install|update|offline|refresh|புதுப்ப|अपडेट|ஆஃப்லைன்)/i.test(t)) {
+      return { category: "update", label: "Install / Update", severity: "medium" };
+    }
+    if (/(storage|full|slow|space|நினைவு|जगह|limit|500|90)/i.test(t)) {
+      return { category: "storage", label: "Storage / Speed", severity: "high" };
+    }
+    return { category: "other", label: "Other", severity: "low" };
+  }
+
+  function makeBugReportRecord(input) {
+    const inp = input || {};
+    const text = String(inp.text || "").trim().slice(0, 1200);
+    const cls = classifyBugReport(text);
+    const errs = Array.isArray(inp.errorLogs) ? inp.errorLogs.slice(-15).map((e) => String(e || "").slice(0, 240)) : [];
+    return {
+      id: "bug-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 6),
+      at: new Date().toISOString(),
+      text,
+      category: cls.category,
+      categoryLabel: cls.label,
+      severity: errs.length > 0 && cls.severity === "low" ? "medium" : cls.severity,
+      screen: String(inp.screen || "home").slice(0, 60),
+      build: String(inp.build || "dev").slice(0, 24),
+      lang: String(inp.lang || "ta").slice(0, 8),
+      online: inp.online !== false,
+      standalone: !!inp.standalone,
+      storagePct: Number.isFinite(Number(inp.storagePct)) ? Math.round(Number(inp.storagePct) * 10) / 10 : 0,
+      entryCount: Number.isFinite(Number(inp.entryCount)) ? Math.max(0, Math.floor(Number(inp.entryCount))) : 0,
+      hasScreenshot: !!inp.hasScreenshot,
+      device: String(inp.device || "").slice(0, 180),
+      errorLogs: errs,
+      status: inp.online === false ? "queued-offline" : "ready"
+    };
+  }
+
+  function appendWaRemindLog(list, rec) {
+    const cur = Array.isArray(list) ? list.filter((x) => x && typeof x === "object") : [];
+    if (!rec || typeof rec !== "object") return cur.slice(-14);
+    const status = /^(pending|opened|dismissed|failed|blocked)$/.test(String(rec.status || "")) ? String(rec.status) : "pending";
+    const row = {
+      at: rec.at || new Date().toISOString(),
+      date: String(rec.date || todayISO()).slice(0, 10),
+      time: String(rec.time || "").slice(0, 5),
+      status,
+      note: String(rec.note || "").slice(0, 80)
+    };
+    return cur.concat([row]).slice(-14);
+  }
+
+  function estimateRetentionCapacity(entryCount, currentBytes, limitBytes, dailyTarget) {
+    const cnt = Number.isFinite(Number(entryCount)) && Number(entryCount) > 0 ? Math.floor(Number(entryCount)) : 0;
+    const bytes = Number.isFinite(Number(currentBytes)) && Number(currentBytes) > 0 ? Number(currentBytes) : 0;
+    const lim = Number.isFinite(Number(limitBytes)) && Number(limitBytes) > 0 ? Number(limitBytes) : STORAGE_LIMIT_BYTES;
+    const perDay = Number.isFinite(Number(dailyTarget)) && Number(dailyTarget) > 0 ? Math.floor(Number(dailyTarget)) : 500;
+    const avgBytes = cnt >= 10 ? Math.max(260, Math.min(2000, Math.round(bytes / cnt))) : 480;
+    const target90Entries = perDay * 90;
+    const est90Bytes = target90Entries * avgBytes;
+    const lsSafeEntries = Math.max(0, Math.floor((lim * 0.85) / avgBytes));
+    const needsIdbOrCloud = est90Bytes > lim * 0.85;
+    return { avgBytes, target90Entries, est90Bytes, lsSafeEntries, needsIdbOrCloud, keepDays: 90 };
+  }
+
   const api = {
     payKindOf, applyPayKind, voiceNeedsConfirm, createShakeDetector, shortcutRoute, normalizePayWords, GENERIC_PAY_ITEMS,
     foodKey,
@@ -7254,6 +7394,10 @@
     dailyStreak,
     buildUpiUri,
     qrSvg,
+    classifyBugReport,
+    makeBugReportRecord,
+    appendWaRemindLog,
+    estimateRetentionCapacity,
     tokenize: function (s) {
       return tokenize(stripNoise(s));
     }

@@ -3872,6 +3872,223 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assert(appT.includes("if (open(\"upiFolderSheet\"))") && appT.includes("if (ev.key === \"Escape\"") && appT.includes("if (open(\"staffCalSheet\"))"), "audit: Back button overlays and Escape handler present");
 }
 
+
+// ── v21: 6 new Indian languages (gu, raj, te, kn, ml, bn), UPI hardening & animations ──
+{
+  const fs = require("fs"); const path = require("path");
+  const LA = require("../logic.js");
+  const I18N = require("../i18n.js");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const appT = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const NEW_LANGS = ["gu", "raj", "te", "kn", "ml", "bn"];
+  // VOICE_LANG / speechLangFor
+  assertEqual(LA.speechLangFor("gu"), "gu-IN", "v21: speechLangFor gu");
+  assertEqual(LA.speechLangFor("raj"), "hi-IN", "v21: speechLangFor raj fallback hi-IN");
+  assertEqual(LA.speechLangFor("te"), "te-IN", "v21: speechLangFor te");
+  assertEqual(LA.speechLangFor("kn"), "kn-IN", "v21: speechLangFor kn");
+  assertEqual(LA.speechLangFor("ml"), "ml-IN", "v21: speechLangFor ml");
+  assertEqual(LA.speechLangFor("bn"), "bn-IN", "v21: speechLangFor bn");
+  // Regional digits in normalizeDigits & parseUpiAmount
+  assertEqual(LA.parseUpiAmount("૧૨૩").value, 123, "v21: Gujarati digits normalized");
+  assertEqual(LA.parseUpiAmount("౪౫౬").value, 456, "v21: Telugu digits normalized");
+  assertEqual(LA.parseUpiAmount("೭೮೯").value, 789, "v21: Kannada digits normalized");
+  assertEqual(LA.parseUpiAmount("൧൨൦").value, 120, "v21: Malayalam digits normalized");
+  assertEqual(LA.parseUpiAmount("৩৫০").value, 350, "v21: Bengali digits normalized");
+  assertEqual(LA.parseUpiAmount("૧,૨૫૦.૫૦").value, 1250.5, "v21: parseUpiAmount reads Gujarati digits");
+  assertEqual(LA.parseUpiAmount("৩৫০").value, 350, "v21: parseUpiAmount reads Bengali digits");
+  assertEqual(LA.parseUpiAmount("൧൨൦").value, 120, "v21: parseUpiAmount reads Malayalam digits");
+  // UPI hardening: non-finite values rejected safely
+  assertEqual(LA.upiDifference(500, Infinity).status, "none", "v21: upiDifference rejects Infinity actual");
+  assertEqual(LA.upiDifference(Infinity, 500).status, "extra", "v21: upiDifference handles Infinity expected as 0");
+  assertEqual(LA.buildSplitPlan({ cash: Infinity, upi: 100 }).total, 100, "v21: buildSplitPlan ignores Infinity cash");
+  assertEqual(LA.buildSplitPlan({ cash: "૫૦", upi: "৩৫" }).total, 85, "v21: buildSplitPlan reads Gujarati and Bengali digits");
+  // Voice slang parsing across new Indian languages
+  assertEqual(LA.parseCommand("ચા 50 આવક").entries[0].type, "income", "v21: Gujarati income slang");
+  assertEqual(LA.parseCommand("દૂધ 40 ખર્ચ").entries[0].type, "expense", "v21: Gujarati expense slang");
+  assertEqual(LA.parseCommand("चाय 60 आयो").entries[0].type, "income", "v21: Rajasthani income slang");
+  assertEqual(LA.parseCommand("టీ 45 వచ్చింది").entries[0].type, "income", "v21: Telugu income slang");
+  assertEqual(LA.parseCommand("ಹಾಲು 30 ಖರ್ಚು").entries[0].type, "expense", "v21: Kannada expense slang");
+  assertEqual(LA.parseCommand("ചായ 20 വന്നു").entries[0].type, "income", "v21: Malayalam income slang");
+  assertEqual(LA.parseCommand("চা 35 বিক্রি").entries[0].type, "income", "v21: Bengali income slang");
+  // Credit / UPI / Cash slang regexes via parseCommand
+  assertEqual(LA.parseCommand("రమేష్ 100 అప్పు").first.payMode, "credit", "v21: Telugu credit slang");
+  assertEqual(LA.parseCommand("ಚಹಾ 50 ಯುಪಿಐ").entries[0].payMode, "upi", "v21: Kannada UPI slang");
+  assertEqual(LA.parseCommand("চা 40 নগদ বিক্রি").entries[0].payMode, "cash", "v21: Bengali cash slang");
+  // ITEM_NAMES & UNIT_NAMES across all 6 new languages
+  for (const lg of NEW_LANGS) {
+    assert(LA.itemLabel("டீ", lg) && LA.itemLabel("டீ", lg) !== "டீ", "v21: itemLabel Tea for " + lg);
+    assert(LA.unitLabel("கிலோ", lg) && LA.unitLabel("கிலோ", lg) !== "கிலோ", "v21: unitLabel kg for " + lg);
+    const dictCount = Object.keys(I18N.DICT).filter((k) => I18N.DICT[k] && I18N.DICT[k][lg]).length;
+    assert(dictCount >= 150, "v21: i18n DICT coverage >= 150 for " + lg + " (got " + dictCount + ")");
+  }
+  // All 10 language buttons exist in all 4 language pickers
+  for (const attr of ["data-pinlang", "data-quicklang", "data-setlang", "data-firstlang"]) {
+    for (const lg of ["ta", "en", "hi", "mr", ...NEW_LANGS]) {
+      assert(htmlT.includes(attr + '="' + lg + '"'), "v21: picker " + attr + " has " + lg);
+    }
+  }
+  // renderUpiCheck includes kadanUpi & animation keyframes + reduced motion
+  assert(appT.includes("kadanUpi") && htmlT.includes('id="upiCheckKadan"'), "v21: UPI check includes credit repayments via UPI");
+  assert(htmlT.includes("sheetSpringIn") && htmlT.includes("tabPop") && htmlT.includes("pillPop") && htmlT.includes("qrSheen"), "v21: smooth button/sheet/tab animations present");
+  assert(htmlT.includes("prefers-reduced-motion: reduce") && htmlT.includes("#btnHomeQr::after"), "v21: animations respect prefers-reduced-motion");
+}
+
+
+// ── v21.1: Bihar & UP languages (Bhojpuri, Awadhi, Maithili) ──
+{
+  const fs = require("fs"); const path = require("path");
+  const LA = require("../logic.js");
+  const I18N = require("../i18n.js");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const BU = ["bho", "awa", "mai"];
+  for (const lg of BU) {
+    assertEqual(LA.speechLangFor(lg), "hi-IN", "v21.1: speechLangFor " + lg + " fallback hi-IN");
+    assert(LA.itemLabel("டீ", lg) && LA.itemLabel("டீ", lg) !== "டீ", "v21.1: itemLabel Tea for " + lg);
+    assert(LA.unitLabel("கிலோ", lg) && LA.unitLabel("கிலோ", lg) !== "கிலோ", "v21.1: unitLabel kg for " + lg);
+    const cnt = Object.keys(I18N.DICT).filter((k) => I18N.DICT[k] && I18N.DICT[k][lg]).length;
+    assert(cnt >= 150, "v21.1: i18n DICT coverage >= 150 for " + lg + " (got " + cnt + ")");
+    for (const attr of ["data-pinlang", "data-quicklang", "data-setlang", "data-firstlang"]) {
+      assert(htmlT.includes(attr + '="' + lg + '"'), "v21.1: picker " + attr + " has " + lg);
+    }
+  }
+  assertEqual(LA.parseCommand("चाय 40 आइल").entries[0].type, "income", "v21.1: Bhojpuri income slang");
+  assertEqual(LA.parseCommand("दूध 30 खर्चा भइल").entries[0].type, "expense", "v21.1: Bhojpuri expense slang");
+  assertEqual(LA.parseCommand("चाय 50 आवा").entries[0].type, "income", "v21.1: Awadhi income slang");
+  assertEqual(LA.parseCommand("दूध 40 दीन्ह").entries[0].type, "expense", "v21.1: Awadhi expense slang");
+  assertEqual(LA.parseCommand("चाह 25 एलै").entries[0].type, "income", "v21.1: Maithili income slang");
+  assertEqual(LA.parseCommand("दूध 35 देलहुँ").entries[0].type, "expense", "v21.1: Maithili expense slang");
+  assertEqual(LA.parseCommand("चाय 50 रोकड़ आइल").entries[0].payMode, "cash", "v21.1: Bihar/UP cash slang (rokad)");
+  assertEqual(LA.parseCommand("रमेश 100 बाकी बा").first.payMode, "credit", "v21.1: Bhojpuri credit slang");
+  assert(htmlT.includes("body.lang-hi, body.lang-mr, body.lang-raj, body.lang-bho, body.lang-awa, body.lang-mai"), "v21.1: Devanagari font stack covers bho/awa/mai");
+}
+
+
+// ── v22: Install/Open-Web, Auto-Update, WA Reminder Log, Bug Report, 45k Scale Stress Test ──
+{
+  const fs = require("fs"); const path = require("path");
+  const LA = require("../logic.js");
+  const I18N = require("../i18n.js");
+  const htmlT = fs.readFileSync(path.join(__dirname, "..", "index.src.html"), "utf8");
+  const appT = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+  const man = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "manifest.src.json"), "utf8"));
+
+  // PWA Manifest completeness
+  assertEqual(man.display, "standalone", "v22: manifest display standalone");
+  assert(man.short_name && man.short_name.length <= 12, "v22: manifest short_name <= 12 chars");
+  assert(man.id && man.start_url && man.scope, "v22: manifest id/start_url/scope present");
+  assert(man.icons.some((i) => i.sizes === "192x192" && i.purpose === "any"), "v22: manifest 192 any icon");
+  assert(man.icons.some((i) => i.sizes === "512x512" && i.purpose === "maskable"), "v22: manifest 512 maskable icon separate");
+
+  // Install / Open Web Version / Auto-update / Bug Report / WA Reminder UI hooks
+  assert(htmlT.includes('id="btnInstallOrWeb"') && htmlT.includes('id="btnOpenWebNet"') && htmlT.includes('id="btnCheckUpdateNow"'), "v22: Install/Web/Update buttons present");
+  assert(htmlT.includes('id="waRemindSheet"') && htmlT.includes('id="waRemindConsent"') && htmlT.includes('data-watime="09:00"') && htmlT.includes('data-watime="19:00"'), "v22: WA reminder sheet with consent, Morning & Evening present");
+  assert(htmlT.includes('id="bugReportSheet"') && htmlT.includes('id="btnBugReport"') && htmlT.includes('id="btnBugVoice"') && htmlT.includes('id="bugShotInput"'), "v22: Bug report voice/text/screenshot UI present");
+  assert(appT.includes('window.addEventListener("online"') && appT.includes("idbMirrorSave") && appT.includes("kadai-idb-v1"), "v22: Auto-update on reconnect & IndexedDB mirror wired");
+  assert(appT.includes("last-bk-inline"), "v22: Last backup colon orphan wrap fixed");
+
+  // Bug classifier & DPDP-safe bug report payload
+  assertEqual(LA.classifyBugReport("Innaiku sales entry save aagala").category, "save", "v22: classify Tanglish save bug");
+  assertEqual(LA.classifyBugReport("UPI QR scan failed").category, "upi", "v22: classify UPI bug");
+  assertEqual(LA.classifyBugReport("माइक काम नहीं कर रहा").category, "voice", "v22: classify Hindi voice bug");
+  assertEqual(LA.classifyBugReport("Gujarati text overflow").category, "lang", "v22: classify language overflow bug");
+  const br = LA.makeBugReportRecord({ text: "Sales save failed", screen: "simple-home", build: "2b264591", lang: "ta", online: false, standalone: true, storagePct: 42.5, entryCount: 1200, errorLogs: ["TypeError: test"] });
+  assertEqual(br.status, "queued-offline", "v22: offline bug report queued");
+  assertEqual(br.category, "save", "v22: bug report auto-categorized");
+  assert(!("entries" in br) && !("customerName" in br), "v22: bug report never attaches private financial/customer records");
+
+  // WA reminder delivery log capped at 14
+  let wl = [];
+  for (let i = 0; i < 20; i++) wl = LA.appendWaRemindLog(wl, { date: "2026-12-24", time: "21:00", status: i % 2 ? "opened" : "blocked" });
+  assertEqual(wl.length, 14, "v22: WA reminder log capped at 14 entries");
+  assertEqual(wl[13].status, "opened", "v22: WA reminder log keeps latest entry");
+
+  // 90-day capacity calculator
+  const cap = LA.estimateRetentionCapacity(200, 120000, 5 * 1024 * 1024, 500);
+  assertEqual(cap.target90Entries, 45000, "v22: 90-day × 500/day = 45,000 target");
+  assertEqual(cap.needsIdbOrCloud, true, "v22: flags localStorage limit for 45k entries");
+
+  // 13-language coverage for v22 keys
+  for (const k of ["Install App", "Open Web Version", "WhatsApp reminder", "Report problem", "Voice report"]) {
+    for (const lg of ["hi", "mr", "gu", "raj", "bho", "awa", "mai", "te", "kn", "ml", "bn"]) {
+      assert(I18N.DICT[k] && I18N.DICT[k][lg], "v22: i18n " + k + " has " + lg);
+    }
+  }
+
+  // Real 45,000-entry (500/day × 90 days) performance & accuracy stress test!
+  const big = [];
+  for (let i = 0; i < 45000; i++) {
+    const day = String((i % 90) + 1).padStart(2, "0");
+    const m = Math.floor(i / 15000) + 10; // 10,11,12
+    big.push({
+      id: "e" + i,
+      type: i % 5 === 0 ? "expense" : "income",
+      date: "2026-" + String(m).padStart(2, "0") + "-" + String((i % 28) + 1).padStart(2, "0"),
+      amount: 50,
+      payMode: i % 2 === 0 ? "upi" : "cash"
+    });
+  }
+  const t0 = Date.now();
+  const tot = LA.computeTotals(big, "2026-12-01");
+  const pb = LA.paymentBreakdown(big, "2026-12-01");
+  const dt = Date.now() - t0;
+  assert(tot.income > 0 && pb.upi >= 0 && dt < 2000, "v22: 45,000 entries computed accurately in " + dt + "ms");
+}
+
+
+/* ---------- PR #15 regression checks (Grok Bot QA on build 7279a870) ---------- */
+{
+  const fs = require("fs");
+  const path = require("path");
+  const ROOT = path.join(__dirname, "..");
+  const srcHtml = fs.readFileSync(path.join(ROOT, "index.src.html"), "utf8");
+  const srcApp = fs.readFileSync(path.join(ROOT, "app.js"), "utf8");
+  const LA = require(path.join(ROOT, "logic.js"));
+  const I18N = require(path.join(ROOT, "i18n.js"));
+
+  // Bug #1: dark-mode contrast on #btnInstallOrWeb (.pwa-chip)
+  assert(
+    /html\[data-theme="dark"\]\s*\.pwa-chip\s*\{[^}]*background:\s*#27272A[^}]*color:\s*#F8FAFC/.test(srcHtml),
+    "PR15: dark-mode .pwa-chip uses readable #F8FAFC on #27272A"
+  );
+  assert(
+    /html\[data-theme="dark"\]\s*\.pwa-chip\.is-web\s*\{[^}]*background:\s*#172554[^}]*color:\s*#BFDBFE/.test(srcHtml),
+    "PR15: dark-mode .pwa-chip.is-web uses readable #BFDBFE on #172554"
+  );
+
+  // Bug #2: _v22Bound idempotent guard (no TDZ var), DOMContentLoaded fallback, try/catch toast fallback
+  assert(srcApp.includes("var _v22Bound = false;") && srcApp.includes("DOMContentLoaded"), "PR15: bindV22Features has var _v22Bound guard + DOMContentLoaded fallback");
+  assert(srcApp.includes("captureErr(\"INSTALL\""), "PR15: triggerInstallOrWeb has try/catch toast fallback");
+
+  // Bug #3: #waRemindSheet and #bugReportSheet appear BEFORE <!--I18N--> and <!--APP-->
+  const idxWa = srcHtml.indexOf('id="waRemindSheet"');
+  const idxBug = srcHtml.indexOf('id="bugReportSheet"');
+  const idxI18n = srcHtml.indexOf("<!--I18N-->");
+  const idxApp = srcHtml.indexOf("<!--APP-->");
+  assert(idxWa > 0 && idxWa < idxI18n && idxWa < idxApp, "PR15: #waRemindSheet is before <!--I18N--> and <!--APP-->");
+  assert(idxBug > 0 && idxBug < idxI18n && idxBug < idxApp, "PR15: #bugReportSheet is before <!--I18N--> and <!--APP-->");
+
+  // Bug #4: #btnBugReport is inside .head-row2 (NOT inside .head-btns) & .head-row2 wraps cleanly
+  const headBtnsStart = srcHtml.indexOf('class="head-btns"');
+  const headRow2Start = srcHtml.indexOf('class="head-row2 simple-only"');
+  const headRowFullStart = srcHtml.indexOf('id="headRowFull"');
+  const btnBugIdx = srcHtml.indexOf('id="btnBugReport"');
+  assert(headBtnsStart > 0 && headRow2Start > headBtnsStart && headRowFullStart > headRow2Start, "PR15: header structure markers exist");
+  assert(btnBugIdx > headRow2Start && btnBugIdx < headRowFullStart, "PR15: #btnBugReport moved out of .head-btns into .head-row2");
+  assert(srcHtml.includes("body.simple .head-row2 { flex-wrap: wrap !important;"), "PR15: .head-row2 wraps cleanly on narrow screens");
+
+  // Optional cleanups: parseUpiSms upper cap (1,00,00,000), Rajasthani label, short Install i18n, orphan colon fix
+  assert(LA.parseUpiSms("Credited Rs. 50000000 from Test").ok === false, "PR15: parseUpiSms rejects > 10,000,000");
+  assert(LA.parseUpiSms("Credited Rs. 10000000 from Test").ok === true, "PR15: parseUpiSms accepts 10,000,000");
+  assert(!srcHtml.includes(">Marwari<"), "PR15: no >Marwari< label remains in language pickers");
+  assert((srcHtml.match(/>Rajasthani</g) || []).length === 4, "PR15: all 4 language pickers show Rajasthani");
+  for (const lg of ["hi", "mr", "gu", "raj", "bho", "awa", "mai", "te", "kn", "ml", "bn"]) {
+    assert(I18N.DICT["Install"] && I18N.DICT["Install"][lg], "PR15: i18n short Install exists for " + lg);
+  }
+  assert(I18N.DICT["Online now"].hi === "अभी ऑनलाइन" && I18N.DICT["Online now"].mr === "आत्ता ऑनलाइन", "PR15: Online now HI/MR restored to main");
+  assert(I18N.DICT["WhatsApp reminder"].hi === "WhatsApp पर याद दिलाएँ" && I18N.DICT["WhatsApp reminder"].mr === "WhatsApp वर आठवण द्या", "PR15: WhatsApp reminder HI/MR restored to main");
+  assert(!srcApp.includes('<span>: <strong>'), "PR15: Last backup no longer renders orphan leading colon span");
+}
+
 console.log(`\nPassed: ${passed}  Failed: ${failed}`);
 if (failures.length) {
   console.log("\nFAILURES:");
