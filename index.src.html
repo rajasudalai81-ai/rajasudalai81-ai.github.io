@@ -2407,16 +2407,28 @@ html[data-theme="dark"] .wa-chip { color: #4ADE80; border-color: rgba(74,222,128
   body.simple .say-hint { margin: 0 !important; line-height: 1.15 !important; }
   body.simple .quick-row { margin-top: 2px !important; gap: 6px !important; }
   body.simple .quick-row .qbtn, body.simple .quick-row button { padding-top: 4px !important; padding-bottom: 4px !important; }
+  .totals.p6 .hero:has(.target-wrap:not([hidden])) { padding: 6px 10px !important; }
+  .totals.p6 .hero:has(.target-wrap:not([hidden])) .v { font-size: 22px !important; }
+  .totals.p6 .hero:has(.target-wrap:not([hidden])) .stats { margin-top: 3px !important; padding: 4px 4px !important; }
+  .target-wrap { margin-top: 4px !important; }
+  .target-top { font-size: 9.5px !important; margin-bottom: 2px !important; }
+  .target-track { height: 4px !important; }
 }
 /* v20.4 Hook Animations + Shop UPI QR + Streak + Target Bar */
 .streak-chip { display: inline-flex; align-items: center; gap: 3px; background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 900; white-space: nowrap; }
 html[data-theme="dark"] .streak-chip { background: rgba(245,158,11,.18); color: #FBBF24; border-color: rgba(245,158,11,.35); }
 .target-wrap { margin-top: 8px; }
-.target-top { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; opacity: .9; margin-bottom: 4px; }
+.target-top { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 700; opacity: .92; margin-bottom: 4px; gap: 6px; }
+.target-top .tl { display: inline-flex; align-items: baseline; gap: 4px; }
+.target-top .en { font-size: 9.5px; opacity: .82; }
 .target-track { height: 5px; background: rgba(255,255,255,.22); border-radius: 999px; overflow: hidden; }
 .target-fill { height: 100%; background: #4ADE80; width: 0%; transition: width .45s cubic-bezier(.22,1,.36,1); border-radius: 999px; }
-.qr-box { background: var(--surface, #fff); border: 2px solid var(--m-blue, #1D4ED8); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: center; }
-.qr-svg svg { width: 168px; height: 168px; display: block; border-radius: 6px; }
+#upiQrSheet { z-index: 60 !important; }
+#upiQrChips { display: grid !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; gap: 5px !important; width: 100%; }
+#upiQrChips button { padding: 6px 2px !important; font-size: 11.5px !important; min-width: 0; }
+.qr-box { background: #FFFFFF; border: 2px solid var(--m-blue, #1D4ED8); border-radius: 16px; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+.qr-svg { background: #FFFFFF; padding: 4px; border-radius: 8px; }
+.qr-svg svg { width: 168px; height: 168px; display: block; border-radius: 4px; }
 body.simple #micBig { position: relative; overflow: visible; }
 body.simple #micBig::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--coffee); opacity: 0; pointer-events: none; animation: micBreathe 2.4s ease-out infinite; }
 body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s ease-out infinite; }
@@ -2431,7 +2443,7 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
 @keyframes rowGlow { 0% { opacity: 0; transform: translateY(-8px) scale(.98); box-shadow: 0 0 0 3px rgba(22,163,74,.35); } 100% { opacity: 1; transform: translateY(0) scale(1); box-shadow: none; } }
 .confetti-dot { position: fixed; width: 8px; height: 8px; border-radius: 2px; z-index: 96; pointer-events: none; animation: confettiFall 1.05s ease-out forwards; }
 @keyframes confettiFall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: 0; transform: translateY(150px) rotate(320deg); } }
-@media (prefers-reduced-motion: reduce) { body.simple #micBig::after, .tot.hero.bump, .float-pop, .entry-row.just-saved, .confetti-dot { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { body.simple #micBig::after, .tot.hero.bump, .float-pop, .entry-row.just-saved, .row.just-saved, .confetti-dot { animation: none !important; } }
 </style>
 </head>
 <body>
@@ -3382,6 +3394,8 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
     <label class="check-row" id="speakBackRow"><input type="checkbox" id="setSpeakBack" checked> <span class="bi"><span class="ta">திரும்ப சொல்லு</span><span class="en">Speak back</span></span></label>
     <label class="check-row" id="hapticsRow"><input type="checkbox" id="setHaptics" checked> <span class="bi"><span class="ta">தொடும்போது சிறு அதிர்வு</span><span class="en">Tiny vibration on taps</span></span></label>
     <label class="check-row" id="itemsRow"><input type="checkbox" id="setShowItems"> <span class="bi"><span class="ta">உணவு பட்டியல் காட்டு</span><span class="en">Show item buttons</span></span></label>
+    <label class="lab bi" for="setDailyTarget" style="margin-top:8px"><span class="ta">தினசரி இலக்கு ₹ (0 = மறை)</span><span class="en">Daily target ₹ (0 = hide)</span></label>
+    <input id="setDailyTarget" class="full" type="number" inputmode="numeric" min="0" step="any" placeholder="0">
     <p class="help"><span class="bi"><span class="ta">இன்று திரையில் இட்லி / தோசை பொத்தான்கள். அணைத்திருந்தாலும் குரல் / தட்டச்சு பதிவில் விலைப் பட்டியல் வேலை செய்யும்.</span><span class="en">Idli / dosa buttons on Today. Voice and typed entries still use your item list and prices when this is off.</span></span></p>
     <label class="check-row" id="simpleRow"><input type="checkbox" id="setSimpleUI" checked> <span class="bi"><span class="ta">எளிய திரை (முக்கியமானவை மட்டும்)</span><span class="en">Simple screen — only the must-haves</span></span></label>
     <button type="button" class="ghost" id="btnOpenCustomSet" style="width:100%;margin-top:8px"><span class="bi" style="align-items:center"><span class="ta">விருப்பம் — மைக் அளவு & திரை</span><span class="en">Customize mic size & layout</span></span></button>
@@ -3719,8 +3733,8 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
   <input id="upiQrId" class="full" autocomplete="off" placeholder="e.g. murugan@okaxis" style="margin-bottom:8px">
   <label class="cu-label bi" for="upiQrAmt"><span class="ta">தொகை ₹ (விரும்பினால்)</span><span class="en">Amount ₹ (optional)</span></label>
   <input id="upiQrAmt" class="full" type="number" inputmode="decimal" min="0" step="any" placeholder="₹" style="margin-bottom:8px">
-  <div class="qty-chips" id="upiQrChips" style="margin-bottom:10px;justify-content:center">
-    <button type="button" data-qramt="">Any ₹</button>
+  <div class="qty-chips" id="upiQrChips" style="margin-bottom:10px">
+    <button type="button" data-qramt=""><span class="bi" style="align-items:center"><span class="ta">எந்த ₹</span><span class="en">Any ₹</span></span></button>
     <button type="button" data-qramt="50">₹50</button>
     <button type="button" data-qramt="100">₹100</button>
     <button type="button" data-qramt="200">₹200</button>
@@ -3728,10 +3742,15 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
   </div>
   <div class="qr-box" id="upiQrBox">
     <div class="qr-svg" id="upiQrSvg"></div>
+    <img id="upiQrImgPreview" alt="Shop QR" hidden style="max-width:176px;max-height:176px;border-radius:8px;object-fit:contain;background:#fff">
     <div class="help" id="upiQrUri" style="word-break:break-all;text-align:center;margin-top:6px"></div>
   </div>
+  <div class="modal-actions" style="margin-top:8px;gap:6px">
+    <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700"><input type="file" id="upiQrImgInput" accept="image/*" hidden><span class="bi" style="align-items:center"><span class="ta">📷 QR படம் பதிவேற்று</span><span class="en">Upload QR photo</span></span></label>
+    <button type="button" class="ghost" id="upiQrImgClear" hidden><span class="bi" style="align-items:center"><span class="ta">QR படம் நீக்கு</span><span class="en">Remove QR photo</span></span></button>
+  </div>
   <div class="modal-actions" style="margin-top:10px">
-    <button type="button" class="ok" id="upiQrPaid" style="flex:1"><span class="bi" style="align-items:center"><span class="ta">✓ பணம் வந்தாச்சு</span><span class="en">Paid (UPI)</span></span></button>
+    <button type="button" class="ok" id="upiQrPaid" style="flex:1;white-space:nowrap;font-size:13px"><span class="bi" style="align-items:center"><span class="ta">✓ பணம் வந்தாச்சு</span><span class="en">Paid (UPI)</span></span></button>
     <button type="button" class="ghost" id="upiQrDone"><span class="bi" style="align-items:center"><span class="ta">மூடு</span><span class="en">Close</span></span></button>
   </div>
 </div>

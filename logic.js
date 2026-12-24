@@ -6960,27 +6960,39 @@
     return n;
   }
 
-  /** Build a standard NPCI UPI payment URI. */
+  /** Build a standard NPCI UPI payment URI with strict VPA validation & safe length fit for QR V1-V5. */
   function buildUpiUri(upiId, shopName, amount) {
     const pa = String(upiId || "").trim();
-    if (!pa || !pa.includes("@")) return "";
-    const pn = encodeURIComponent(String(shopName || "Shop").trim().slice(0, 40) || "Shop");
+    if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(pa) || /\s/.test(pa)) return "";
     const am = roundMoney(Number(amount) || 0);
-    return `upi://pay?pa=${encodeURIComponent(pa)}&pn=${pn}${am > 0 ? "&am=" + am : ""}&cu=INR`;
+    const tail = `${am > 0 ? "&am=" + am : ""}&cu=INR`;
+    const base = `upi://pay?pa=${encodeURIComponent(pa)}`;
+    const rawName = String(shopName || "Shop").trim() || "Shop";
+    let pn = encodeURIComponent(rawName.slice(0, 40));
+    let uri = `${base}&pn=${pn}${tail}`;
+    if (new TextEncoder().encode(uri).length <= 106) return uri;
+    // Shorten non-ASCII/long shop name cleanly without ever truncating pa/am/cu
+    for (let len = 20; len >= 4; len -= 4) {
+      pn = encodeURIComponent(rawName.slice(0, len));
+      uri = `${base}&pn=${pn}${tail}`;
+      if (new TextEncoder().encode(uri).length <= 106) return uri;
+    }
+    return `${base}${tail}`;
   }
 
-  /** Pure-JS offline QR Code SVG generator (Byte mode, ECC Level L, Versions 1-4, up to 78 bytes). */
+  /** Pure-JS offline QR Code SVG generator (Byte mode, ECC Level L, Versions 1-5, up to 106 bytes, 4-module quiet zone). */
   function qrSvg(text) {
     const data = Array.from(new TextEncoder().encode(String(text || "")));
-    // Version capacities (Byte mode, ECC L): v1=17, v2=32, v3=53, v4=78
     const VERS = [
       { v: 1, sz: 21, cap: 17, total: 19, ec: 7, align: [] },
       { v: 2, sz: 25, cap: 32, total: 34, ec: 10, align: [18] },
       { v: 3, sz: 29, cap: 53, total: 55, ec: 15, align: [22] },
-      { v: 4, sz: 33, cap: 78, total: 80, ec: 20, align: [26] }
+      { v: 4, sz: 33, cap: 78, total: 80, ec: 20, align: [26] },
+      { v: 5, sz: 37, cap: 106, total: 108, ec: 26, align: [30] }
     ];
-    const spec = VERS.find((x) => data.length <= x.cap) || VERS[3];
-    const bytes = data.slice(0, spec.cap);
+    const spec = VERS.find((x) => data.length <= x.cap);
+    if (!spec) return "";
+    const bytes = data;
     const bits = [];
     const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
     pushBits(4, 4); // Byte mode
@@ -7028,15 +7040,18 @@
     };
     finder(0, 0); finder(0, N - 7); finder(N - 7, 0);
     for (let i = 8; i < N - 8; i++) { setMod(6, i, i % 2 === 0 ? 1 : 0, 1); setMod(i, 6, i % 2 === 0 ? 1 : 0, 1); }
-    setMod(N - 8, 8, 1, 1);
+    setMod(N - 8, 8, 1, 1); // Mandatory dark module
     for (const a of spec.align) {
       for (let r = -2; r <= 2; r++) for (let c = -2; c <= 2; c++) {
         setMod(a + r, a + c, Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0) ? 1 : 0, 1);
       }
     }
+    // Format info for ECC L (01) + Mask 0 (000) -> 0x77C4 (placed accurately without overwriting dark module)
+    const fmt = 0x77c4;
     for (let i = 0; i < 15; i++) {
-      if (i < 6) setMod(8, i, 0, 1); else if (i < 8) setMod(8, i + 1, 0, 1); else setMod(8, N - 15 + i, 0, 1);
-      if (i < 8) setMod(N - 1 - i, 8, 0, 1); else if (i < 9) setMod(15 - i, 8, 0, 1); else setMod(14 - i, 8, 0, 1);
+      const bit = (fmt >> (14 - i)) & 1;
+      if (i < 6) setMod(8, i, bit, 1); else if (i < 8) setMod(8, i + 1, bit, 1); else setMod(8, N - 15 + i, bit, 1);
+      if (i < 7) setMod(N - 1 - i, 8, bit, 1); else if (i === 7) setMod(8, 8, bit, 1); else if (i === 8) setMod(7, 8, bit, 1); else setMod(14 - i, 8, bit, 1);
     }
     let bi = 0;
     for (let c = N - 1; c > 0; c -= 2) {
@@ -7053,14 +7068,7 @@
         }
       }
     }
-    // Format info for ECC L (01) + Mask 0 (000) -> 0x77C4
-    const fmt = 0x77c4;
-    for (let i = 0; i < 15; i++) {
-      const bit = (fmt >> (14 - i)) & 1;
-      if (i < 6) setMod(8, i, bit, 1); else if (i < 8) setMod(8, i + 1, bit, 1); else setMod(8, N - 15 + i, bit, 1);
-      if (i < 8) setMod(N - 1 - i, 8, bit, 1); else if (i < 9) setMod(15 - i, 8, bit, 1); else setMod(14 - i, 8, bit, 1);
-    }
-    const pad = 2, vb = N + pad * 2;
+    const pad = 4, vb = N + pad * 2;
     let rects = `<rect width="${vb}" height="${vb}" fill="#fff"/>`;
     for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (mat[r][c] === 1) rects += `<rect x="${c + pad}" y="${r + pad}" width="1" height="1" fill="#000"/>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${vb} ${vb}" shape-rendering="crispEdges" role="img" aria-label="UPI QR">${rects}</svg>`;

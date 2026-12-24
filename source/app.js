@@ -284,6 +284,7 @@
       wizardDone: parsed && parsed.wizardDone,
       shopTemplate: parsed && parsed.shopTemplate,
       shopUpiId: parsed && typeof parsed.shopUpiId === "string" ? parsed.shopUpiId.trim().slice(0, 80) : "",
+      shopQrImg: L.cleanShopPhoto(parsed && parsed.shopQrImg),
       dailyTarget: Math.max(0, Number(parsed && parsed.dailyTarget) || 0)
     };
     if (!parsed || parsed.kadanPay == null || parsed.dayCutoffHour == null) state.settingsMigrated = true;
@@ -893,7 +894,7 @@
     if (streakEl && L.dailyStreak) {
       const sk = L.dailyStreak(state.entries, L.todayISO());
       streakEl.hidden = sk < 2;
-      if (sk >= 2) streakEl.textContent = "🔥 " + sk;
+      if (sk >= 2) { streakEl.textContent = "🔥 " + sk; streakEl.title = S("தொடர் நாட்கள்", "Daily streak"); }
     }
     const tw = document.getElementById("targetBarWrap");
     if (tw) {
@@ -901,7 +902,7 @@
       tw.hidden = !(tgt > 0);
       if (tgt > 0) {
         const pct = Math.min(100, Math.round((t.income / tgt) * 100));
-        const tl = document.getElementById("targetLbl"); if (tl) tl.textContent = TL("இலக்கு", "Target") + " " + formatMoney(tgt);
+        const tl = document.getElementById("targetLbl"); if (tl) tl.innerHTML = TL("இலக்கு", "Target") + " " + escapeHtml(formatMoney(tgt));
         const tp = document.getElementById("targetPct"); if (tp) tp.textContent = pct + "%";
         const tf = document.getElementById("targetFill"); if (tf) tf.style.width = pct + "%";
       }
@@ -1182,12 +1183,11 @@
     const today = L.todayISO();
     if (state.date === today) {
       const tot = L.computeTotals(state.entries, today).income;
-      const msKey = "kadai-ms-" + today;
       let hit = 0;
-      try { hit = Number(sessionStorage.getItem(msKey) || 0); } catch {}
+      try { if (localStorage.getItem("kadai-ms-date") === today) hit = Number(localStorage.getItem("kadai-ms-tier") || 0); } catch {}
       const tier = tot >= 10000 ? 10000 : tot >= 5000 ? 5000 : tot >= 1000 ? 1000 : 0;
       if (tier > hit) {
-        try { sessionStorage.setItem(msKey, String(tier)); } catch {}
+        try { localStorage.setItem("kadai-ms-date", today); localStorage.setItem("kadai-ms-tier", String(tier)); } catch {}
         const cols = ["#22C55E", "#3B82F6", "#F59E0B", "#EC4899"];
         for (let i = 0; i < 14; i++) {
           const d = document.createElement("div");
@@ -1206,7 +1206,7 @@
   function applyLedger(result, okMsg, opts) {
     if (!result.ok) return false;
     state.entries = result.entries;
-    if (result.entry && result.entry.type === "income") celebrateSave(result.entry.amount, L.payModeOf(result.entry), result.entry.id);
+    if (result.entry && result.entry.type === "income" && !(opts && opts.skipCelebrate)) celebrateSave(result.entry.amount, L.payModeOf(result.entry), result.entry.id);
     saveStore();
     render();
     if (okMsg && !(opts && opts.skipToast)) toast(okMsg);
@@ -1328,7 +1328,7 @@
     }
     const res = ledger().edit(id, { qty, amount: L.roundMoney(qty * Number(entry.unitPrice)) });
     if (res.ok && entry.date !== L.todayISO()) audit("edit", entry, res.entry);
-    applyLedger(res);
+    applyLedger(res, null, { skipCelebrate: true });
   }
 
   /* ---------- Voice (one-shot) ---------- */
@@ -6017,6 +6017,16 @@
       saveStore();
       render();
     });
+    const dtInp = document.getElementById("setDailyTarget");
+    if (dtInp) {
+      dtInp.value = state.settings.dailyTarget ? String(state.settings.dailyTarget) : "";
+      dtInp.addEventListener("change", () => {
+        state.settings.dailyTarget = Math.max(0, Math.round(Number(dtInp.value) || 0));
+        dtInp.value = state.settings.dailyTarget ? String(state.settings.dailyTarget) : "";
+        saveStore();
+        render();
+      });
+    }
     document.getElementById("calcClose").addEventListener("click", hideCalc);
     document.getElementById("calcIncome").addEventListener("click", () => saveCalc("income"));
     document.getElementById("calcExpense").addEventListener("click", () => saveCalc("expense"));
@@ -7091,17 +7101,24 @@
       const idEl = document.getElementById("upiQrId");
       const amtEl = document.getElementById("upiQrAmt");
       const svgEl = document.getElementById("upiQrSvg");
+      const imgEl = document.getElementById("upiQrImgPreview");
+      const clrEl = document.getElementById("upiQrImgClear");
       const uriEl = document.getElementById("upiQrUri");
+      const hasCustomImg = !!(state.settings && state.settings.shopQrImg);
+      if (imgEl) { imgEl.hidden = !hasCustomImg; if (hasCustomImg) imgEl.src = state.settings.shopQrImg; }
+      if (clrEl) clrEl.hidden = !hasCustomImg;
+      if (svgEl) svgEl.hidden = hasCustomImg;
       const pa = idEl ? idEl.value.trim() : "";
       const am = amtEl ? (Number(amtEl.value) || 0) : 0;
       const uri = L.buildUpiUri ? L.buildUpiUri(pa, shopTitle(), am) : "";
-      if (svgEl) svgEl.innerHTML = uri && L.qrSvg ? L.qrSvg(uri) : "";
-      if (uriEl) uriEl.textContent = uri || S("சரியான UPI ID போடவும் (உதா. name@okaxis)", "Enter a valid UPI ID (e.g. name@okaxis)");
+      if (svgEl && !hasCustomImg) svgEl.innerHTML = uri && L.qrSvg ? L.qrSvg(uri) : "";
+      if (uriEl) uriEl.textContent = hasCustomImg ? (am > 0 ? formatMoney(am) : "") : (uri || S("சரியான UPI ID போடவும் (உதா. name@okaxis)", "Enter a valid UPI ID (e.g. name@okaxis)"));
       document.querySelectorAll("#upiQrChips [data-qramt]").forEach((b) => {
         b.classList.toggle("on", Number(b.getAttribute("data-qramt") || 0) === am);
       });
     };
     const openUpiQr = () => {
+      if (typeof closeMore === "function") closeMore();
       const uf = document.getElementById("upiFolderSheet");
       if (uf) uf.hidden = true;
       const qr = document.getElementById("upiQrSheet");
@@ -7133,14 +7150,35 @@
       amtInp.value = b.getAttribute("data-qramt") || "";
       renderUpiQr();
     });
+    const qrImgInp = document.getElementById("upiQrImgInput");
+    if (qrImgInp) qrImgInp.addEventListener("change", async () => {
+      const file = qrImgInp.files && qrImgInp.files[0];
+      qrImgInp.value = "";
+      if (!file) return;
+      try {
+        const dataUrl = typeof shrinkPhoto === "function" ? await shrinkPhoto(file) : "";
+        if (!dataUrl) { toast(S("படத்தைத் திறக்க முடியவில்லை", "Could not open that photo")); return; }
+        state.settings.shopQrImg = dataUrl;
+        saveStore();
+        renderUpiQr();
+      } catch { toast(S("படத்தைத் திறக்க முடியவில்லை", "Could not open that photo")); }
+    });
+    on("upiQrImgClear", () => {
+      state.settings.shopQrImg = "";
+      saveStore();
+      renderUpiQr();
+    });
     on("upiQrPaid", () => {
       const am = L.roundMoney(Number(amtInp && amtInp.value) || 0);
       if (!am || am <= 0) { toast(S("தொகை போடவும் (எ.கா. 120)", "Enter an amount (e.g. 120)")); return; }
       const led = ledger();
       const res = led.add({ type: "income", date: state.date || L.todayISO(), item: S("UPI QR", "UPI QR"), qty: 1, unit: "எண்ணிக்கை", amount: am, payMode: "upi" });
-      if (applyLedger(res, savedToast("UPI QR"))) {
+      if (res.ok) {
         if (amtInp) amtInp.value = "";
         closeUpiQr();
+        if (typeof closeMore === "function") closeMore();
+        if (state.tab !== "Today") setTab("Today");
+        applyLedger(res, savedToast("UPI QR"));
       }
     });
   }
