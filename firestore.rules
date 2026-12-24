@@ -1,0 +1,88 @@
+// Kadai Tracker — Firestore security rules (production, NOT test mode).
+// Paste into Firebase console → Firestore Database → Rules → Publish, ONLY after the Firebase project exists.
+// Design: kadai-tracker-cloud-plan.md. Roles live in shops/{shopId}/members/{uid} ('owner' | 'worker').
+//  - everything is members-only
+//  - shop settings (settings/main), members, invites: owner only
+//  - entries: any member may create; edit / soft-delete (an update with deleted:true) of an entry older than 24 h is owner-only;
+//    nothing is ever hard-deleted (tombstones, so a stale phone cannot silently resurrect a deleted entry).
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function memberDoc(shopId) { return /databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid); }
+    function isMember(shopId) { return signedIn() && exists(memberDoc(shopId)); }
+    function isOwner(shopId) { return isMember(shopId) && get(memberDoc(shopId)).data.role == 'owner'; }
+    // entries carry createdAtMs (number); a worker may only change entries created in the last 24 h
+    function fresh() { return resource.data.createdAtMs is number && resource.data.createdAtMs > request.time.toMillis() - 86400000; }
+    function stamped() { return request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.keys().hasAll(['type', 'amount', 'date', 'updatedAt', 'createdAtMs']); }
+
+    // Exact get of a known code only. Never list.
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.shopId is string && isOwner(request.resource.data.shopId);
+      allow update: if signedIn() && isOwner(resource.data.shopId) && request.resource.data.shopId == resource.data.shopId;
+      allow delete: if signedIn() && isOwner(resource.data.shopId);
+    }
+
+    match /shops/{shopId} {
+      allow read: if isMember(shopId);
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && request.resource.data.name is string;
+      allow update: if isOwner(shopId) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(shopId);
+        allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'owner'
+          && get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == uid;
+        allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'worker'
+          && request.resource.data.inviteCode is string
+          && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode))
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.active == true
+          && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.shopId == shopId;
+        allow update, delete: if isOwner(shopId);
+      }
+
+      // owner-only: menu, prices, shop name / sub title, wage rates (settings/main)
+      match /settings/{docId} {
+        allow read: if isMember(shopId);
+        allow create, update: if isOwner(shopId);
+        allow delete: if false;
+      }
+
+      match /entries/{entryId} {
+        allow read: if isMember(shopId);
+        allow create: if isMember(shopId) && stamped() && (isOwner(shopId) || (request.resource.data.createdAtMs is number && request.resource.data.createdAtMs <= request.time.toMillis() + 60000 && request.resource.data.createdAtMs >= request.time.toMillis() - 300000));
+        allow update: if isMember(shopId) && stamped() && request.resource.data.createdAtMs == resource.data.createdAtMs && (isOwner(shopId) || fresh());
+        allow delete: if false; // soft delete only (deleted: true + deletedAt + updatedAt)
+      }
+
+      match /stock/{itemId} {
+        allow read: if isMember(shopId);
+        allow create, update: if isMember(shopId);
+        allow delete: if isOwner(shopId);
+      }
+      match /stockMoves/{moveId} {
+        allow read: if isMember(shopId);
+        allow create: if isMember(shopId);
+        allow update, delete: if false; // append-only
+      }
+      match /staff/{staffId} {
+        allow read: if isOwner(shopId);
+        allow create, update: if isOwner(shopId);
+        allow delete: if false;
+      }
+      match /wages/{wageId} {
+        allow read: if isOwner(shopId);
+        allow create: if isOwner(shopId);
+        allow update, delete: if false;
+      }
+      match /snapshots/{dayId} {
+        allow read: if isMember(shopId);
+        allow create, update: if isMember(shopId);
+        allow delete: if isOwner(shopId);
+      }
+    }
+  }
+}
