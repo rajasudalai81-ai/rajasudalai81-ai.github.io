@@ -4147,6 +4147,7 @@
     if (open("confirmCard")) { closeConfirm(); return true; }
     if (open("modal")) { closeModal(); resetDeleteButtons(); return true; }
     if (open("sheet")) { closeForm(); return true; }
+    if (open("upiQrSheet")) { const q = document.getElementById("upiQrSheet"); if (q) q.hidden = true; hideBackdropIfFree(); return true; }
     if (open("settings")) { closeSettings(); return true; }
     if (open("moreSheet")) { closeMore(); return true; }
     if (open("langSheet")) { closeLangSheet(); return true; }
@@ -6282,7 +6283,7 @@
     return ["help", "dlg", "pinModal", "confirmCard", "modal", "sheet", "settings", "pledger", "moreSheet", "langSheet"].some((id) => { const e = document.getElementById(id); return !!e && !e.hidden; });
   }
   /** v19.3: the layers that sit on the dim backdrop, top-most first (same order as the Back button). */
-  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["staffCalSheet", () => closeStaffCal()], ["upiFolderSheet", () => closeUpiFolder()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
+  const OVERLAYS = [["pinModal", () => closePin()], ["dlg", () => closeDlg(true)], ["confirmCard", () => closeConfirm()], ["modal", () => { closeModal(); resetDeleteButtons(); }], ["sheet", () => closeForm()], ["fastPad", () => closeFastPad()], ["searchSheet", () => closeSearch()], ["customSheet", () => closeCustom()], ["netSheet", () => closeNetSheet()], ["staffCalSheet", () => closeStaffCal()], ["upiQrSheet", () => { const q = document.getElementById("upiQrSheet"); if (q) q.hidden = true; hideBackdropIfFree(); }], ["upiFolderSheet", () => closeUpiFolder()], ["settings", () => closeSettings()], ["moreSheet", () => closeMore()], ["langSheet", () => closeLangSheet()], ["colorSheet", () => closeColorSheet()], ["iosSheet", () => closeIosSheet()], ["profileSheet", () => closeProfile()]];
   function hideBackdropIfFree() {
     const busy = OVERLAYS.some((o) => { const e = document.getElementById(o[0]); return !!e && !e.hidden; });
     if (!busy) document.getElementById("backdrop").hidden = true;
@@ -7134,6 +7135,12 @@
       if (qr) qr.hidden = true;
     };
     on("btnShopQr", openUpiQr);
+    on("btnHomeQr", openUpiQr);
+    on("btnHeaderQr", openUpiQr);
+    on("btnQrToSms", () => {
+      closeUpiQr();
+      openUpiFolder();
+    });
     on("closeUpiQr", closeUpiQr);
     on("upiQrDone", closeUpiQr);
     const idInp = document.getElementById("upiQrId");

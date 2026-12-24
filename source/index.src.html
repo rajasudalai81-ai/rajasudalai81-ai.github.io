@@ -2449,6 +2449,19 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
 .confetti-dot { position: fixed; width: 8px; height: 8px; border-radius: 2px; z-index: 96; pointer-events: none; animation: confettiFall 1.05s ease-out forwards; }
 @keyframes confettiFall { 0% { opacity: 1; transform: translateY(0) rotate(0deg); } 100% { opacity: 0; transform: translateY(150px) rotate(320deg); } }
 @media (prefers-reduced-motion: reduce) { body.simple #micBig::after, .tot.hero.bump, .float-pop, .entry-row.just-saved, .row.just-saved, .confetti-dot { animation: none !important; } }
+.quick-toggle-row { flex-wrap: nowrap !important; gap: 5px !important; }
+.quick-toggle-row .type-toggle { flex: 1 1 0; min-width: 0; padding: 6px 5px !important; justify-content: center; }
+.quick-toggle-row .type-toggle .en, .quick-toggle-row .type-toggle .ta { white-space: nowrap !important; }
+#btnHomeQr .en, #btnHeaderQr .en { font-size: 9px !important; white-space: nowrap !important; }
+body.simple.layout-dock #todayTop #btnHomeQr { display: none !important; }
+body.simple.layout-dock #headRowFull { display: flex !important; gap: 6px; margin-top: 4px; }
+body.simple.layout-dock #chipSimple { display: none !important; }
+#headRowFull { gap: 6px; }
+@media (max-width: 345px) {
+  .quick-toggle-row { gap: 4px !important; }
+  .quick-toggle-row .type-toggle { padding: 5px 2px !important; font-size: 10.5px !important; }
+  .quick-toggle-row .type-toggle .tt-ico { display: none; }
+}
 </style>
 </head>
 <body>
@@ -2490,6 +2503,7 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
       </div>
       <div class="head-row-full" id="headRowFull">
         <button type="button" class="screen-chip" id="chipSimple" data-screen-to="simple" aria-label="எளிய திரை / Simple screen" data-i18n-aria="எளிய திரை|Simple screen"><span class="sc-ico" aria-hidden="true">✨</span><span class="bi"><span class="ta">எளிய திரை</span><span class="en">Simple screen</span></span></button>
+        <button type="button" class="screen-chip" id="btnHeaderQr" aria-haspopup="dialog" aria-label="கடை QR / Shop QR" data-i18n-aria="கடை QR|Shop QR"><span class="sc-ico" aria-hidden="true">📱</span><span class="bi"><span class="ta">QR</span><span class="en">Shop QR</span></span></button>
       </div>
     </header>
 
@@ -2594,6 +2608,10 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
         <button type="button" class="type-toggle" id="btnCustomize" aria-haspopup="dialog" aria-label="விருப்பம் / Customize" data-i18n-aria="விருப்பம்|Customize">
           <span class="tt-ico" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>
           <span class="bi"><span class="ta">அளவு</span><span class="en">Size</span></span>
+        </button>
+        <button type="button" class="type-toggle" id="btnHomeQr" aria-haspopup="dialog" aria-label="கடை QR / Shop QR" data-i18n-aria="கடை QR|Shop QR">
+          <span class="tt-ico" aria-hidden="true">📱</span>
+          <span class="bi"><span class="ta">QR</span><span class="en">Shop QR</span></span>
         </button>
       </div>
       <div class="quick" id="quickRow">
@@ -3753,6 +3771,7 @@ body.listening #micBig::after { border-color: #16A34A; animation: micWave .95s e
   <div class="modal-actions" style="margin-top:8px;gap:6px">
     <label class="ghost" style="display:inline-flex;align-items:center;justify-content:center;padding:7px 10px;border-radius:10px;cursor:pointer;font-size:12px;font-weight:700"><input type="file" id="upiQrImgInput" accept="image/*" hidden><span class="bi" style="align-items:center"><span class="ta">📷 QR படம் பதிவேற்று</span><span class="en">Upload QR photo</span></span></label>
     <button type="button" class="ghost" id="upiQrImgClear" hidden><span class="bi" style="align-items:center"><span class="ta">QR படம் நீக்கு</span><span class="en">Remove QR photo</span></span></button>
+    <button type="button" class="ghost" id="btnQrToSms"><span class="bi" style="align-items:center"><span class="ta">📂 SMS சேமி</span><span class="en">UPI SMS</span></span></button>
   </div>
   <div class="modal-actions" style="margin-top:10px">
     <button type="button" class="ok" id="upiQrPaid" style="flex:1;white-space:nowrap;font-size:13px"><span class="bi" style="align-items:center"><span class="ta">✓ பணம் வந்தாச்சு</span><span class="en">Paid (UPI)</span></span></button>
