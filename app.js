@@ -7134,6 +7134,11 @@
       if (qr) qr.hidden = true;
     };
     on("btnShopQr", openUpiQr);
+    on("btnHomeQr", openUpiQr);
+    on("btnQrToSms", () => {
+      closeUpiQr();
+      openUpiFolder();
+    });
     on("closeUpiQr", closeUpiQr);
     on("upiQrDone", closeUpiQr);
     const idInp = document.getElementById("upiQrId");
