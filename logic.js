@@ -5792,7 +5792,7 @@
     }
     // Prefer explicit currency-prefixed amounts (₹ / Rs. / INR) so dates or counts like "Credited 2026-12-24" or "Received 2 payments" are never misread.
     const amtM = /(?:₹|rs\.?|inr)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s)
-      || /(?:credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*(?:₹|rs\.?|inr)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i.exec(s);
+      || /(?:credited\s+(?:with|by)?|received|paid)\s*[:\-]?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d\-\/]|\s*(?:payments?|txns?|transactions?|items?|orders?|times?|entries?|rupees?\s*off)\b)/i.exec(s);
     if (!amtM) return { ok: false, reason: "no-amount" };
     const cleanNum = amtM[1].replace(/,/g, "");
     const amount = roundMoney(Number(cleanNum));

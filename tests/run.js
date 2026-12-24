@@ -3840,6 +3840,10 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   assertEqual(LA.parseUpiSms("Not received Rs.500 yet from Raj").ok, false, "audit: parseUpiSms rejects Not received");
   assertEqual(LA.parseUpiSms("Rs.500 paid by Raj to Sri Ganesh").ok, true, "audit: parseUpiSms accepts paid by customer to shop");
   assertEqual(LA.parseUpiSms("Your a/c XXXX1234 credited by Rs. 200.00 on 24Dec26").who, "", "audit: parseUpiSms does not set who=Rs");
+  assertEqual(LA.parseUpiSms("Your account is credited with 300 from Ravi").amount, 300, "audit: parseUpiSms reads bare credited amount");
+  assertEqual(LA.parseUpiSms("Received 300.50 from Priya").amount, 300.5, "audit: parseUpiSms reads bare received amount");
+  assertEqual(LA.parseUpiSms("Credited 2026-12-24").ok, false, "audit: parseUpiSms rejects bare date");
+  assertEqual(LA.parseUpiSms("Received 2 payments").ok, false, "audit: parseUpiSms rejects bare count");
 
   // purgeTombstones protects archivedUpi & keepIds
   const pgKeep = LA.purgeTombstones([
