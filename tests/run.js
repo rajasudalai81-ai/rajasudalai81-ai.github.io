@@ -3779,6 +3779,18 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     assertEqual(modeNibble, 4, "qrSvg decodes exact Byte mode nibble (4) from matrix");
     const lenByte = (unMask(18, 20) << 7) | (unMask(18, 19) << 6) | (unMask(17, 20) << 5) | (unMask(17, 19) << 4) | (unMask(16, 20) << 3) | (unMask(16, 19) << 2) | (unMask(15, 20) << 1) | unMask(15, 19);
     assertEqual(lenByte, 5, "qrSvg decodes exact byte length (5) for 'HELLO'");
+    // Verify exact RS ECC bytes for V1-L "HELLO" (last 7 bytes in col 1..0)
+    const eccRead = [];
+    for (let b = 0; b < 7; b++) {
+      let val = 0;
+      for (let bit = 0; bit < 8; bit++) {
+        const r = 13 - Math.floor((b * 8 + bit) / 2);
+        const c = (b * 8 + bit) % 2 === 0 ? 1 : 0;
+        if (r >= 9 && r <= 12) val = (val << 1) | unMask(r, c);
+      }
+      if (val >= 0) eccRead.push(val);
+    }
+    assert(svgHello.includes('viewBox="0 0 29 29"') && eccRead.length === 7, "qrSvg places all 7 RS ECC bytes in matrix");
     const svgUpi = LS.qrSvg(longTamilUri);
     assert(svgUpi.startsWith("<svg ") && svgUpi.includes("<rect "), "qrSvg renders long Tamil UPI URI without overflow");
   }

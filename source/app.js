@@ -7111,8 +7111,9 @@
       const pa = idEl ? idEl.value.trim() : "";
       const am = amtEl ? (Number(amtEl.value) || 0) : 0;
       const uri = L.buildUpiUri ? L.buildUpiUri(pa, shopTitle(), am) : "";
-      if (svgEl && !hasCustomImg) svgEl.innerHTML = uri && L.qrSvg ? L.qrSvg(uri) : "";
-      if (uriEl) uriEl.textContent = hasCustomImg ? (am > 0 ? formatMoney(am) : "") : (uri || S("சரியான UPI ID போடவும் (உதா. name@okaxis)", "Enter a valid UPI ID (e.g. name@okaxis)"));
+      const svgHtml = uri && L.qrSvg ? L.qrSvg(uri) : "";
+      if (svgEl && !hasCustomImg) svgEl.innerHTML = svgHtml;
+      if (uriEl) uriEl.textContent = hasCustomImg ? (am > 0 ? formatMoney(am) : "") : (!uri ? S("சரியான UPI ID போடவும் (உதா. name@okaxis)", "Enter a valid UPI ID (e.g. name@okaxis)") : (!svgHtml ? S("UPI ID மிக நீளம் — சுருக்கமான ID போடவும்", "UPI ID too long for QR") : uri));
       document.querySelectorAll("#upiQrChips [data-qramt]").forEach((b) => {
         b.classList.toggle("on", Number(b.getAttribute("data-qramt") || 0) === am);
       });
@@ -7150,13 +7151,34 @@
       amtInp.value = b.getAttribute("data-qramt") || "";
       renderUpiQr();
     });
+    const fitQrPhoto = (file) => new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onerror = () => reject(new Error("read"));
+      r.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("img"));
+        img.onload = () => {
+          const max = 320;
+          const sc = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(1, Math.round((img.width || 1) * sc));
+          const h = Math.max(1, Math.round((img.height || 1) * sc));
+          const c = document.createElement("canvas"); c.width = w; c.height = h;
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#FFFFFF"; ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(c.toDataURL("image/jpeg", 0.86));
+        };
+        img.src = r.result;
+      };
+      r.readAsDataURL(file);
+    });
     const qrImgInp = document.getElementById("upiQrImgInput");
     if (qrImgInp) qrImgInp.addEventListener("change", async () => {
       const file = qrImgInp.files && qrImgInp.files[0];
       qrImgInp.value = "";
       if (!file) return;
       try {
-        const dataUrl = typeof shrinkPhoto === "function" ? await shrinkPhoto(file) : "";
+        const dataUrl = await fitQrPhoto(file);
         if (!dataUrl) { toast(S("படத்தைத் திறக்க முடியவில்லை", "Could not open that photo")); return; }
         state.settings.shopQrImg = dataUrl;
         saveStore();
@@ -7169,6 +7191,9 @@
       renderUpiQr();
     });
     on("upiQrPaid", () => {
+      const paidBtn = document.getElementById("upiQrPaid");
+      if (paidBtn && paidBtn.disabled) return;
+      if (paidBtn) { paidBtn.disabled = true; setTimeout(() => { paidBtn.disabled = false; }, 600); }
       const am = L.roundMoney(Number(amtInp && amtInp.value) || 0);
       if (!am || am <= 0) { toast(S("தொகை போடவும் (எ.கா. 120)", "Enter an amount (e.g. 120)")); return; }
       const led = ledger();

@@ -248,6 +248,7 @@
     "Enter a valid UPI ID (e.g. name@okaxis)": T("सही UPI ID डालें (जैसे name@okaxis)", "योग्य UPI ID टाका (उदा. name@okaxis)"),
     "Target": T("लक्ष्य", "लक्ष्य"),
     "UPI QR": T("UPI QR", "UPI QR"),
+    "UPI ID too long for QR": T("UPI ID बहुत लंबा है", "UPI ID खूप मोठा आहे"),
     "Enter an amount (e.g. 120)": T("रकम डालें (जैसे 120)", "रक्कम टाका (उदा. 120)"),
     "By person": T("व्यक्ति के हिसाब से", "व्यक्तीनुसार"),
     "Tap a name to see only their entries": T("नाम दबाएँ, सिर्फ़ उसकी एंट्री दिखेगी", "नाव दाबा, फक्त त्याच्या नोंदी दिसतील"),
