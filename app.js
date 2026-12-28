@@ -436,7 +436,8 @@
     if (st === "off") el.textContent = "☁️ " + S("கிளவுட் ஒத்திசைவு: இன்னும் அமைக்கப்படவில்லை (போன் நினைவகம் + காப்பு)", "Cloud Sync: not set up yet (phone storage + backup)");
     else if (st === "ready") {
       const who = info.role === "owner" ? (info.email || S("உரிமையாளர்", "Owner")) : S("பணியாளர்", "Worker");
-      el.textContent = "☁️ " + S("இணைக்கப்பட்டது (" + who + ") — எல்லா போன்களுக்கும் ஒத்திசைக்கப்படுகிறது", "Connected (" + who + ") — synced across phones");
+      if (info.error) el.textContent = "⚠️ " + who + " — " + info.error;
+      else el.textContent = "☁️ " + S("இணைக்கப்பட்டது (" + who + ") — எல்லா போன்களுக்கும் ஒத்திசைக்கப்படுகிறது", "Connected (" + who + ") — synced across phones");
     } else if (st === "loading") el.textContent = "☁️ " + S("கிளவுட் இணைகிறது…", "Cloud connecting…");
     else if (st === "signedout") el.textContent = "☁️ " + (info.error ? ("⚠️ " + info.error) : S("கிளவுட் தயார் — Google அல்லது கடை குறியீடு மூலம் இணையுங்கள்", "Cloud ready — sign in with Google or join with a shop code"));
     else el.textContent = "☁️ " + S("இணையத்திற்காகக் காத்திருக்கிறது — போனில் சேமிக்கப்படுகிறது", "Waiting for internet — saved on this phone");

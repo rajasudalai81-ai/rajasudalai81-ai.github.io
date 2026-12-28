@@ -227,13 +227,18 @@
       S.email = user.email || null;
       S.role = "owner";
       S.shopId = shopId;
-      S.inviteCode = meta.inviteCode || null;
       S.error = null;
-      S.state = "ready";
-      metaSave(S.storage, { shopId: S.shopId, role: "owner", inviteCode: S.inviteCode, email: S.email });
-      startListeners();
-      notifyStatus();
-      return flush(S.storage).then(function () { return status(); });
+      return fs.getDoc(shopRef).then(function (ssnap) {
+        if (ssnap.exists() && ssnap.data().activeInviteCode) return ssnap.data().activeInviteCode;
+        return meta.inviteCode || null;
+      }).catch(function () { return meta.inviteCode || null; }).then(function (code) {
+        S.inviteCode = code;
+        S.state = "ready";
+        metaSave(S.storage, { shopId: S.shopId, role: "owner", inviteCode: S.inviteCode, email: S.email });
+        startListeners();
+        notifyStatus();
+        return flush(S.storage).then(function () { return status(); });
+      });
     }).catch(function (e) {
       S.error = String(e && e.message || e);
       S.state = "offline";
@@ -348,15 +353,25 @@
   function createInvite() {
     if (!S.sdk || S.state !== "ready" || S.role !== "owner" || !S.shopId) return Promise.resolve(null);
     var fs = S.sdk.fs;
-    var oldCode = S.inviteCode;
+    var shopRef = fs.doc(S.sdk.db, "shops", S.shopId);
     var code = makeShopCode();
-    var revoke = oldCode && oldCode !== code
-      ? fs.setDoc(fs.doc(S.sdk.db, "invites", oldCode), { shopId: S.shopId, active: false, revokedAt: new Date().toISOString() }, { merge: true }).catch(function () {})
-      : Promise.resolve();
-    return revoke.then(function () {
+    return fs.getDoc(shopRef).then(function (snap) {
+      return snap.exists() && snap.data().activeInviteCode ? snap.data().activeInviteCode : null;
+    }).catch(function () { return null; }).then(function (serverOld) {
+      var toRevoke = [];
+      if (S.inviteCode && S.inviteCode !== code) toRevoke.push(S.inviteCode);
+      if (serverOld && serverOld !== code && toRevoke.indexOf(serverOld) < 0) toRevoke.push(serverOld);
+      return Promise.all(toRevoke.map(function (old) {
+        return fs.setDoc(fs.doc(S.sdk.db, "invites", old), {
+          shopId: S.shopId, active: false, revokedAt: new Date().toISOString()
+        }, { merge: true }).catch(function () {});
+      }));
+    }).then(function () {
       return fs.setDoc(fs.doc(S.sdk.db, "invites", code), {
         shopId: S.shopId, active: true, createdAt: new Date().toISOString()
       });
+    }).then(function () {
+      return fs.setDoc(shopRef, { activeInviteCode: code }, { merge: true });
     }).then(function () {
       S.inviteCode = code;
       metaSave(S.storage, { shopId: S.shopId, role: "owner", inviteCode: code, email: S.email });
@@ -412,6 +427,7 @@
     var q = queueLoad(st);
     if (!q.length) return Promise.resolve({ sent: 0 });
     var sent = [];
+    var hadPermErr = false;
     var fs = S.sdk.fs;
     var ALLOWED = { settings: "settings", entries: "entries", stock: "stock", stockMoves: "stockMoves", staff: "staff", wages: "wages", snapshots: "snapshots" };
     return q.reduce(function (p, op) {
@@ -421,21 +437,34 @@
         if (!col) { sent.push(op); return; }
         var ref = fs.doc(S.sdk.db, "shops", S.shopId, col, op.docId);
         var docData = toDoc(Object.assign({}, op.data), S.user);
-        // If a worker queued an entry offline > 4 min ago, stamp createdAtMs to upload time
-        // so firestore.rules' 5-minute create window allows syncing the offline entry (original createdAt stays intact).
-        if (S.role === "worker" && col === "entries" && Date.now() - Number(docData.createdAtMs || 0) > 240000) {
-          docData.createdAtMs = Date.now();
+        var prep = Promise.resolve();
+        if (S.role === "worker" && col === "entries") {
+          // On update: preserve the server's exact createdAtMs (rules forbid changing it).
+          // On create: if queued offline > 4 min ago, stamp createdAtMs to upload time so the 5-min create window allows syncing.
+          prep = fs.getDoc(ref).then(function (snap) {
+            if (snap.exists() && snap.data() && typeof snap.data().createdAtMs === "number") {
+              docData.createdAtMs = snap.data().createdAtMs;
+            } else if (!snap.exists() && Date.now() - Number(docData.createdAtMs || 0) > 240000) {
+              docData.createdAtMs = Date.now();
+            }
+          }).catch(function () {
+            // If offline/unreadable, keep original createdAtMs
+          });
         }
-        return fs.setDoc(ref, docData, { merge: true }).then(function () { sent.push(op); });
+        return prep.then(function () {
+          return fs.setDoc(ref, docData, { merge: true }).then(function () { sent.push(op); });
+        });
       }).catch(function (e) {
         var code = e && e.code ? String(e.code) : "";
         S.error = String(e && e.message || e);
-        if (code !== "permission-denied") { S.state = "offline"; }
+        if (code === "permission-denied") { hadPermErr = true; }
+        else { S.state = "offline"; }
         notifyStatus();
       });
     }, Promise.resolve()).then(function () {
+      if (!hadPermErr && S.state === "ready") { S.error = null; notifyStatus(); }
       queueSave(st, queueDone(queueLoad(st), sent));
-      return { sent: sent.length };
+      return { sent: sent.length, permissionDenied: hadPermErr };
     });
   }
 
