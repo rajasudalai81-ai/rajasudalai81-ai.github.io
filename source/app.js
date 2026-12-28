@@ -343,7 +343,7 @@
     } catch (e) { /* never block saving an entry because of stock maths */ }
   }
 
-  function saveStore() {
+  function saveStore(opts) {
     L.setPersonMerges(state.settings.peopleMerges);
     syncStock();
     syncCredit();
@@ -371,26 +371,119 @@
     updateStorageInfo(es, ss);
     try { idbMirrorSave(es, ss); } catch (e) { /* optional mirror */ }
     if (typeof renderBanners === "function") { try { renderBanners(); } catch (e) { /* ignore */ } }
-    // v18: cloud queue — only when a Firebase config exists (null by default = nothing happens)
+    // v18+: cloud queue & auto-flush when Firebase is configured
     try {
       const SY = window.KadaiSync;
       if (SY && SY.enabled()) {
         const now = rawEntries();
-        const ops = SY.diffOps("entries", state.syncPrev || [], now);
-        if (ops.length) { let q = SY.queueLoad(localStorage); ops.forEach((o) => { q = SY.queueAdd(q, o); }); SY.queueSave(localStorage, q); }
+        if (!(opts && opts.fromCloud)) {
+          const ops = SY.diffOps("entries", state.syncPrev || [], now);
+          if (ops.length) {
+            let q = SY.queueLoad(localStorage);
+            ops.forEach((o) => { q = SY.queueAdd(q, o); });
+            SY.queueSave(localStorage, q);
+          }
+          if (SY.status().state === "ready") {
+            if (ops.length) SY.flush(localStorage).catch(() => {});
+            if (SY.status().role === "owner" && state.lastCloudSettings !== ss) {
+              state.lastCloudSettings = ss;
+              SY.pushSettings(state.settings).catch(() => {});
+            }
+          }
+        }
         state.syncPrev = now.map((e) => Object.assign({}, e));
       }
     } catch (e) { /* the cloud must never break local saving */ }
   }
+  function applyRemoteCloud(payload) {
+    if (!payload) return;
+    let changed = false;
+    try {
+      const SY = window.KadaiSync;
+      if (Array.isArray(payload.entries) && SY) {
+        const merged = SY.mergeLists(rawEntries(), payload.entries);
+        const nextLive = [];
+        const nextTombs = [];
+        merged.forEach((r) => { if (r && r.deleted) nextTombs.push(r); else if (r) nextLive.push(r); });
+        if (JSON.stringify(merged) !== JSON.stringify(rawEntries())) {
+          state.entries = nextLive;
+          state.tombs = nextTombs;
+          changed = true;
+        }
+      }
+      if (payload.settings && typeof payload.settings === "object") {
+        const curShop = state.settings.shopName;
+        const remote = Object.assign({}, payload.settings);
+        delete remote.updatedBy;
+        delete remote.updatedAt;
+        if (!curShop && remote.shopName) { state.settings.shopName = remote.shopName; changed = true; }
+        if (Array.isArray(remote.menu) && remote.menu.length && (!state.settings.menu || !state.settings.menu.length)) {
+          state.settings.menu = remote.menu; changed = true;
+        }
+      }
+      if (changed) {
+        saveStore({ fromCloud: true });
+        render();
+      }
+    } catch (e) { /* never break UI on remote merge */ }
+  }
   function renderCloudStatus() {
     const el = document.getElementById("cloudStatus");
     if (!el) return;
-    let st = "off";
-    try { st = window.KadaiSync ? window.KadaiSync.status().state : "off"; } catch (e) { st = "off"; }
+    let info = { state: "off", role: null, inviteCode: null, email: null, error: null };
+    try { if (window.KadaiSync) info = window.KadaiSync.status(); } catch (e) { /* ignore */ }
+    const st = info.state || "off";
     if (st === "off") el.textContent = "☁️ " + S("கிளவுட் ஒத்திசைவு: இன்னும் அமைக்கப்படவில்லை (போன் நினைவகம் + காப்பு)", "Cloud Sync: not set up yet (phone storage + backup)");
-    else if (st === "ready") el.textContent = "☁️ " + S("எல்லா போன்களுக்கும் சேமிக்கப்பட்டது", "Saved to all phones");
-    else if (st === "loading") el.textContent = "☁️ " + S("கிளவுட் இணைகிறது…", "Cloud connecting…");
+    else if (st === "ready") {
+      const who = info.role === "owner" ? (info.email || S("உரிமையாளர்", "Owner")) : S("பணியாளர்", "Worker");
+      el.textContent = "☁️ " + S("இணைக்கப்பட்டது (" + who + ") — எல்லா போன்களுக்கும் ஒத்திசைக்கப்படுகிறது", "Connected (" + who + ") — synced across phones");
+    } else if (st === "loading") el.textContent = "☁️ " + S("கிளவுட் இணைகிறது…", "Cloud connecting…");
+    else if (st === "signedout") el.textContent = "☁️ " + (info.error ? ("⚠️ " + info.error) : S("கிளவுட் தயார் — Google அல்லது கடை குறியீடு மூலம் இணையுங்கள்", "Cloud ready — sign in with Google or join with a shop code"));
     else el.textContent = "☁️ " + S("இணையத்திற்காகக் காத்திருக்கிறது — போனில் சேமிக்கப்படுகிறது", "Waiting for internet — saved on this phone");
+
+    const outBox = document.getElementById("cloudSignedOut");
+    const inBox = document.getElementById("cloudSignedIn");
+    const invBox = document.getElementById("cloudInviteBox");
+    const invCode = document.getElementById("cloudInviteCode");
+    if (outBox) outBox.hidden = !(st === "signedout" || st === "offline" || st === "error");
+    if (inBox) inBox.hidden = st !== "ready";
+    if (invBox) invBox.hidden = !(st === "ready" && info.role === "owner");
+    if (invCode) invCode.textContent = info.inviteCode || "—";
+  }
+  function bindCloud() {
+    const SY = window.KadaiSync;
+    if (!SY) return;
+    const ownerBtn = document.getElementById("btnCloudOwner");
+    const joinBtn = document.getElementById("btnCloudJoin");
+    const codeIn = document.getElementById("cloudCodeIn");
+    const invBtn = document.getElementById("btnCloudInvite");
+    const copyBtn = document.getElementById("btnCloudCopy");
+    const syncBtn = document.getElementById("btnCloudSyncNow");
+    const outBtn = document.getElementById("btnCloudSignOut");
+    if (ownerBtn) ownerBtn.addEventListener("click", () => { SY.signInOwner().then(renderCloudStatus); });
+    if (joinBtn) joinBtn.addEventListener("click", () => {
+      const code = codeIn ? codeIn.value : "";
+      if (!SY.validShopCode(code)) { toast(S("சரியான 8 எழுத்து கடை குறியீட்டை உள்ளிடவும்", "Enter a valid 8-character shop code")); return; }
+      SY.joinAsWorker(code).then(renderCloudStatus);
+    });
+    if (invBtn) invBtn.addEventListener("click", () => {
+      SY.createInvite().then((c) => {
+        renderCloudStatus();
+        if (c) toast(S("புதிய கடை குறியீடு: " + c, "New shop code: " + c));
+      });
+    });
+    if (copyBtn) copyBtn.addEventListener("click", () => {
+      const c = SY.status().inviteCode;
+      if (!c) { SY.createInvite().then((nc) => { if (nc && navigator.clipboard) navigator.clipboard.writeText(nc).catch(() => {}); renderCloudStatus(); toast(S("குறியீடு நகலெடுக்கப்பட்டது: " + nc, "Code copied: " + nc)); }); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(c).catch(() => {});
+      toast(S("குறியீடு நகலெடுக்கப்பட்டது: " + c, "Code copied: " + c));
+    });
+    if (syncBtn) syncBtn.addEventListener("click", () => {
+      SY.syncNow(localStorage).then(() => { renderCloudStatus(); toast(S("✓ கிளவுட் ஒத்திசைவு முடிந்தது", "✓ Cloud synced")); });
+    });
+    if (outBtn) outBtn.addEventListener("click", () => {
+      SY.signOut().then(() => { renderCloudStatus(); toast(S("கிளவுட்டிலிருந்து வெளியேறியது (போன் தரவு பாதுகாப்பானது)", "Signed out (phone data kept safe)")); });
+    });
   }
 
   /** Live entries + tombstones: what is saved, backed up and merged (state.entries is live only). */
@@ -5734,7 +5827,17 @@
     bindV16();
     bindV17();
     bindV18();
-    try { if (window.KadaiSync) window.KadaiSync.init().then(renderCloudStatus, () => {}); } catch (e) { /* offline-safe */ }
+    bindCloud();
+    try {
+      if (window.KadaiSync) {
+        window.KadaiSync.init({
+          storage: localStorage,
+          shopName: state.settings.shopName || "Kadai Tracker",
+          onRemote: applyRemoteCloud,
+          onStatus: renderCloudStatus
+        }).then(renderCloudStatus, () => {});
+      }
+    } catch (e) { /* offline-safe */ }
     bindDlg();
     bindHelp();
     bindTheme();

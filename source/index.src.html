@@ -3684,6 +3684,26 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
     <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழைய மாதங்களை ஒதுக்கி வை</span><span class="en">Archive older months</span></span></button></div>
     <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
     <p class="help" id="cloudStatus" role="status"></p>
+    <div id="cloudControls" style="display:grid;gap:8px;margin-top:6px">
+      <div id="cloudSignedOut" style="display:grid;gap:8px" hidden>
+        <button type="button" class="primary" id="btnCloudOwner" style="width:100%"><span class="bi" style="align-items:center"><span class="ta">🔑 Google உள்நுழைவு (உரிமையாளர்)</span><span class="en">Google Sign-In (Owner)</span></span></button>
+        <div class="row2">
+          <input type="text" id="cloudCodeIn" maxlength="9" placeholder="Shop code (e.g. K7M2-Q9BH)" aria-label="Shop code" style="text-transform:uppercase;letter-spacing:1px">
+          <button type="button" class="ghost" id="btnCloudJoin"><span class="bi" style="align-items:center"><span class="ta">பணியாளர் சேர்</span><span class="en">Join as Worker</span></span></button>
+        </div>
+      </div>
+      <div id="cloudSignedIn" style="display:grid;gap:8px" hidden>
+        <div id="cloudInviteBox" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" hidden>
+          <span class="help" style="margin:0"><span class="bi"><span class="ta">கடை குறியீடு:</span><span class="en">Shop code:</span></span> <strong id="cloudInviteCode" style="letter-spacing:1.5px">—</strong></span>
+          <button type="button" class="ghost" id="btnCloudCopy" style="padding:6px 10px;font-size:13px">📋 Copy</button>
+          <button type="button" class="ghost" id="btnCloudInvite" style="padding:6px 10px;font-size:13px"><span class="bi" style="align-items:center"><span class="ta">புதிய குறியீடு</span><span class="en">New code</span></span></button>
+        </div>
+        <div class="row2">
+          <button type="button" class="ghost" id="btnCloudSyncNow"><span class="bi" style="align-items:center"><span class="ta">🔄 இப்போது ஒத்திசை</span><span class="en">Sync Now</span></span></button>
+          <button type="button" class="ghost" id="btnCloudSignOut"><span class="bi" style="align-items:center"><span class="ta">🚪 வெளியேறு</span><span class="en">Sign Out</span></span></button>
+        </div>
+      </div>
+    </div>
     <h3 class="bi" style="margin:18px 0 6px;font-size:18px"><span class="ta">கருத்து &amp; உதவி</span><span class="en">Feedback &amp; help</span></h3>
     <p class="help"><span class="bi"><span class="ta">கடை விற்பனை விவரம் எதுவும் அனுப்பப்படாது — App பதிப்பு &amp; அமைப்பு மட்டும்.</span><span class="en">No shop sales data is sent — only app version &amp; layout.</span></span></p>
     <button type="button" class="ghost" id="btnFeedbackWa"><span class="bi" style="align-items:center"><span class="ta">💬 கருத்து / உதவி (WhatsApp)</span><span class="en">Send feedback (WhatsApp)</span></span></button>

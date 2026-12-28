@@ -2447,6 +2447,21 @@
   for (const k of Object.keys(V22_EXTRA_DICT)) { DICT[k] = Object.assign(DICT[k] || {}, V22_EXTRA_DICT[k]); }
   const V22_FIX_DICT = {"Online now":{"hi":"अभी ऑनलाइन","mr":"आत्ता ऑनलाइन"},"WhatsApp reminder":{"hi":"WhatsApp पर याद दिलाएँ","mr":"WhatsApp वर आठवण द्या"},"Install":{"hi":"इंस्टॉल","mr":"इन्स्टॉल","gu":"ઇન્સ્ટોલ","raj":"लगाओ","bho":"लगावा","awa":"लगावा","mai":"लगाबू","te":"ఇన్‌స్టాల్","kn":"ಇನ್‌ಸ್ಟಾಲ್","ml":"ഇൻസ്റ്റാൾ","bn":"ইনস্টল"},"Tap Chrome ⋮ → Install app":{"hi":"Chrome ⋮ → Install app दबाएँ","mr":"Chrome ⋮ → Install app दाबा","gu":"Chrome ⋮ → Install app દબાવો","raj":"Chrome ⋮ → Install app दबाओ","bho":"Chrome ⋮ → Install app दबावा","awa":"Chrome ⋮ → Install app दबावा","mai":"Chrome ⋮ → Install app दबाबू","te":"Chrome ⋮ → Install app నొక్కండి","kn":"Chrome ⋮ → Install app ಒತ್ತಿರಿ","ml":"Chrome ⋮ → Install app അമർത്തുക","bn":"Chrome ⋮ → Install app চাপুন"}};
   for (const k of Object.keys(V22_FIX_DICT)) { DICT[k] = Object.assign(DICT[k] || {}, V22_FIX_DICT[k]); }
+  const CLOUD_DICT = {
+    "Owner": { hi: "मालिक", mr: "मालक" },
+    "Worker": { hi: "स्टाफ", mr: "स्टाफ" },
+    "Cloud ready — sign in with Google or join with a shop code": { hi: "क्लाउड तैयार है — Google से साइन इन करें या शॉप कोड से जुड़ें", mr: "क्लाउड तयार आहे — Google ने साइन इन करा किंवा शॉप कोडने जोडा" },
+    "Enter a valid 8-character shop code": { hi: "सही 8-अक्षर का शॉप कोड डालें", mr: "योग्य 8-अक्षरी शॉप कोड टाका" },
+    "✓ Cloud synced": { hi: "✓ क्लाउड सिंक हो गया", mr: "✓ क्लाउड सिंक झाले" },
+    "Signed out (phone data kept safe)": { hi: "साइन आउट हो गया (फोन का डेटा सुरक्षित है)", mr: "साइन आउट झाले (फोन डेटा सुरक्षित आहे)" },
+    "Google Sign-In (Owner)": { hi: "Google साइन-इन (मालिक)", mr: "Google साइन-इन (मालक)" },
+    "Join as Worker": { hi: "स्टाफ के रूप में जुड़ें", mr: "स्टाफ म्हणून जोडा" },
+    "Shop code:": { hi: "शॉप कोड:", mr: "शॉप कोड:" },
+    "New code": { hi: "नया कोड", mr: "नवीन कोड" },
+    "Sync Now": { hi: "अभी सिंक करें", mr: "आता सिंक करा" },
+    "Sign Out": { hi: "साइन आउट", mr: "साइन आउट" }
+  };
+  for (const k of Object.keys(CLOUD_DICT)) { DICT[k] = Object.assign(DICT[k] || {}, CLOUD_DICT[k]); }
   const api = { DICT };
   root.KadaiI18n = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
