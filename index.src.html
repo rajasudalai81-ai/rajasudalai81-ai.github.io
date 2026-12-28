@@ -3684,23 +3684,23 @@ html[data-theme="dark"] #upiQrChips button.on { background: var(--coffee); color
     <div class="row2"><select id="archMonths" aria-label="Months"></select><button type="button" class="ghost" id="btnArchive"><span class="bi" style="align-items:center"><span class="ta">பழைய மாதங்களை ஒதுக்கி வை</span><span class="en">Archive older months</span></span></button></div>
     <h3 class="bi" style="margin:14px 0 6px;font-size:18px"><span class="ta">☁️ கிளவுட் ஒத்திசைவு</span><span class="en">☁️ Cloud Sync</span></h3>
     <p class="help" id="cloudStatus" role="status"></p>
-    <div id="cloudControls" style="display:grid;gap:8px;margin-top:6px">
-      <div id="cloudSignedOut" style="display:grid;gap:8px" hidden>
-        <button type="button" class="primary" id="btnCloudOwner" style="width:100%"><span class="bi" style="align-items:center"><span class="ta">🔑 Google உள்நுழைவு (உரிமையாளர்)</span><span class="en">Google Sign-In (Owner)</span></span></button>
-        <div class="row2">
-          <input type="text" id="cloudCodeIn" maxlength="9" placeholder="Shop code (e.g. K7M2-Q9BH)" aria-label="Shop code" style="text-transform:uppercase;letter-spacing:1px">
-          <button type="button" class="ghost" id="btnCloudJoin"><span class="bi" style="align-items:center"><span class="ta">பணியாளர் சேர்</span><span class="en">Join as Worker</span></span></button>
+    <div id="cloudControls" style="display:grid;gap:8px;margin-top:6px;max-width:100%;overflow:hidden">
+      <div id="cloudSignedOut" style="display:grid;gap:8px;min-width:0" hidden>
+        <button type="button" class="primary" id="btnCloudOwner" style="width:100%;max-width:100%;box-sizing:border-box;white-space:normal;word-break:break-word;line-height:1.25;padding:10px 12px"><span class="bi" style="align-items:center"><span class="ta">🔑 Google உள்நுழைவு (உரிமையாளர்)</span><span class="en">Google Sign-In (Owner)</span></span></button>
+        <div style="display:grid;grid-template-columns:1fr;gap:8px;min-width:0">
+          <input type="text" id="cloudCodeIn" maxlength="9" placeholder="Shop code (e.g. K7M2-Q9BH)" aria-label="Shop code" style="width:100%;max-width:100%;box-sizing:border-box;text-transform:uppercase;letter-spacing:1px">
+          <button type="button" class="ghost" id="btnCloudJoin" style="width:100%;max-width:100%;box-sizing:border-box;white-space:normal;word-break:break-word;line-height:1.25;padding:10px 12px"><span class="bi" style="align-items:center"><span class="ta">பணியாளர் சேர்</span><span class="en">Join as Worker</span></span></button>
         </div>
       </div>
-      <div id="cloudSignedIn" style="display:grid;gap:8px" hidden>
+      <div id="cloudSignedIn" style="display:grid;gap:8px;min-width:0" hidden>
         <div id="cloudInviteBox" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap" hidden>
           <span class="help" style="margin:0"><span class="bi"><span class="ta">கடை குறியீடு:</span><span class="en">Shop code:</span></span> <strong id="cloudInviteCode" style="letter-spacing:1.5px">—</strong></span>
           <button type="button" class="ghost" id="btnCloudCopy" style="padding:6px 10px;font-size:13px">📋 Copy</button>
-          <button type="button" class="ghost" id="btnCloudInvite" style="padding:6px 10px;font-size:13px"><span class="bi" style="align-items:center"><span class="ta">புதிய குறியீடு</span><span class="en">New code</span></span></button>
+          <button type="button" class="ghost" id="btnCloudInvite" style="padding:6px 10px;font-size:13px;white-space:normal"><span class="bi" style="align-items:center"><span class="ta">புதிய குறியீடு</span><span class="en">New code</span></span></button>
         </div>
-        <div class="row2">
-          <button type="button" class="ghost" id="btnCloudSyncNow"><span class="bi" style="align-items:center"><span class="ta">🔄 இப்போது ஒத்திசை</span><span class="en">Sync Now</span></span></button>
-          <button type="button" class="ghost" id="btnCloudSignOut"><span class="bi" style="align-items:center"><span class="ta">🚪 வெளியேறு</span><span class="en">Sign Out</span></span></button>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;min-width:0">
+          <button type="button" class="ghost" id="btnCloudSyncNow" style="width:100%;box-sizing:border-box;white-space:normal;line-height:1.2;padding:10px 8px"><span class="bi" style="align-items:center"><span class="ta">🔄 இப்போது ஒத்திசை</span><span class="en">Sync Now</span></span></button>
+          <button type="button" class="ghost" id="btnCloudSignOut" style="width:100%;box-sizing:border-box;white-space:normal;line-height:1.2;padding:10px 8px"><span class="bi" style="align-items:center"><span class="ta">🚪 வெளியேறு</span><span class="en">Sign Out</span></span></button>
         </div>
       </div>
     </div>

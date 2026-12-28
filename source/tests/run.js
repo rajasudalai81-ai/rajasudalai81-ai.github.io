@@ -2861,6 +2861,8 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
     Y.init({ config: null, importer: () => { called += 1; return Promise.resolve({}); } });
     assertEqual(called, 0, "v18 sync: init with null config never loads the SDK (zero network)");
     assert(typeof Y.createInvite === "function" && typeof Y.pushSettings === "function" && typeof Y.syncNow === "function" && typeof Y.signOut === "function", "v18 sync: full cloud API exported");
+    const cleanSet = Y.sanitizeSettings({ shopName: "A", pin: { hash: "x", salt: "y" }, workerPin: "1234", secretKey: "z", menu: [] });
+    assert(cleanSet.shopName === "A" && !("pin" in cleanSet) && !("workerPin" in cleanSet) && !("secretKey" in cleanSet), "v18 sync: sanitizeSettings strips PIN/secret fields");
     // merge
     const a = { id: "1", amount: 10, updatedAt: "2026-12-12T01:00:00.000Z" };
     const aNew = { id: "1", amount: 20, updatedAt: "2026-12-12T02:00:00.000Z" };

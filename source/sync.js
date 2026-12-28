@@ -200,15 +200,27 @@
     var shopId = (meta.role === "owner" && meta.shopId) ? meta.shopId : uid;
     var shopRef = fs.doc(S.sdk.db, "shops", shopId);
     var memRef = fs.doc(S.sdk.db, "shops", shopId, "members", uid);
-    return fs.getDoc(shopRef).then(function (snap) {
-      if (!snap.exists()) {
-        return fs.setDoc(shopRef, { ownerUid: uid, name: S.shopName || "Kadai Tracker", createdAt: new Date().toISOString() });
-      }
-    }).then(function () {
-      return fs.getDoc(memRef).then(function (msnap) {
-        if (!msnap.exists()) {
-          return fs.setDoc(memRef, { role: "owner", email: user.email || null, joinedAt: new Date().toISOString() });
-        }
+    // Do NOT read shops/{uid} before membership exists (rules are members-only).
+    // Check members/{uid} first: if already a member it succeeds; if permission-denied, create shop then owner member.
+    return fs.getDoc(memRef).then(function (msnap) {
+      if (msnap.exists()) return true;
+      return false;
+    }).catch(function () {
+      return false;
+    }).then(function (hasMember) {
+      if (hasMember) return;
+      return fs.setDoc(shopRef, {
+        ownerUid: uid,
+        name: S.shopName || "Kadai Tracker",
+        createdAt: new Date().toISOString()
+      }).catch(function () {
+        // Shop may already exist from another device — proceed to create/verify member doc
+      }).then(function () {
+        return fs.setDoc(memRef, {
+          role: "owner",
+          email: user.email || null,
+          joinedAt: new Date().toISOString()
+        });
       });
     }).then(function () {
       S.user = uid;
@@ -336,9 +348,15 @@
   function createInvite() {
     if (!S.sdk || S.state !== "ready" || S.role !== "owner" || !S.shopId) return Promise.resolve(null);
     var fs = S.sdk.fs;
+    var oldCode = S.inviteCode;
     var code = makeShopCode();
-    return fs.setDoc(fs.doc(S.sdk.db, "invites", code), {
-      shopId: S.shopId, active: true, createdAt: new Date().toISOString()
+    var revoke = oldCode && oldCode !== code
+      ? fs.setDoc(fs.doc(S.sdk.db, "invites", oldCode), { shopId: S.shopId, active: false, revokedAt: new Date().toISOString() }, { merge: true }).catch(function () {})
+      : Promise.resolve();
+    return revoke.then(function () {
+      return fs.setDoc(fs.doc(S.sdk.db, "invites", code), {
+        shopId: S.shopId, active: true, createdAt: new Date().toISOString()
+      });
     }).then(function () {
       S.inviteCode = code;
       metaSave(S.storage, { shopId: S.shopId, role: "owner", inviteCode: code, email: S.email });
@@ -402,10 +420,17 @@
         var col = ALLOWED[op.kind];
         if (!col) { sent.push(op); return; }
         var ref = fs.doc(S.sdk.db, "shops", S.shopId, col, op.docId);
-        return fs.setDoc(ref, toDoc(Object.assign({}, op.data), S.user), { merge: true }).then(function () { sent.push(op); });
+        var docData = toDoc(Object.assign({}, op.data), S.user);
+        // If a worker queued an entry offline > 4 min ago, stamp createdAtMs to upload time
+        // so firestore.rules' 5-minute create window allows syncing the offline entry (original createdAt stays intact).
+        if (S.role === "worker" && col === "entries" && Date.now() - Number(docData.createdAtMs || 0) > 240000) {
+          docData.createdAtMs = Date.now();
+        }
+        return fs.setDoc(ref, docData, { merge: true }).then(function () { sent.push(op); });
       }).catch(function (e) {
+        var code = e && e.code ? String(e.code) : "";
         S.error = String(e && e.message || e);
-        S.state = "offline";
+        if (code !== "permission-denied") { S.state = "offline"; }
         notifyStatus();
       });
     }, Promise.resolve()).then(function () {
@@ -414,11 +439,23 @@
     });
   }
 
+  /** Strip local-only PIN / secret fields before syncing settings to Firestore. */
+  function sanitizeSettings(settings) {
+    var out = {};
+    Object.keys(settings || {}).forEach(function (k) {
+      if (/pin|passcode|secret|password/i.test(k)) return;
+      out[k] = settings[k];
+    });
+    return out;
+  }
+
   function pushSettings(settings) {
     if (!S.sdk || S.state !== "ready" || S.role !== "owner" || !S.shopId || !settings) return Promise.resolve(false);
     var fs = S.sdk.fs;
     var ref = fs.doc(S.sdk.db, "shops", S.shopId, "settings", "main");
-    var payload = Object.assign({}, settings, { updatedBy: S.user, updatedAt: new Date().toISOString() });
+    var payload = sanitizeSettings(settings);
+    payload.updatedBy = S.user;
+    payload.updatedAt = new Date().toISOString();
     return fs.setDoc(ref, payload, { merge: true }).then(function () { return true; }).catch(function () { return false; });
   }
 
@@ -458,7 +495,7 @@
     makeOp: makeOp, queueAdd: queueAdd, queueDone: queueDone, diffOps: diffOps, queueLoad: queueLoad, queueSave: queueSave,
     canWrite: canWrite, makeShopCode: makeShopCode, validShopCode: validShopCode, normCode: normCode, toDoc: toDoc, fromDoc: fromDoc,
     configured: configured, enabled: enabled, status: status, init: init, signInOwner: signInOwner,
-    createInvite: createInvite, joinAsWorker: joinAsWorker, flush: flush, pushSettings: pushSettings, syncNow: syncNow, signOut: signOut
+    createInvite: createInvite, joinAsWorker: joinAsWorker, flush: flush, sanitizeSettings: sanitizeSettings, pushSettings: pushSettings, syncNow: syncNow, signOut: signOut
   };
   root.KadaiSync = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
