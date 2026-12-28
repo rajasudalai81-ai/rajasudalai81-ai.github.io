@@ -2854,12 +2854,15 @@ assert(!/createMediaStreamSource|createAnalyser|MediaRecorder/.test(appSrc), "v9
   {
     const Y = require("../sync.js");
     const src = fs18.readFileSync(path18.join(root18, "sync.js"), "utf8");
-    assert(/var FIREBASE_CONFIG = null;/.test(src), "v18 sync: FIREBASE_CONFIG is null by default");
-    assertEqual(Y.enabled(), false, "v18 sync: disabled while the config is null");
+    assert(/projectId:\s*"kadai-tracker"/.test(src), "v18 sync: FIREBASE_CONFIG is configured for kadai-tracker");
+    assertEqual(Y.configured(Y.FIREBASE_CONFIG), true, "v18 sync: FIREBASE_CONFIG is valid");
     assertEqual(Y.configured(null), false, "v18 sync: null config is not configured");
     let called = 0;
-    Y.init({ importer: () => { called += 1; return Promise.resolve({}); } });
-    assertEqual(called, 0, "v18 sync: init with no config never loads the SDK (zero network)");
+    Y.init({ config: null, importer: () => { called += 1; return Promise.resolve({}); } });
+    assertEqual(called, 0, "v18 sync: init with null config never loads the SDK (zero network)");
+    assert(typeof Y.createInvite === "function" && typeof Y.pushSettings === "function" && typeof Y.syncNow === "function" && typeof Y.signOut === "function", "v18 sync: full cloud API exported");
+    const cleanSet = Y.sanitizeSettings({ shopName: "A", pin: { hash: "x", salt: "y" }, workerPin: "1234", secretKey: "z", menu: [] });
+    assert(cleanSet.shopName === "A" && !("pin" in cleanSet) && !("workerPin" in cleanSet) && !("secretKey" in cleanSet), "v18 sync: sanitizeSettings strips PIN/secret fields");
     // merge
     const a = { id: "1", amount: 10, updatedAt: "2026-12-12T01:00:00.000Z" };
     const aNew = { id: "1", amount: 20, updatedAt: "2026-12-12T02:00:00.000Z" };
